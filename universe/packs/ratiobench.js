@@ -43,7 +43,7 @@
     s += K.line(xa, YA - 8, xa, YB + BH + 8, { w: 1.4, dash: '4 3', stroke: '#a85410' }) + K.line(xb, YA - 8, xb, YB + BH + 8, { w: 1.4, dash: '4 3', stroke: '#1d5fa8' });
     const A = m.n1 + '/' + m.d1, B = m.n2 + '/' + m.d2, rel = m.cmp > 0 ? ' > ' : m.cmp < 0 ? ' < ' : ' = ';
     s += K.text(W / 2, 46, c.masked ? A + ' ？ ' + B : A + rel + B, { size: 21, weight: 700 });
-    if (!c.masked) {
+    if (!c.masked && !c.props.young) {   // young：低年级（三年级分数的初步认识）只比大小，不写“相差、通分、合起来”（收尾一轮 F1）
       const same = m.cmp === 0 ? (m.d1 === m.d2 ? '两条一样' : '等值分数：切法不同，一样长') : '相差 ' + qs(m.diff);
       s += K.text(W / 2, 232, same + '　　通分（都切成 ' + m.L + ' 份）：' + m.n1 * m.L / m.d1 + '/' + m.L + ' 和 ' + m.n2 * m.L / m.d2 + '/' + m.L, { size: 13 });
       s += K.text(W / 2, 254, '合起来：' + A + ' + ' + B + ' = ' + qs(m.sum), { size: 13 });
@@ -97,6 +97,7 @@
           pa: I(1, 1000, 3, '已知：上面的量'), pb: I(1, 100000, 12, '已知：下面对着的量'),
           tmax: I(1, 1000, 10, '上面的数轴到几'), tstep: I(1, 100, 1, '上面每一小格是几'), t: I(0, 1000, 0, '上面的点在几'),
           ua: { type: 'text', label: '上面的单位', default: '个', write: true }, ub: { type: 'text', label: '下面的单位', default: '元', write: true },
+          young: { type: 'bool', label: '低年级：分数条只比大小（不写相差、通分、合起来）', default: false, write: true, hidden: true },
         },
         outputs: {
           a: { dim: null, kind: 'num', label: '甲（分数）/ 上面的点' },

@@ -4588,9 +4588,9 @@ console.log('题目变厚（收尾一轮 F1：延伸、陷阱、证据等级）'
   t('追问选错了就踩陷阱（给针对性的话）；选对了不踩', () => {
     const p = U.problems.find((x) => x.id === 'dp-g1-count-ends'), s = p.build(), J2 = U.Judge, run = J2.start(p, 'practice'), g = Object.keys(s.entities)[0];
     run.armed = true; J2.check(p, run, s, W.evaluate(s));
-    W.act(s, { t: 'set', id: g, k: 'rclog', v: '4,2,3;5,3,3;6,4,3' });
+    W.act(s, { t: 'set', id: g, k: 'rclog', v: '0,3,3/1;1,4,3/1;2,5,3/1' });
     W.act(s, { t: 'set', id: g, k: 'rcpick', v: '1' }); let r = J2.check(p, run, s, W.evaluate(s));
-    truthy(r.traps.some((x) => /间隔/.test(x.wrong)), '选“8 − 3 = 5 个”要说是间隔');
+    truthy(r.traps.some((x) => /起点 3 自己也要数/.test(x.wrong)), '选“5 个：跳了 5 步”要说起点也要数');
     W.act(s, { t: 'set', id: g, k: 'rcpick', v: '2' }); r = J2.check(p, run, s, W.evaluate(s)); eq(r.traps.length, 0); truthy(run.ms.q1.done, '选对了问题 1 做到');
   });
   t('证据等级给孩子看：步骤栏的标签和做完的话（panels.js 的 EV_SAY）', () => {
