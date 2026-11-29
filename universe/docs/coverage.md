@@ -6,7 +6,7 @@
 
 - 知识点：142 个（设计目标 142）
 - 有题的知识点：141 个（99%）
-- 题目：701 道；没有对应知识点的题：1 道
+- 题目：703 道；没有对应知识点的题：1 道
 - 没有器材的本质：无
 - 没有题的本质：无
 
@@ -18,8 +18,8 @@
 | 2 | 16 | 16（100%） | 58 |
 | 3 | 16 | 16（100%） | 102 |
 | 4 | 17 | 17（100%） | 116 |
-| 5 | 14 | 14（100%） | 131 |
-| 6 | 15 | 14（93%） | 74 |
+| 5 | 14 | 14（100%） | 133 |
+| 6 | 15 | 14（93%） | 76 |
 | 7 | 16 | 16（100%） | 79 |
 | 8 | 16 | 16（100%） | 76 |
 | 9 | 16 | 16（100%） | 40 |
@@ -97,7 +97,7 @@
 | 5.2 | 5 | 位置 | 1 | 1 | 0 | 1 | gridbench |
 | 5.3 | 5 | 小数除法 | 1 | 1 | 0 | 1 | decbench |
 | 5.4 | 5 | 可能性 | 7 | 1 | 0 | 3 | chancebench、pairbench、ptree、ringbench |
-| 5.5 | 5 | 简易方程 | 25 | 0 | 0 | 1 | variable、balancebench、eqstepbench、tapebench、numlinebench、nim、grassbench、costplan、seqbench、systembench |
+| 5.5 | 5 | 简易方程 | 27 | 0 | 0 | 1 | variable、balancebench、eqstepbench、tapebench、numlinebench、nim、grassbench、costplan、seqbench、systembench、conjbench |
 | 5.6 | 5 | 多边形的面积 | 7 | 1 | 0 | 1 | areabench、gworkspace、gpt、gpoly、fquad |
 | 5.7 | 5 | 植树问题 | 7 | 1 | 0 | 1 | gapbench |
 | 5.14 | 5 | 观察物体（三） | 2 | 1 | 0 | 1 | solidbench、twoways |
@@ -114,7 +114,7 @@
 | 6.5 | 6 | 圆 | 5 | 1 | 0 | 1 | approach、circlebench、dissect、estbench |
 | 6.6 | 6 | 百分数（一） | 2 | 1 | 0 | 1 | ratiobench |
 | 6.7a | 6 | 扇形统计图 | 1 | 1 | 0 | 1 | ratiobench |
-| 6.7b | 6 | 数与形 | 3 | 1 | 2 | 4 | conjbench、seqbench、proofbench、ringbench |
+| 6.7b | 6 | 数与形 | 5 | 1 | 2 | 4 | conjbench、seqbench、proofbench、ringbench |
 | 6.8 | 6 | 负数 | 2 | 1 | 0 | 1 | numlinebench |
 | 6.9 | 6 | 负数运算——为什么负负得正 | 1 | 1 | 0 | 1 | chipbench |
 | 6.10 | 6 | 百分数（二） | 2 | 1 | 0 | 1 | ratiobench |
@@ -181,10 +181,10 @@
 | E4 | 148 | 33 |
 | E5 | 147 | 55 |
 | E6 | 61 | 24 |
-| E7 | 174 | 34 |
+| E7 | 176 | 34 |
 | E8 | 73 | 24 |
 | E9 | 76 | 17 |
-| E10 | 10 | 4 |
+| E10 | 12 | 4 |
 | E11 | 11 | 3 |
 | E12 | 13 | 6 |
 

@@ -46,8 +46,10 @@
     compact(log, now, days) {
       const cut = (now || Date.now()) - (days || 30) * DAY;
       const latest = {};
+      const ask = {};   // “我还想问”（ask 事件，js/core/inquiry.js）：每题最近的一条也留着
       for (const e of log) if ((e.type === 'finish' || e.type === 'submit') && e.pid) { if (!latest[e.pid] || e.ts >= latest[e.pid].ts) latest[e.pid] = e; }
-      return log.filter((e) => e.ts >= cut || ((e.type === 'finish' || e.type === 'submit') && latest[e.pid] === e));
+      for (const e of log) if (e.type === 'ask' && e.pid && (!ask[e.pid] || e.ts >= ask[e.pid].ts)) ask[e.pid] = e;
+      return log.filter((e) => e.ts >= cut || ((e.type === 'finish' || e.type === 'submit') && latest[e.pid] === e) || (e.type === 'ask' && ask[e.pid] === e));
     },
   };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

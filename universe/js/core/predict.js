@@ -203,7 +203,7 @@
     return dec ? String(+U.Q.num(x).toFixed(dec)) : U.Q.show(x);
   }
   U.Predict.auto = function (p) {
-    if (!p || typeof p !== 'object' || p.predict) return null;
+    if (!p || typeof p !== 'object' || p.predict || p.play) return null;   // 操场的题（problems/zz-play.js）：目标是孩子自己定的，先猜由它自己写
     if (autoCache.has(p)) return autoCache.get(p);
     let pr = null;
     const bs = benchScene(p), t = bs && !hasRecorder(bs) && findTarget(p, bs.ents);

@@ -32,6 +32,15 @@
       return W.load(obj.scene);
     },
 
+    // ---- 操场的题（试验台增强 8，2026-11-28）：spec（U.Play）→ 分享码；链接是 index.html#play=分享码 ----
+    playCode(spec) { return b64.enc(JSON.stringify({ v: 1, play: spec })); },
+    parsePlay(code) {
+      const t = String(code || '').trim().replace(/^.*#play=/, '');
+      let o; try { o = JSON.parse(b64.dec(t)); } catch (e) { throw new Error('看不懂这个分享码'); }
+      if (!o || o.v !== 1 || !o.play) throw new Error('不是操场的题');
+      return o.play;
+    },
+
     // ---- 作业（3.3）----
     assignment(title, pids, dueTs) {
       const a = { v: 1, id: 'a' + Math.abs(hash(title + pids.join(',') + dueTs)).toString(36), title, pids, due: dueTs };

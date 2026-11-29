@@ -713,3 +713,54 @@ body.replaying #stage { outline: 3px solid var(--orange); outline-offset: -3px; 
 .bwhy-sec { margin: 8px 0; }
 .bwhy-sec ul { margin: 4px 0 0 18px; padding: 0; line-height: 1.7; }
 html[data-lowgrade="on"] #leftbody .step .hint.now { font-size: 15px; }
+/* 孩子创作和操场（2026-11-28，js/ui/play.js、js/ui/mytools.js）：目标卡、操作台格子、数字按钮、积木、我的器材；颜色只用已有的变量。按钮至少 44 像素高，低年级也点得中。 */
+.pg-lead { color: var(--txt2); margin: 4px 0 8px; }
+.btnrow.pg-rep { flex-wrap: wrap; }
+.pg-grid { grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); max-height: 46vh; overflow-y: auto; padding: 2px; }
+.pg-grid .tile { cursor: pointer; min-height: 44px; }
+.pg-grid .pg-gr { font-size: 11px; color: var(--txt2); }
+.pg-ic { width: 48px; height: 33px; vertical-align: middle; background: var(--card); border-radius: 6px; }
+.pg-goals { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 8px 0; }
+.pg-goal { position: relative; background: var(--panel2); border: 2px solid var(--line); border-radius: 12px; padding: 10px 12px; cursor: pointer; min-height: 44px; }
+.pg-goal:hover { border-color: var(--blue); }
+.pg-goal.on { border-color: var(--blue); background: var(--sel-bg); }
+.pg-goal .pg-gi { font-size: 30px; line-height: 1.2; }
+.pg-goal b { display: block; font-size: 16px; }
+.pg-goal small { color: var(--txt2); }
+.pg-goal .pg-say { position: absolute; right: 6px; top: 6px; }
+.pg-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 8px 0; }
+.pg-lab { font-weight: 700; margin-right: 4px; }
+.pg-chip, .pg-num, .pg-blk, .mt-name, .ask-chip, .pg-go { min-height: 44px; min-width: 44px; }
+.pg-chip small { color: inherit; margin-left: 2px; }
+.pg-val { display: inline-block; min-width: 64px; text-align: center; font-size: 24px; color: var(--txt); }
+.pg-msg { color: var(--warnbox-ink); min-height: 1em; }
+.pg-import { margin: 10px 0; }
+.pg-import summary { cursor: pointer; font-weight: 700; min-height: 44px; line-height: 44px; }
+.pg-link { margin: 6px 0; display: flex; gap: 6px; align-items: center; }
+.pg-link input { flex: 1; }
+.pg-entry { border: 2px solid var(--orange); }
+.pg-steps .pg-formula { font-size: 17px; font-weight: 700; margin: 6px 0 2px; }
+.pg-dim { color: var(--txt2); font-size: 12px; }
+.pg-steps .pg-tried { font-size: 13px; color: var(--txt2); margin: 4px 0; }
+.pg-blocks > div { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0; }
+.pg-blk { padding: 0 8px; font-weight: 700; }
+.pg-check { margin: 6px 0; font-weight: 700; padding: 4px 8px; border-radius: 8px; }
+.pg-check.good { color: var(--msg-good-ink); background: var(--msg-good-bg); }
+.pg-check.bad { color: var(--msg-bad-ink); background: var(--msg-bad-bg); }
+.ask-chips { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0; }
+.ask-saved { color: var(--ok-ink); align-self: center; }
+.mt-grp { display: flex; align-items: center; justify-content: space-between; }
+.mt-acts { display: flex; gap: 4px; }
+.mt-mini { padding: 2px 8px; min-height: 32px; font-size: 12px; }
+.mt-empty { font-size: 12px; color: var(--txt2); padding: 0 4px 8px; }
+.mt-list { display: flex; flex-direction: column; gap: 6px; margin: 6px 0; }
+.mt-it { display: flex; align-items: center; gap: 8px; background: var(--panel2); border-radius: 10px; padding: 6px 10px; min-height: 44px; cursor: pointer; }
+.mt-it svg { width: 48px; height: 33px; background: var(--card); border-radius: 6px; flex: none; }
+.mt-it.off { cursor: not-allowed; }
+.mt-it input[type="checkbox"], .mt-port input[type="checkbox"] { width: 22px; height: 22px; }
+.mt-row .mt-nm { flex: 1; }
+.mt-ports { display: flex; flex-wrap: wrap; gap: 6px 14px; }
+.mt-port { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; cursor: pointer; }
+.mt-names { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0; }
+.mt-ren { display: flex; flex-direction: column; gap: 4px; padding: 6px 10px; }
+@media (max-width: 640px) { .pg-goals { grid-template-columns: 1fr; } }
