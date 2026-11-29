@@ -45,8 +45,8 @@
   //      推广     输出随属性有规律地变（一次或二次）：先做三个，写下规律猜一个远一点的，再调过去验证
   //   出不来（台面上改不了数、没有好的规律）就不出，这个操作台在这一档没有按钮。
   // 名字不好读、或者扫出来没有数学意义的属性（显示用的序号、计数器、编码），在 TSKIP 里跳过；TNAME 给属性、输出起孩子读得懂的名字。
-  const TSKIP = { estbench: '*', relbench: '*', statebench: '*', clockbench: '*', chancebench: '*', rulerbench: '*', seqbench: ['k'], solidbench: ['cols', 'rows'], ringbench: ['beats'], calbench: ['d1', 'd2'], pigeonbench: '*', treebench: '*', invbench: '*' };
-  const TNAME = { treebench: { m: '卡片张数', amt: '要凑的钱数' }, seqbench: { n: '第几个' }, numlinebench: { '>value': '落点' }, anglebench: { a: '∠1 的度数' } };
+  const TSKIP = { estbench: '*', relbench: '*', statebench: '*', clockbench: '*', chancebench: '*', rulerbench: '*', seqbench: ['k'], solidbench: ['cols', 'rows'], ringbench: ['beats'], calbench: ['d1', 'd2'], pigeonbench: '*', treebench: '*', invbench: '*', leverbench: ['pa', 'na', 'pc', 'nc', 'pd', 'nd', 'sp'] };   // 杠杆：左边那摞是题目给的，不拿来扫
+  const TNAME = { leverbench: { pa: '左边那摞挂在第几格', na: '左边那摞几个', pb: '右边那摞挂在第几格', nb: '右边那摞几个', f: '支点在第几格' }, treebench: { m: '卡片张数', amt: '要凑的钱数' }, seqbench: { n: '第几个' }, numlinebench: { '>value': '落点' }, anglebench: { a: '∠1 的度数' } };
   const CONDT = ['', '其中双数', '其中单数'];
   const TNOX = ['calbench'];   // 输出不能比大小（星期几）：不出“最多最少”
   // 标签“一一对应：上面剩几个（连完才有）”→“上面剩几个”：去掉括号里的说明；有冒号时取冒号后面（后面是“1 是”这种开关说明就取前面）
@@ -707,6 +707,28 @@
       const goals = [['hit', 1, '量出 ' + tg + ' 升']]; if (lv === 3) goals.push(['fewest', 1, '最少 ' + r.n + ' 步']);
       const liq = R.pick(['水', '油', '牛奶', '果汁']);
       return { title: R.pick(['只用 ' + A + ' 升和 ' + B + ' 升的杯子，怎么量出 ' + tg + ' 升' + liq + '？', '客人要买 ' + tg + ' 升' + liq + '，店里只有 ' + A + ' 升和 ' + B + ' 升的两个空桶，怎么量？']), hook: '杯子没有刻度：只能装满、倒空、从一个倒进另一个。' + (lv === 3 ? '还要用最少的步数。' : ''), props: { A, B, tgt: tg }, goals, sol: { hist: r.path.join(',') } };
+    }
+  } });
+
+  // 杠杆（packs/leverbench.js，docs/balance.md 第三节）：容易、中等 右边挂几个才平；难 只挪支点
+  add('leverbench', { gen(R, lv) {
+    if (lv === 3) {
+      for (;;) {
+        const k1 = R.int(1, 6), k2 = R.int(1, 6); if (k1 === k2) continue;
+        const f = 5 * (k2 - k1) / (k1 + k2); if (!Number.isInteger(f) || Math.abs(f) > 4) continue;
+        return { title: '木板左头挂 ' + k1 + ' 个砝码，右头挂 ' + k2 + ' 个，支点挪到哪里才平？', hook: '砝码不动，左右拖木板下面的支点。看两边的“力 × 距离”谁大。',
+          props: { len: 5, f: 0, pa: -5, na: k1, pb: 5, nb: k2, pc: 0, nc: 0, pd: 0, nd: 0 }, goals: [['okn', 1, '平了'], ['fp', f, '支点在第 ' + f + ' 格']], sol: { f }, answer: f,
+          why: '支点离重的那头近：' + k1 + ' × ' + (f + 5) + ' = ' + k2 + ' × ' + (5 - f) + '。' };
+      }
+    }
+    for (;;) {
+      const a = R.int(1, lv === 1 ? 3 : 5), k = R.int(1, lv === 1 ? 4 : 6), b = R.int(1, 6); if (b === a) continue;
+      const t = a * k; if (t % b) continue; const n = t / b; if (n > 12 || (lv === 2 && n === k)) continue;
+      const start = n === 1 ? 2 : 1;
+      return { title: R.pick(['左边离支点 ' + a + ' 格挂 ' + k + ' 个砝码，右边离支点 ' + b + ' 格要挂几个才平？', '跷跷板：左边 ' + k + ' 个坐在 ' + a + ' 格，右边坐在 ' + b + ' 格的要几个才平？']),
+        hook: '从托盘往右边那一格拖砝码，多了就拖下来。看两边的“力 × 距离”。',
+        props: { len: 6, f: 0, pa: -a, na: k, pb: b, nb: start, pc: 0, nc: 0, pd: 0, nd: 0 }, goals: [['okn', 1, '平了'], ['rm', t, '右边的力 × 距离是 ' + t]], sol: { nb: n }, answer: n,
+        why: '要平，两边的力 × 距离一样大：' + k + ' × ' + a + ' = ' + t + '，右边 ' + t + ' ÷ ' + b + ' = ' + n + ' 个。' };
     }
   } });
 

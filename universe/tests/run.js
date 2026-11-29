@@ -4598,5 +4598,83 @@ console.log('题目变厚（收尾一轮 F1：延伸、陷阱、证据等级）'
     truthy(/data-ev="/.test(src) && /data-evdone="/.test(src) && /证据走到了 ③/.test(src));
   });
 }
+console.log('平衡这张网（docs/balance.md，2026-11-28）：括号、分数系数、移项变号、乘负数、不等式组、杠杆');
+{
+  const one = (type, props) => { const s = W.blank(), id = W.add(s, type, 0, 0, props), D = W.evaluate(s), e = s.entities[id], d = U.types[type], sz = d.size(e);
+    const c = { ent: e, props: D[id].props || e.props, d: D[id], out: D[id].out, state: e.state, w: sz[0], h: sz[1] - 28, t: 0, n: 0, scene: s, kids: () => [] };
+    const o = {}; for (const k of Object.keys(D[id].out || {})) o[k] = U.Q.show(D[id].out[k].data);
+    return { out: o, svg: d.draw(c), grips: d.grips ? d.grips(c) : [], c, sz }; };
+  const picks = (svg) => [...svg.matchAll(/data-pick-set="([^"]+)"[^>]*><title>([^<]*)/g)].map((m) => ({ tip: m[2], patch: JSON.parse(decodeURIComponent(m[1])) }));
+  const pk = (svg, re) => { const x = picks(svg).find((q) => re.test(q.tip)); if (!x) throw new Error('找不到按钮 ' + re); return x.patch; };
+  t('天平：两个袋子 2(x + 3) = 14：点袋子打开（2x + 6），先平分只留一袋；写成括号；联动组按打开以后算', () => {
+    const p0 = { lx: 0, lc: 0, rx: 0, rc: 14, x0: 4, bags: 2, bx: 1, bc: 3 }, r = one('balancebench', p0);
+    eq(r.out.okn, '1'); eq(r.out.bagn, '2'); truthy(r.svg.includes('2(x + 3) = 14'), '式子写成括号'); eq(r.out.solved, undefined);
+    truthy(r.svg.includes('data-bag="1"'), '画了袋子'); eq(r.grips.filter((g) => g.id === 'lw').length, 0, '袋子里的砝码拿不出来');
+    const op = pk(r.svg, /^每袋里的盒子/); eq([op.lx, op.lc, op.bags], [2, 6, 0]);
+    const sp = pk(r.svg, /^两边同时除以/); eq([sp.bags, sp.rc], [1, 7]);
+    eq(U.Forms.adapterOf('lineq', 'balancebench').toState(p0), { a: 2, b: 6, c: 0, d: 14 });
+  });
+  t('天平：切开的盒子 x/2 + 1 = 4：“两边都 × 2”两块拼回一个盒子，步骤栏写“两边×2”', () => {
+    const p0 = { lx: 0, lc: 1, rx: 0, rc: 4, x0: 6, cut: 2, lp: 1 }, r = one('balancebench', p0);
+    eq(r.out.okn, '1'); truthy(r.svg.includes('x/2 + 1 = 4'));
+    const tp = pk(r.svg, /^两边同时乘 2/); eq([tp.lx, tp.lp, tp.lc, tp.rc], [1, 0, 2, 8]);
+    const r2 = one('balancebench', Object.assign({}, p0, tp)); eq(r2.out.pcs, '0'); truthy(r2.svg.includes('两边×2'), '步骤栏');
+    const r3 = one('balancebench', Object.assign({}, p0, { lp: 2, cut: 3, lc: 0, rc: 5 })); eq(r3.out.okn, '0', '2x/3 ≠ 5 时歪');
+  });
+  t('式子台：括号 2(x + 3) = 14：去括号（乘每一项）、只乘 x（≠，标红）、两边 ÷ 2', () => {
+    const p0 = { a: 1, b: 3, c: 0, d: 14, x0: 4, k: 2, sel: 'Lk' }, r = one('eqstepbench', p0);
+    eq(r.out.brk, '1'); eq(r.out.okn, '1');
+    const a = pk(r.svg, /乘括号里的每一项/), b = pk(r.svg, /^只把 x 乘了/), c = pk(r.svg, /括号外面的 2 没了/);
+    eq([a.a, a.b, a.k], [2, 6, 1]); eq(one('eqstepbench', Object.assign({}, p0, b)).out.okn, '0'); eq([c.c, c.d, c.k], [0, 7, 1]);
+    eq(U.Forms.adapterOf('lineq', 'eqstepbench').toState(p0), { a: 2, b: 6, c: 0, d: 14 });
+  });
+  t('式子台的移项写法：两边减 5 写成 x = 12 − 5；挪过去不变号写成 x ≠ 12 + 5（标红）', () => {
+    const M = U.EqStepBench.mvOf, r0 = { a: 1, b: 5, c: 0, d: 12, k: 1 };
+    eq(M(r0, { a: 1, b: 0, c: 0, d: 7, k: 1 }).tx, 'x = 12 − 5 = 7');
+    const bad = M(r0, { a: 1, b: 0, c: 0, d: 17, k: 1 }); eq(bad.tx, 'x ≠ 12 + 5'); truthy(bad.bad);
+    eq(M({ a: 3, b: 2, c: 1, d: 8, k: 1 }, { a: 2, b: 2, c: 0, d: 8, k: 1 }).tx, '3x − x + 2 = 8');
+    const r = one('eqstepbench', { a: 1, b: 5, c: 0, d: 12, x0: 7, mv: true, sel: 'Lc' }); eq(pk(r.svg, /^移项：/).d, 7);
+  });
+  t('数轴“两边同乘”：3 < 5 乘 −1 得 −3 > −5（方向反过来），再乘负数又回来；跑出数轴的按钮不能点', () => {
+    const r = one('numlinebench', { mode: 5, from: -12, to: 12, ia: 3, ib: 5, ops: 'p3,n1' });
+    eq([r.out.va, r.out.vb, r.out.rel, r.out.flip, r.out.negs], ['-6', '-8', '1', '1', '1']);
+    eq(one('numlinebench', { mode: 5, from: -12, to: 12, ia: -1, ib: 2, ops: 'n2,n1' }).out.flip, '0');
+    const big = one('numlinebench', { mode: 5, from: -12, to: 12, ia: 7, ib: 8 }); truthy(!picks(big.svg).some((q) => /^两边 × 2/.test(q.tip)), '8 × 2 跑出数轴');
+    eq(one('numlinebench', { mode: 5, from: -12, to: 12, ia: 3, ib: 5, ops: 'n1' }).grips.length, 0, '做过以后不能拖');
+  });
+  t('数轴“不等式组”：取交、端点含不含、同向取大、无解', () => {
+    const S = (o) => one('numlinebench', Object.assign({ mode: 6, from: -6, to: 6 }, o)).out;
+    eq(S({ e1: -2, d1: 1, c1: 0, e2: 3, d2: 0, c2: 1 }), { empty: '0', lo: '-2', hi: '3', ints: '5', closed: '1' });
+    eq(S({ e1: 1, d1: 1, c1: 0, e2: 4, d2: 1, c2: 1 }).lo, '4');
+    eq(S({ e1: 2, d1: 1, c1: 0, e2: -1, d2: 0, c2: 0 }).empty, '1');
+    eq(S({ e1: 2, d1: 1, c1: 1, e2: 2, d2: 0, c2: 1 }).ints, '1'); eq(S({ e1: 2, d1: 1, c1: 0, e2: 2, d2: 0, c2: 1 }).empty, '1');
+  });
+  t('杠杆：力 × 距离；拖砝码挂上、挪过去、拿走；挪支点；测力计读数 = 力 × 距离 ÷ 距离', () => {
+    const L = U.LeverBench, r = one('leverbench', { pa: -2, na: 6, pb: 4, nb: 3 });
+    eq([r.out.lm, r.out.rm, r.out.okn, r.out.tilt], ['12', '12', '1', '0']);
+    eq(one('leverbench', { pa: -2, na: 6, pb: 2, nb: 3 }).out.tilt, '-1');
+    const add = r.grips.find((g) => g.id === 'add'), s = r.c.props.len ? 270 / 6 : 0;
+    eq(add.drag(r.c, { x: 320 + 5 * s, y: 200 }), { pc: 5, nc: 1 }, '托盘拖到第 5 格');
+    eq(add.drag(r.c, { x: 320 + 4 * s, y: 200 }), { nb: 4 }, '拖到已有的一摞上');
+    const wb = r.grips.find((g) => g.id === 'wb'); eq(wb.drag(r.c, { x: 320, y: 390 }), { nb: 2 }, '拖到木板外面：拿走');
+    eq(r.grips.find((g) => g.id === 'f').drag(r.c, { x: 320 - 2 * s, y: 270 }), { f: -2 });
+    const f = one('leverbench', { len: 12, pa: -3, na: 4, nb: 0, sk: true, sp: 5 }); eq([f.out.force, f.out.okn, f.out.sdist], ['12/5', '1', '5']);
+    eq(one('leverbench', { len: 12, pa: -3, na: 4, nb: 0, sk: true, sp: -2 }).out.force, undefined, '测力计在重的一边用不上');
+    for (const g of r.grips) for (const h2 of r.grips) if (g !== h2) truthy(Math.hypot(g.x - h2.x, g.y - h2.y) >= U.kit.big.MIN_HIT, g.id + ' 和 ' + h2.id + ' 叠在一起');
+    truthy(!/NaN|undefined/.test(r.svg + f.svg));
+  });
+  t('杠杆先猜：扶着时不给“平不平”，猜了才松手；再挪就又扶住', () => {
+    const p0 = { pa: -2, na: 6, pb: 4, nb: 3, hold: true }, r = one('leverbench', p0);
+    eq(r.out.okn, undefined); truthy(r.svg.includes('= ？'), '扶着时两边写 ？');
+    const g = pk(r.svg, /^猜：平$/); eq([g.gv, g.gn, g.gr], [1, 1, 1]);
+    const r2 = one('leverbench', Object.assign({}, p0, g)); eq(r2.out.okn, '1'); truthy(r2.svg.includes('✓ 猜对了'));
+    eq(one('leverbench', Object.assign({}, p0, g, { nb: 2 })).out.okn, undefined, '挪了以后又扶住');
+  });
+  t('杠杆：通用记录仪能包（测力计离支点几格 → 力），随机出题 1–3 档和找全出得来', () => {
+    truthy(U.types.leverbench.props.rcfg && U.types.leverbench.outputs.pts, '记录仪包上了');
+    for (const lv of [1, 2, 3, 6, 7]) truthy(U.Quiz.make('leverbench', 4242, lv), '第 ' + lv + ' 档');
+    truthy(U.types.leverbench.props.hold.hidden && U.types.leverbench.props.sk.hidden && U.types.leverbench.props.len.hidden, '出题人设的属性藏着');
+  });
+}
 console.log('\n' + pass + ' 通过，' + fail + ' 失败');
 process.exit(fail ? 1 : 0);
