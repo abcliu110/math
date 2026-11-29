@@ -1,12 +1,12 @@
 # 知识点覆盖报告
 
-> 由 `node tools/coverage.js` 生成，日期 2026-11-28。数据来自 `js/core/curriculum.js` 与 `problems/*.js`。
+> 由 `node tools/coverage.js` 生成，日期 2026-11-29。数据来自 `js/core/curriculum.js` 与 `problems/*.js`。
 
 ## 总览
 
 - 知识点：142 个（设计目标 142）
-- 有题的知识点：141 个（99%）
-- 题目：701 道；没有对应知识点的题：1 道
+- 有题的知识点：142 个（100%）
+- 题目：711 道；没有对应知识点的题：1 道
 - 没有器材的本质：无
 - 没有题的本质：无
 
@@ -16,10 +16,10 @@
 |---|---|---|---|
 | 1 | 16 | 16（100%） | 56 |
 | 2 | 16 | 16（100%） | 58 |
-| 3 | 16 | 16（100%） | 102 |
-| 4 | 17 | 17（100%） | 116 |
-| 5 | 14 | 14（100%） | 131 |
-| 6 | 15 | 14（93%） | 74 |
+| 3 | 16 | 16（100%） | 104 |
+| 4 | 17 | 17（100%） | 117 |
+| 5 | 14 | 14（100%） | 135 |
+| 6 | 15 | 15（100%） | 77 |
 | 7 | 16 | 16（100%） | 79 |
 | 8 | 16 | 16（100%） | 76 |
 | 9 | 16 | 16（100%） | 40 |
@@ -63,7 +63,7 @@
 | 3.1 | 3 | 时、分、秒 | 1 | 1 | 0 | 1 | clockbench |
 | 3.2 | 3 | 万以内加减法 | 3 | 1 | 0 | 1 | blocksbench、estbench |
 | 3.3 | 3 | 测量 | 1 | 1 | 0 | 1 | rulerbench |
-| 3.4 | 3 | 倍的认识 | 11 | 1 | 0 | 1 | tapebench、numlinebench、relbench |
+| 3.4 | 3 | 倍的认识 | 13 | 1 | 0 | 1 | tapebench、numlinebench、relbench、num |
 | 3.5 | 3 | 多位数乘一位数 | 3 | 1 | 0 | 1 | areamodel、mulbench、relbench |
 | 3.6 | 3 | 长方形和正方形 | 3 | 1 | 0 | 1 | areamodel |
 | 3.7 | 3 | 分数的初步认识 | 5 | 1 | 0 | 1 | ratiobench、numlinebench |
@@ -92,12 +92,12 @@
 | 4.13 | 4 | 小数的加法和减法 | 2 | 1 | 0 | 1 | decbench |
 | 4.14 | 4 | 图形的运动（二） | 3 | 0 | 0 | 1 | gridbench、foldbench |
 | 4.15 | 4 | 平均数 | 9 | 0 | 0 | 1 | hanoi、meanbench、chancebench、statbench |
-| 4.16 | 4 | 鸡兔同笼 | 25 | 1 | 0 | 1 | swapbench、surplusbench、num、areamodel |
+| 4.16 | 4 | 鸡兔同笼 | 26 | 1 | 0 | 1 | swapbench、surplusbench、num、areamodel |
 | 5.1 | 5 | 小数乘法 | 3 | 1 | 0 | 1 | areamodel、decbench、estbench |
 | 5.2 | 5 | 位置 | 1 | 1 | 0 | 1 | gridbench |
 | 5.3 | 5 | 小数除法 | 1 | 1 | 0 | 1 | decbench |
 | 5.4 | 5 | 可能性 | 7 | 1 | 0 | 3 | chancebench、pairbench、ptree、ringbench |
-| 5.5 | 5 | 简易方程 | 25 | 0 | 0 | 1 | variable、balancebench、eqstepbench、tapebench、numlinebench、nim、grassbench、costplan、seqbench、systembench |
+| 5.5 | 5 | 简易方程 | 29 | 0 | 0 | 1 | variable、balancebench、eqstepbench、tapebench、numlinebench、nim、grassbench、costplan、seqbench、systembench |
 | 5.6 | 5 | 多边形的面积 | 7 | 1 | 0 | 1 | areabench、gworkspace、gpt、gpoly、fquad |
 | 5.7 | 5 | 植树问题 | 7 | 1 | 0 | 1 | gapbench |
 | 5.14 | 5 | 观察物体（三） | 2 | 1 | 0 | 1 | solidbench、twoways |
@@ -121,7 +121,7 @@
 | 6.11 | 6 | 圆柱与圆锥 | 1 | 1 | 0 | 1 | circlebench |
 | 6.12 | 6 | 比例 | 9 | 1 | 0 | 1 | ratiobench、fitbench、fmachine、euler、scale、shadow、taxi |
 | 6.13 | 6 | 鸽巢问题 | 15 | 1 | 0 | 1 | groupbench、pigeonbench |
-| 6.14 | 6 | 综合与实践 / 整理和复习 | 0 | 0 | 0 | — | — |
+| 6.14 | 6 | 综合与实践 / 整理和复习 | 3 | 0 | 0 | 1 | groupbench、clockbench、ratiobench、moneybench、surplusbench、calbench |
 | 7.1 | 7 | 正数和负数、有理数与数轴 | 7 | 1 | 0 | 1 | approach、conjbench、chipbench、numlinebench、proofsort |
 | 7.2 | 7 | 有理数的加减法 | 7 | 1 | 0 | 1 | numlinebench、findbug、chipbench、newop |
 | 7.3 | 7 | 有理数的乘除法、乘方与科学记数法 | 3 | 1 | 0 | 1 | chipbench、hanoi、num |
@@ -176,21 +176,21 @@
 | 本质 | 题目数 | 器材数 |
 |---|---|---|
 | E1 | 77 | 28 |
-| E2 | 303 | 58 |
+| E2 | 306 | 58 |
 | E3 | 155 | 44 |
-| E4 | 148 | 33 |
+| E4 | 155 | 33 |
 | E5 | 147 | 55 |
 | E6 | 61 | 24 |
-| E7 | 174 | 34 |
+| E7 | 181 | 34 |
 | E8 | 73 | 24 |
 | E9 | 76 | 17 |
 | E10 | 10 | 4 |
 | E11 | 11 | 3 |
-| E12 | 13 | 6 |
+| E12 | 16 | 6 |
 
 ## 没有题的知识点
 
-6.14 综合与实践 / 整理和复习
+无
 
 ## 没有知识点的题目
 

@@ -67,6 +67,9 @@
           }
           for (const d of st.deeper) h += d.open ? '<div class="it lvl" data-pid="' + esc(d.pid) + '" data-deeper="1"><span class="tt">' + esc('📈 往深处走：' + d.name) + '</span>' + (d.stars ? '<span class="chip stars-chip">' + '★'.repeat(d.stars) + '</span>' : '') + '</div>'
             : '<div class="it lvl lock" data-deeper="1" data-lockwhy="' + esc('先用任意一种做法做对一次，再往深处走') + '"><span class="tt">' + esc('🔒 📈 往深处走：' + d.name) + '</span></div>';
+          // 追问：点亮几格以后才能走（用几种做法比一比，选一种、说理由）
+          for (const d of st.asks || []) h += d.open ? '<div class="it lvl" data-pid="' + esc(d.pid) + '" data-galask="1"><span class="tt">' + esc('❓ 追问：' + d.name) + '</span>' + (d.stars ? '<span class="chip stars-chip">' + '★'.repeat(d.stars) + '</span>' : '') + '</div>'
+            : '<div class="it lvl lock" data-galask="1" data-lockwhy="' + esc('先点亮 ' + U.Gallery.ASK_AT + ' 种做法（现在 ' + st.lit + ' 种），再来回答这个追问') + '"><span class="tt">' + esc('🔒 ❓ 追问：' + d.name) + '</span></div>';
           if (st.lit === st.ways.length) h += '<div class="it lvl mnote"><span class="tt"><small>' + esc('全部找到了：' + pg.ans + '。' + (pg.after || '')) + '</small></span></div>';
         }
       }

@@ -174,8 +174,10 @@
       { a: 'assume', b: 'eq', pid: 'gal-br-eq' },
     ],
     deeper: [{ pid: 'gal-cr-graph', name: '换个腿数会怎样：画成图' }],
+    // 追问（2026-11-28，题在 problems/zz-gallery3.js）：点亮 3 格以后才能走；用几种做法试、比步数，选一种、说理由，记进研究本
+    asks: [{ pid: 'gal-cr-100', name: '换成 100 个头、316 条腿，哪种做法最省事？' }],
     more: '同一道题、同一组数，换一种做法，答案还是兔 5 只。找到两种做法以后，走中间的桥，看它们哪一步对着哪一步。',
-    after: '哪种做法换成 100 个头、316 条腿也最省事？',
+    after: '换成 100 个头、316 条腿，哪种做法最省事？去上面的“追问”试一试。',
   }, {
     id: 'sum-1-7', icon: '➕', title: '连加', q: '1 + 2 + 3 + 4 + 5 + 6 + 7 = ?', ans: '28',
     ways: [
@@ -191,11 +193,13 @@
     deeper: [{ pid: 'gs-1-100', name: '换成 1 加到 100' }, { pid: 'gs-odd', name: '换成 1 + 3 + 5 + … + 19' }],
     more: '同一串数，四种加法，答案都是 28。一个一个加最笨，但最先想到；另外三种都是在想办法少加几次。',
     after: '加到 100，哪种做法最省事？一个一个加要加几次？',
-  }];
+  }].concat(U.galleryMore || []);   // 第三页起写在 problems/zz-gallery3.js（先加载）
   // 已有的题也标上它属于哪一页、哪一格
   for (const pg of PAGES) for (const w of pg.ways) { const p = U.problems.find((x) => x.id === w.pid); if (p) { p.family = pg.id; p.way = w.id; } }
   const byId = (id) => U.problems.find((p) => p.id === id);
+  const ASK_AT = 3;
   U.Gallery = {
+    ASK_AT,
     pages: () => PAGES,
     get: (id) => PAGES.find((p) => p.id === id),
     // 每格点亮没有、每座桥能不能走；lit 是点亮的格数
@@ -204,7 +208,8 @@
       const lit = (wid) => ways.some((w) => w.id === wid && w.lit), nm = (wid) => (pg.ways.find((w) => w.id === wid) || {}).name;
       const bridges = pg.bridges.map((b) => Object.assign({ stars: best(b.pid), open: lit(b.a) && lit(b.b), an: nm(b.a), bn: nm(b.b) }, b));
       const n = ways.filter((w) => w.lit).length, deeper = (pg.deeper || []).map((d) => Object.assign({ stars: best(d.pid), open: n > 0 }, d));
-      return { ways, bridges, deeper, lit: n, crossed: bridges.filter((b) => b.stars > 0).length };
+      const asks = (pg.asks || []).map((d) => Object.assign({ stars: best(d.pid), open: n >= ASK_AT }, d));   // 追问：点亮 ASK_AT 格以后
+      return { ways, bridges, deeper, asks, lit: n, crossed: bridges.filter((b) => b.stars > 0).length };
     },
   };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

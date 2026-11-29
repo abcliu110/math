@@ -66,11 +66,11 @@
   await fin('gal-gs-pair');
   H.ok(await p.locator('#left [data-bridge][data-pid="gal-gs-br-rev"]').count() === 1 && await p.locator('#left .lock[data-bridge]').count() === 1, '凑成 8 也点亮：“凑成 8 ↔ 倒过来写”的桥开了，另一座还锁着');
   await fin('gal-gs-add'); await fin('gal-gs-mean');
-  H.ok(/全部找到了：28。加到 100/.test(await p.locator('#left').textContent()) && !/316 条腿/.test(await p.locator('#left').textContent()), '四格都点亮：末尾的追问是这一页自己的（加到 100）');
+  H.ok(/全部找到了：28。加到 100/.test(await p.locator('#left').textContent()) && !/316 条腿/.test(await p.locator('#left [data-gallery]').textContent()), '四格都点亮：末尾的追问是这一页自己的（加到 100）');
   H.ok(await p.evaluate(() => ['termsbench', 'meanbench', 'gaussbench'].every((t) => U.Chain.of(t).every((x) => !/^gal-gs-/.test(x.id)))), '第二页的题不进闯关链');
 
   console.log('6. 数据');
-  const bad = await p.evaluate(() => { const same = { 'chick-rabbit': (t) => /8 个头/.test(t) && /26/.test(t), 'sum-1-7': (t) => /1 到 7|1 加到 7|1 + 2 + 3/.test(t) }; const out = []; for (const pg of U.Gallery.pages()) for (const x of pg.ways.map((w) => w.pid).concat(pg.bridges.map((b) => b.pid))) { const q = U.problems.find((y) => y.id === x); if (!q) { out.push(x + ' 不存在'); continue; } if (!same[pg.id]) out.push(pg.id + ' 没写这一页的数'); else if (!same[pg.id](q.title + q.hook)) out.push(x + ' 不是这一页的数'); } for (const pg of U.Gallery.pages()) for (const w of pg.ways) { const q = U.problems.find((y) => y.id === w.pid); if (q && (q.family !== pg.id || q.way !== w.id)) out.push(w.pid + ' 没标格子'); } return out; });
+  const bad = await p.evaluate(() => { const same = { 'chick-rabbit': (t) => /8 个头/.test(t) && /26/.test(t), 'sum-1-7': (t) => /1 到 7|1 加到 7|1 + 2 + 3/.test(t), 'sum-diff': (t) => /30/.test(t) && /6/.test(t) }; const out = []; for (const pg of U.Gallery.pages()) for (const x of pg.ways.map((w) => w.pid).concat(pg.bridges.map((b) => b.pid))) { const q = U.problems.find((y) => y.id === x); if (!q) { out.push(x + ' 不存在'); continue; } if (!same[pg.id]) out.push(pg.id + ' 没写这一页的数'); else if (!same[pg.id](q.title + q.hook)) out.push(x + ' 不是这一页的数'); } for (const pg of U.Gallery.pages()) for (const w of pg.ways) { const q = U.problems.find((y) => y.id === w.pid); if (q && (q.family !== pg.id || q.way !== w.id)) out.push(w.pid + ' 没标格子'); } return out; });
   H.ok(bad.length === 0, '每格、每座桥的题都在，用的是这一页的那组数，都标着格子' + (bad.length ? '：' + bad.join('；') : ''));
   await H.end('ui-gallery');
 })();

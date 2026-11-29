@@ -910,15 +910,14 @@ t('排除表：是一种工作台（deduce）；题目 deduce-who 已经搬到�
 // 遗留状态（next-steps.md §8）：孤立题（没有知识点的题）和没有题的知识点，只允许下面列出的例外。
 // 新增孤立题、或例外被接上了却没从这里删掉，都会失败。例外的理由写在 docs/next-steps.md §8。
 const ORPHAN_OK = { 'seq-arith-20': '等差数列求和是高中内容，义务教育课标（2022）没有要求，知识点表里没有对应的点' };
-const NO_PROBLEM_OK = {
-  '6.14': '综合与实践 / 整理和复习：不是单一知识点，留到综合题批次',
-};
+// 2026-11-28：6.14 补了三道春游小项目（problems/zz-gallery3.js），不再有例外
+const NO_PROBLEM_OK = {};
 t('遗留：孤立题（points 为空，不在任何知识点下）只剩允许的例外', () => {
   const S = U.Coverage.summarize(U.problems);
   eq(S.noPoint.slice().sort(), Object.keys(ORPHAN_OK).sort(), '孤立题');
   for (const id of Object.keys(ORPHAN_OK)) truthy(U.problems.some((p) => p.id === id), '例外里的题不存在：' + id);
 });
-t('遗留：没有题的知识点只剩允许的例外（6.14 综合）', () => {
+t('遗留：没有题的知识点只剩允许的例外（现在一个也没有）', () => {
   const S = U.Coverage.summarize(U.problems);
   eq(S.noProblemPoints.slice().sort(), Object.keys(NO_PROBLEM_OK).sort(), '没有题的知识点');
 });
@@ -4522,6 +4521,48 @@ console.log('补旧上限的台（试验台增强 7 第二轮：天平、两架�
     const after = card('areamodel', Object.assign({}, p0, patch)); truthy(after.w <= CW && after.h <= CH && after.grips.find((x) => x.id === 'w').x < mouse.x, '松手按新大小画：' + after.w);
     eq(d.size({ props: Object.assign({}, p0, patch) }, { drag })[0], now.w, 'size 读 opt.drag');
     const hd = Object.assign({}, p0, { h: 30 }), hg = card('areamodel', hd, { p0, grip: 'h' }).grips.find((x) => x.id === 'h'); eq(hg.y, 44 + 30 * 17, '拖宽也一样');
+  });
+}
+console.log('解法图鉴第三页、第一页追问、6.14 春游（problems/zz-gallery3.js）');
+{
+  t('图鉴：三页；第三页和差五格两座桥，每格的题都在、标着格子；同一页都是一共 30、多 6', () => {
+    const pg = U.Gallery.pages(); eq(pg.map((x) => x.id), ['chick-rabbit', 'sum-1-7', 'sum-diff']);
+    const hc = U.Gallery.get('sum-diff'); eq(hc.ways.length, 5); eq(hc.bridges.length, 2);
+    for (const w of hc.ways) { const p = U.problems.find((x) => x.id === w.pid); truthy(p, w.pid); eq([p.family, p.way], ['sum-diff', w.id], w.pid); truthy(/30/.test(p.title + p.hook) && /6/.test(p.title + p.hook), w.pid + ' 不是这一组数'); }
+    for (const b of hc.bridges) truthy(U.problems.find((x) => x.id === b.pid), b.pid);
+    eq(new Set(hc.ways.map((w) => (U.problems.find((x) => x.id === w.pid).shelf || [])[0])).size >= 3, true, '至少三台操作台');
+  });
+  t('图鉴：第一页的追问点亮 3 格才打开；第三页没有追问题（只有一句话）', () => {
+    const lit = (ids) => (pid) => (ids.includes(pid) ? 1 : 0);
+    eq(U.Gallery.status('chick-rabbit', lit(['sw-8-26', 'gal-cr-eq'])).asks[0].open, false);
+    const st = U.Gallery.status('chick-rabbit', lit(['sw-8-26', 'gal-cr-eq', 'gal-cr-area'])); eq(st.lit, 3); eq(st.asks.map((a) => [a.pid, a.open]), [['gal-cr-100', true]]);
+    eq(U.Gallery.status('sum-diff', lit([])).asks, []);
+  });
+  t('换一换“比一比”：每换一下算一步，凑到记一次；凑到前一次之后再换不重复记；从头再来清零；走两架天平的加上天平上的步数', () => {
+    const s = W.blank(), id = W.add(s, 'swapbench', 0, 0, { n: 100, k: 0, target: 316, la: 2, lb: 4, adj: 'R', cmp: true }), SB = U.SwapBench;
+    const go = (k) => { const p = SB.to(s.entities[id].props, k); for (const key of Object.keys(p)) W.act(s, { t: 'set', id, k: key, v: p[key] }); };
+    const out = (k) => { const v = W.evaluate(s)[id].out[k]; return v ? Q.num(v.data) : null; };
+    for (let k = 1; k <= 58; k++) go(k);
+    eq([out('runs'), out('fewest'), out('chose')], [1, 58, 0]);
+    go(57); go(58); eq(out('runs'), 1, '这一次已经记过');
+    for (const [k, v] of Object.entries({ k: 0, tried: '', moves: 0, via: false, rok: false, steps: 0 })) W.act(s, { t: 'set', id, k, v });
+    go(58); eq([out('runs'), out('fewest'), out('most')], [2, 1, 58]);
+    W.act(s, { t: 'set', id, k: 'cway', v: 3 }); eq(out('chose'), 0, '只选了做法'); W.act(s, { t: 'set', id, k: 'cwhy', v: 1 }); eq(out('chose'), 1);
+    const svg = U.types.swapbench.draw({ props: s.entities[id].props, id, D: {} });
+    truthy(/我选“先算差几只，一下换到”，因为步数最少/.test(svg) && /第 2 次凑到：用了 1 步/.test(svg), '研究本里记着');
+    // 走两架天平：天平上做了 4 步，回来那一下 1 步
+    for (const [k, v] of Object.entries({ k: 0, tried: '', moves: 0, via: true, rok: false, steps: 4 })) W.act(s, { t: 'set', id, k, v });
+    go(58); eq(out('runs'), 3); truthy(/第 3 次凑到：用了 5 步（写成两架天平）/.test(U.types.swapbench.draw({ props: s.entities[id].props, id, D: {} })));
+    const plain = W.add(s, 'swapbench', 0, 0, { n: 8, target: 26 }); eq(W.evaluate(s)[plain].out.runs, undefined, '没开比一比：没有这些输出');
+  });
+  t('6.14 春游小项目：至少 3 道，每道台面上有 2 台以上不同的操作台，里程碑分别落在不同的台上', () => {
+    const ps = U.problems.filter((p) => (p.points || []).includes('6.14')); truthy(ps.length >= 3, '只有 ' + ps.length + ' 道');
+    for (const p of ps) {
+      const s = p.build(), ents = Object.values(s.entities).filter((e) => U.types[e.type].bench);
+      truthy(new Set(ents.map((e) => e.type)).size >= 2, p.id + ' 台面上的操作台不到 2 种');
+      const roles = new Set(); for (const m of p.milestones) { const w = m.when.all ? m.when.all : [m.when]; w.forEach((x) => roles.add(x.role)); }
+      truthy(roles.size >= 2, p.id + ' 里程碑只用了一台');
+    }
   });
 }
 console.log('\n' + pass + ' 通过，' + fail + ' 失败');
