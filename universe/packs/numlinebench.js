@@ -10,12 +10,17 @@
  * 尺寸按数轴的范围（from…to）固定，拖动时不变，所以把手一直跟着鼠标。
  * 这一版的边界（如实写）：数轴范围是整数，最长 1000（2026-11-27 起；以前 40）：超过 40 一小格按 1、2、5、10、20、50……取，图上写“一小格 = 50”，
  *   拖起点、端点按一步至少 4 像素取整；步长最大 100（到了 10 以上一次加减 10）；“两边各走”再跳的数最多 999，数轴长了刻度换单位，
- *   试的数 g 那一条短得拖不动时单独放大画（不再画到下面的竖虚线）。找位置的分母最多 12，数轴长了细分的刻度不画；没有放大镜（不能一层层放大看更细的刻度）。 */
+ *   试的数 g 那一条短得拖不动时单独放大画（不再画到下面的竖虚线）。找位置的分母最多 12，数轴长了细分的刻度不画；没有放大镜（不能一层层放大看更细的刻度）。
+ * 2026-11-28 加两种用法（docs/balance.md 第二节“不等：天平歪了”）：
+ *   两边同乘（mode 5）：数轴上两个数（蓝的甲、橙的乙），写成“3 < 5”。点按钮两边同时 +3、−3、×2、×(−1)、×(−2)：两个点一起动，
+ *           大小关系跟着写；乘负数时两个点绕 0 翻到另一边，左右换了位置，“<”变成“>”（方向反过来）。下面一行一行记着每一步。还没做时可以拖两个点换数。
+ *   不等式组（mode 6）：上面两条射线是两个不等式（拖端点、点按钮换方向“>”“<”、换含不含），重叠的部分画在数轴上，就是解集（取交），
+ *           写成“−2 < x ≤ 3”，数出里面有几个整数；没有重叠就是无解。 */
 (function (G) {
   'use strict';
   const U = G.U, Q = U.Q, K = U.kit;
   const num = (n) => U.val('num', typeof n === 'number' ? Q(n) : n, { dim: null });
-  const MODES = ['跳步', '找位置', '区间', '最少跳几下', '两边各走'];
+  const MODES = ['跳步', '找位置', '区间', '最少跳几下', '两边各走', '两边同乘（比大小）', '不等式组'];
   const W = 620, X0 = 36, X1 = W - 36, AY = 150, NMAX = 12, SMAX = 100;
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
@@ -200,7 +205,101 @@
     return out;
   }
 
+  // ---------- 两边同乘（mode 5）：甲 ia、乙 ib 两个数，ops 是做过的步子（p3 加 3、m3 减 3、t2 乘 2、n1 乘 −1、n2 乘 −2） ----------
+  const OPS5 = { p3: ['两边 + 3', (v) => v + 3], m3: ['两边 − 3', (v) => v - 3], t2: ['两边 × 2', (v) => v * 2], n1: ['两边 × (−1)', (v) => -v], n2: ['两边 × (−2)', (v) => -2 * v] };
+  const relOf = (a, b) => (a < b ? -1 : a > b ? 1 : 0), RELTX = { '-1': ' < ', 0: ' = ', 1: ' > ' };
+  function cmpModel(p) {
+    const m = model(Object.assign({}, p, { mode: 0 }));
+    const ops = String(p.ops || '').split(',').filter((k) => OPS5[k]);
+    const rows = [{ a: clamp(Math.round(+p.ia || 0), m.from, m.to), b: clamp(Math.round(+p.ib || 0), m.from, m.to), op: '' }];
+    for (const k of ops) { const r = rows[rows.length - 1]; rows.push({ a: OPS5[k][1](r.a), b: OPS5[k][1](r.b), op: k }); }
+    const last = rows[rows.length - 1], r0 = relOf(rows[0].a, rows[0].b), r1 = relOf(last.a, last.b);
+    return { m, ops, rows, last, r0, r1, flip: r0 !== 0 && r1 === -r0, negs: ops.filter((k) => k[0] === 'n').length };
+  }
+  function drawCmp(c) {
+    const p = c.props, M = cmpModel(p), m = M.m, L = M.last, P = M.rows.length > 1 ? M.rows[M.rows.length - 2] : null;
+    let s = axis(m);
+    s += K.text(20, 22, '两边同时做一样的事：谁大谁小，变不变？', { size: 13, weight: 700, anchor: 'start' });
+    s += K.text(W / 2, 56, sgn(L.a) + RELTX[M.r1] + sgn(L.b), { size: 26, weight: 700, fill: M.flip ? 'var(--bad)' : 'var(--ink)' });
+    s += K.text(W / 2 - 60, 56, '甲', { size: 11, fill: 'var(--blue)', weight: 700, anchor: 'end' }) + K.text(W / 2 + 60, 56, '乙', { size: 11, fill: '#b86a00', weight: 700, anchor: 'start' });
+    // 上一步的位置（空心）和挪过来的弧线
+    if (P) for (const [v0, v1, col, y] of [[P.a, L.a, 'var(--blue)', AY - 8], [P.b, L.b, '#b86a00', AY + 8]]) {
+      if (v0 === v1) continue;
+      const x0 = m.X(v0), x1 = m.X(v1), hg = Math.min(40, 10 + Math.abs(x1 - x0) / 4), dn = y > AY ? 1 : -1;
+      s += K.circle(x0, AY, 6, { stroke: col, w: 1.6 }) + '<path d="M' + x0 + ' ' + y + ' Q' + (x0 + x1) / 2 + ' ' + (y + dn * hg) + ' ' + x1 + ' ' + y + '" fill="none" stroke="' + col + '" stroke-width="1.8" stroke-dasharray="5 3"/>';
+    }
+    if (M.negs && M.ops[M.ops.length - 1][0] === 'n') s += K.line(m.X(0), AY - 46, m.X(0), AY + 46, { w: 1.2, dash: '3 3', stroke: '#7a4fb3' }) + K.text(m.X(0) + 4, AY - 50, '绕 0 翻过去', { size: 10, anchor: 'start', fill: '#7a4fb3', weight: 700 });
+    s += K.circle(m.X(L.a), AY, 8, { fill: 'var(--blue)', stroke: '#fff', w: 2 }) + K.text(m.X(L.a), AY - 14, '甲', { size: 11, weight: 700, fill: 'var(--blue)' });
+    s += K.circle(m.X(L.b), AY, 8, { fill: '#b86a00', stroke: '#fff', w: 2 }) + K.text(m.X(L.b), AY + 44, '乙', { size: 11, weight: 700, fill: '#b86a00' });
+    // 按钮：算出来跑出数轴的不能点
+    const keys = Object.keys(OPS5);
+    keys.forEach((k, i) => { const a = OPS5[k][1](L.a), b = OPS5[k][1](L.b), okk = a >= m.from && a <= m.to && b >= m.from && b <= m.to; s += eqBtn(20 + i * 86, 200, 80, OPS5[k][0], okk ? { ops: M.ops.concat([k]).join(',') } : {}, okk, okk ? OPS5[k][0] + '：甲、乙都' + OPS5[k][0].slice(2) : '跑出数轴了'); });
+    s += eqBtn(456, 200, 70, '退一步', { ops: M.ops.slice(0, -1).join(',') }, M.ops.length > 0, '退回上一步') + eqBtn(532, 200, 70, '重来', { ops: '' }, M.ops.length > 0, '回到开始的两个数');
+    // 每一步
+    const shown = M.rows.slice(-5), off = M.rows.length - shown.length;
+    shown.forEach((r, i) => {
+      const k = off + i, rel = relOf(r.a, r.b), flipped = M.r0 !== 0 && rel === -M.r0, y = 250 + i * 19;
+      s += K.text(30, y, r.op ? OPS5[r.op][0] + '：' : '开始：', { size: 12, anchor: 'start', fill: '#4a5568' }) + K.text(130, y, sgn(r.a) + RELTX[rel] + sgn(r.b), { size: 14, weight: k === M.rows.length - 1 ? 700 : 400, anchor: 'start', fill: flipped ? 'var(--bad)' : 'var(--ink)' });
+      if (r.op) { const prev = M.rows[k - 1], pr = relOf(prev.a, prev.b); s += K.text(250, y, pr !== 0 && rel === -pr ? '方向反过来了' : '方向不变', { size: 12, anchor: 'start', weight: 700, fill: pr !== 0 && rel === -pr ? 'var(--bad)' : 'var(--good)' }); }
+    });
+    if (M.ops.length) s += '<g data-read="1">' + K.text(W - 20, 262, M.flip ? '和开始比：方向反过来了' : '和开始比：方向没变', { size: 13, weight: 700, anchor: 'end', fill: M.flip ? 'var(--bad)' : 'var(--good)' }) + '</g>';
+    else s += K.text(W - 20, 262, '还没做：可以拖甲、乙换数', { size: 12, anchor: 'end', fill: '#4a5568' });
+    return s;
+  }
+  // ---------- 不等式组（mode 6）：两条射线 x > e 或 x < e（d 1 往右、0 往左；c 含不含端点），重叠的部分是解集 ----------
+  const RY = [84, 116];
+  function sysModel(p) {
+    const m = model(Object.assign({}, p, { mode: 0 }));
+    const R = [1, 2].map((i) => ({ e: clamp(Math.round(+p['e' + i] || 0), m.from, m.to), d: +p['d' + i] ? 1 : 0, c: +p['c' + i] ? 1 : 0 }));
+    // 下界：往右的射线里端点最大的（一样大时不含的更严）；上界：往左的里最小的
+    let lo = null, hi = null;
+    for (const r of R) {
+      if (r.d) { if (!lo || r.e > lo.e || (r.e === lo.e && !r.c)) lo = { e: r.e, c: r.c }; }
+      else if (!hi || r.e < hi.e || (r.e === hi.e && !r.c)) hi = { e: r.e, c: r.c };
+    }
+    const empty = !!(lo && hi && (lo.e > hi.e || (lo.e === hi.e && !(lo.c && hi.c))));
+    const ints = lo && hi && !empty ? (lo.e === hi.e ? 1 : hi.e - lo.e - 1 + lo.c + hi.c) : null;
+    const ineq = (r) => 'x ' + (r.d ? (r.c ? '≥' : '>') : (r.c ? '≤' : '<')) + ' ' + sgn(r.e);
+    let tx;
+    if (empty) tx = '无解（两条线没有重叠的地方）';
+    else if (lo && hi) tx = lo.e === hi.e ? 'x = ' + sgn(lo.e) : sgn(lo.e) + (lo.c ? ' ≤ ' : ' < ') + 'x' + (hi.c ? ' ≤ ' : ' < ') + sgn(hi.e);
+    else if (lo) tx = 'x ' + (lo.c ? '≥' : '>') + ' ' + sgn(lo.e);
+    else tx = 'x ' + (hi.c ? '≤' : '<') + ' ' + sgn(hi.e);
+    return { m, R, lo, hi, empty, ints, tx, ineq };
+  }
+  function drawSys(c) {
+    const p = c.props, S = sysModel(p), m = S.m, cols = ['var(--blue)', '#b86a00'];
+    let s = axis(m);
+    s += K.text(20, 22, '两个不等式都要成立：两条线重叠的地方', { size: 13, weight: 700, anchor: 'start' });
+    S.R.forEach((r, i) => {
+      const y = RY[i], x = m.X(r.e), end = r.d ? X1 + 10 : X0 - 10;
+      s += K.line(x, y, end, y, { w: 4, stroke: cols[i] }) + '<path d="M' + end + ' ' + y + ' l' + (r.d ? -9 : 9) + ' -5 v10 z" fill="' + cols[i] + '"/>';
+      s += K.line(x, y, x, AY, { w: 1, dash: '2 3', stroke: cols[i] });
+      s += K.text(clamp(x + (r.d ? 12 : -12), 40, W - 40), y - 8, S.ineq(r), { size: 13, weight: 700, anchor: r.d ? 'start' : 'end', fill: cols[i] });
+      s += K.circle(x, y, 6, { fill: r.c ? cols[i] : '#fff', stroke: cols[i], w: 2.5 });
+    });
+    // 重叠的部分：画在数轴上（绿）
+    if (!S.empty) {
+      const a = S.lo ? m.X(S.lo.e) : X0 - 10, b = S.hi ? m.X(S.hi.e) : X1 + 10;
+      s += '<g data-overlap="1">' + K.line(a, AY, b, AY, { w: 8, stroke: 'var(--good)' }) + '</g>';
+      if (S.lo) s += K.circle(m.X(S.lo.e), AY, 6, { fill: S.lo.c ? 'var(--good)' : '#fff', stroke: 'var(--good)', w: 2.5 });
+      if (S.hi) s += K.circle(m.X(S.hi.e), AY, 6, { fill: S.hi.c ? 'var(--good)' : '#fff', stroke: 'var(--good)', w: 2.5 });
+    }
+    // 每个不等式的按钮：换方向、含不含
+    S.R.forEach((r, i) => {
+      const x = 20 + i * 300, y = 196;
+      s += K.text(x, y + 17, '第 ' + (i + 1) + ' 个：', { size: 12, weight: 700, anchor: 'start', fill: cols[i] });
+      s += eqBtn(x + 62, y, 104, r.d ? '往右（>）' : '往左（<）', { ['d' + (i + 1)]: r.d ? 0 : 1 }, true, '点一下：换方向');
+      s += eqBtn(x + 174, y, 92, r.c ? '含端点' : '不含端点', { ['c' + (i + 1)]: r.c ? 0 : 1 }, true, '点一下：端点算不算在里面');
+    });
+    const say = '解集：' + S.tx + (S.ints !== null ? '，里面有 ' + S.ints + ' 个整数' : '');
+    s += '<g data-read="1">' + K.text(20, 252, say, { size: 15, weight: 700, anchor: 'start', fill: S.empty ? 'var(--bad)' : 'var(--good)' }) + '</g>';
+    return s;
+  }
+
   function draw(c) {
+    if (+c.props.mode === 6) return drawSys(c);
+    if (+c.props.mode === 5) return drawCmp(c);
     if (+c.props.mode === 4) return drawEq(c);
     if (+c.props.mode === 3) return drawJump(c);
     const p = c.props, m = model(p); let s = axis(m);
@@ -239,6 +338,17 @@
   }
 
   function grips(c) {
+    if (+c.props.mode === 6) {
+      const S = sysModel(c.props);
+      return S.R.map((r, i) => ({ id: 'e' + (i + 1), x: S.m.X(r.e), y: RY[i], r: 10, ghost: true, cursor: 'ew-resize', tip: '左右拖：改第 ' + (i + 1) + ' 个不等式的端点',
+        drag: (c0, q) => { const m0 = model(Object.assign({}, c0.props, { mode: 0 })); return { ['e' + (i + 1)]: clamp(K.big.snap(m0.inv(q.x), m0.grain), m0.from, m0.to) }; }, say: (c1) => sysModel(c1.props).ineq(sysModel(c1.props).R[i]) }));
+    }
+    if (+c.props.mode === 5) {
+      const M = cmpModel(c.props); if (M.ops.length) return [];   // 做过步子以后不能拖（点“重来”再换数）
+      const one = (id, v, y) => ({ id, x: M.m.X(v), y, r: 10, ghost: true, cursor: 'ew-resize', tip: '左右拖：换一个数',
+        drag: (c0, q) => { const m0 = model(Object.assign({}, c0.props, { mode: 0 })); return { [id]: clamp(K.big.snap(m0.inv(q.x), m0.grain), m0.from, m0.to) }; }, say: (c1) => { const r = cmpModel(c1.props).last; return sgn(r.a) + RELTX[relOf(r.a, r.b)] + sgn(r.b); } });
+      return [one('ia', M.last.a, AY - 14), one('ib', M.last.b, AY + 14)];
+    }
     if (+c.props.mode === 4) return gripsEq(c);
     if (+c.props.mode === 3) return [];   // 最少跳几下：用按钮跳，没有把手
     const m = model(c.props), out = [];
@@ -278,6 +388,9 @@
           qa: I(0, 10, 2, '两边各走：左边几个 x'), qb: I(0, BMAX, 3, '两边各走：左边再跳几', { qmax: 60 }), qc: I(0, 10, 0, '两边各走：右边几个 x'), qd: I(0, BMAX, 11, '两边各走：右边再跳几', { qmax: 60 }),
           g: I(0, 20, 0, '两边各走：试的数 g'), link: { type: 'bool', label: '两边各走：两边一起动', default: true, write: true, hidden: true },
           lo: I(-SPANMAX, SPANMAX, 1, '区间左端', { qmin: -20, qmax: 40 }), hi: I(-SPANMAX, SPANMAX, 4, '区间右端', { qmin: -20, qmax: 40 }), lc: I(0, 1, 1, '左端含不含（1 含）'), hc: I(0, 1, 1, '右端含不含（1 含）'),
+          ia: I(-SPANMAX, SPANMAX, 3, '两边同乘：甲', { qmin: -20, qmax: 20 }), ib: I(-SPANMAX, SPANMAX, 5, '两边同乘：乙', { qmin: -20, qmax: 20 }), ops: { type: 'text', label: '两边同乘：做过的步子（自动）', default: '', write: true, hidden: true },
+          e1: I(-SPANMAX, SPANMAX, 0, '不等式组：第 1 个的端点', { qmin: -20, qmax: 20 }), d1: I(0, 1, 1, '不等式组：第 1 个往右（1）还是往左（0）'), c1: I(0, 1, 0, '不等式组：第 1 个含端点（1 含）'),
+          e2: I(-SPANMAX, SPANMAX, 4, '不等式组：第 2 个的端点', { qmin: -20, qmax: 20 }), d2: I(0, 1, 0, '不等式组：第 2 个往右（1）还是往左（0）'), c2: I(0, 1, 0, '不等式组：第 2 个含端点（1 含）'),
         },
         outputs: {
           value: { dim: null, kind: 'num', label: '落点 / 点的位置' },
@@ -290,11 +403,16 @@
           len: { dim: null, kind: 'num', label: '区间的长度' },
           closed: { dim: null, kind: 'num', label: '含的端点个数（0、1、2）' }, arrived: { dim: null, kind: 'num', label: '最少跳几下：到了 1（到了才有）' }, fewest: { dim: null, kind: 'num', label: '最少跳几下：用的次数最少 1' },
           meet: { dim: null, kind: 'num', label: '两边各走：两个落点重合 1，分开 0' }, gv: { dim: null, kind: 'num', label: '两边各走：试的数 g' },
+          va: { dim: null, kind: 'num', label: '两边同乘：甲现在是几' }, vb: { dim: null, kind: 'num', label: '两边同乘：乙现在是几' },
+          rel: { dim: null, kind: 'num', label: '两边同乘：甲比乙 −1 小、0 一样、1 大' }, flip: { dim: null, kind: 'num', label: '两边同乘：和开始比方向反过来了 1，没有 0' }, negs: { dim: null, kind: 'num', label: '两边同乘：乘了几次负数' },
+          empty: { dim: null, kind: 'num', label: '不等式组：无解 1，有解 0' },
         },
         icon: () => K.line(8, 26, 56, 26, { w: 2 }) + K.line(16, 21, 16, 31, {}) + K.line(32, 21, 32, 31, {}) + K.line(48, 21, 48, 31, {}) + K.circle(32, 26, 4, { fill: 'var(--blue)' }) + '<path d="M16 20 Q24 4 32 20" fill="none" stroke="var(--blue)" stroke-width="1.8"/>',
-        size: (e) => [W, e && e.props && +e.props.mode === 4 ? 384 : 290],
+        size: (e) => [W, e && e.props && +e.props.mode === 4 ? 384 : e && e.props && +e.props.mode === 5 ? 378 : 290],
         grips,
         compute: (c) => {
+          if (+c.props.mode === 6) { const S = sysModel(c.props), o = { empty: num(S.empty ? 1 : 0) }; if (!S.empty) { if (S.lo) o.lo = num(S.lo.e); if (S.hi) o.hi = num(S.hi.e); if (S.ints !== null) o.ints = num(S.ints); if (S.lo || S.hi) o.closed = num((S.lo ? S.lo.c : 0) + (S.hi ? S.hi.c : 0)); } return o; }
+          if (+c.props.mode === 5) { const M = cmpModel(c.props); return { va: num(M.last.a), vb: num(M.last.b), rel: num(M.r1), flip: num(M.flip ? 1 : 0), negs: num(M.negs), jumps: num(M.ops.length) }; }
           if (+c.props.mode === 4) { const m = eqModel(c.props), z = num(0); return { value: num(m.L), start: z, step: num(m.g), jumps: num(m.s.a), lo: z, hi: z, ints: z, closed: z, len: z, meet: num(eqSay(c.props).meet ? 1 : 0), gv: num(m.g) }; }
           if (+c.props.mode === 3) { const j = jumpModel(c.props), o = { jumps: num(j.path.length), value: num(j.pos) }; if (j.there) { o.arrived = num(1); if (j.path.length === j.best) o.fewest = num(1); } return o; }
           const m = model(c.props), z = num(0);
@@ -302,7 +420,7 @@
           if (m.mode === 2) return { value: z, start: z, step: z, jumps: z, lo: num(m.lo), hi: num(m.hi), ints: num(m.ints), closed: num(m.lc + m.hc), len: num(m.len) };
           return { value: num(m.value), start: num(m.a), step: num(m.s), jumps: num(m.n), lo: z, hi: z, ints: z, closed: z, len: z };
         },
-        badge: (c) => { if (+c.props.mode === 4) { const m = eqModel(c.props); return m.L === m.R ? '重合' : '差 ' + Math.abs(m.L - m.R); } if (+c.props.mode === 3) return ''; const m = model(c.props); return m.mode === 2 ? '' : c.masked ? '' : (m.mode === 1 ? forms(m.value)[0] : sgn(m.value)); },
+        badge: (c) => { if (+c.props.mode === 6) return sysModel(c.props).empty ? '无解' : ''; if (+c.props.mode === 5) { const M = cmpModel(c.props); return sgn(M.last.a) + RELTX[M.r1] + sgn(M.last.b); } if (+c.props.mode === 4) { const m = eqModel(c.props); return m.L === m.R ? '重合' : '差 ' + Math.abs(m.L - m.R); } if (+c.props.mode === 3) return ''; const m = model(c.props); return m.mode === 2 ? '' : c.masked ? '' : (m.mode === 1 ? forms(m.value)[0] : sgn(m.value)); },
         draw,
       },
     },
@@ -313,5 +431,5 @@
     fromState: (s, p, step) => Object.assign({ mode: 4, qa: s.a, qb: s.b, qc: s.c, qd: s.d }, step ? {} : { g: 0 }),
     can: (s) => (s.a > 10 || s.c > 10 ? '数轴上每边最多跳 10 下 x' : s.b > BMAX || s.d > BMAX ? '数轴上再跳最多跳 ' + BMAX : eqRange(s).to > EQ_TO ? '数轴太长了（最多到 ' + EQ_TO + '）' : null),
   });
-  U.NumLineBench = { model, forms, MODES, eqModel, eqRange, eqSay, eqDrag };
+  U.NumLineBench = { model, forms, MODES, eqModel, eqRange, eqSay, eqDrag, cmpModel, sysModel, OPS5 };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

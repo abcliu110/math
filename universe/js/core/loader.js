@@ -65,6 +65,7 @@
     'guessrule': 'packs/guessrule.js',
     'invbench': 'packs/invbench.js',
     'jobbench': 'packs/jobbench.js',
+    'leverbench': 'packs/leverbench.js',
     'logicbench': 'packs/logicbench.js',
     'makebench': 'packs/makebench.js',
     'meanbench': 'packs/meanbench.js',

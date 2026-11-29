@@ -7,7 +7,12 @@
  *   - 下面三个按钮是“两边一起做”的快捷方式：各拿走一个砝码、各拿走一个盒子、两边都平分成几份只留一份。
  *   - 天平下面的式子跟着变；右边记下每一步的式子，平衡的打 ✓，歪了的打 ✗。
  * 目标：把一个盒子单独留在一边，另一边的砝码数就是盒子的重量。
- * 这一版的边界（如实写）：只有正整数个盒子和砝码，没有负数、没有减法和括号；盒子的重量是整数。
+ * 这一版的边界（如实写）：只有正整数个盒子和砝码，没有负数、没有减法；盒子的重量是整数。
+ * 括号和分数系数（2026-11-28，docs/balance.md）：左盘可以放“袋子”和“切开的盒子”（属性 bags、bx、bc、cut、lp，出题人摆）。
+ *   袋子：2(x + 3) 是两个一样的袋子，每袋 1 个盒子 3 个砝码；袋子封着，里面的拿不出来。点袋子或“打开袋子（去括号）”：东西都倒进盘里，2(x + 3) → 2x + 6（分配律）。
+ *     也可以先“两边都平分成 2 份”：两袋只留一袋，x + 3 = 7（两条路都对）。
+ *   切开的盒子：x/2 是一个盒子的一半。“两边都 × 2”：两块拼回一个整盒子，x/2 + 1 = 4 → x + 2 = 8。
+ *   联动组（lineq）不认袋子和切开的盒子：带袋子的天平进组时按打开以后算，题目不把它们放进联动组（括号的联动留到以后）。
  * 大数（2026-11-28，docs/instrument-design.md 增强 7 第二轮）：每盘最多 20 个盒子、999 个砝码，盒子重量到 200。
  *   砝码多于 30 个（任何一盘）就像计数块那样画：100 一块、10 一条、1 一个；拖一条是两边各拿走 10，拖一块是 100；托盘里多一条“10”。
  *   盒子多于 6 个折叠：画头 4 个、“…”、最后 1 个，上面写一共几个。
@@ -23,29 +28,54 @@
   const W = 640, CX = 220, BEAM_Y = 54, ARM = 120, PAN_DROP = 96, PAN_W = 180, TRAY_Y = 268;
   const BOX = 30, WT = 17, HB = 20, TW = 6, TH = 28, OW = 10;   // 大数时：一百一块 HB × HB，十个一条 TW × TH，一个 OW × OW
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
-  const st = (p) => ({ lx: clamp(p.lx, 0, BMAX), lc: clamp(p.lc, 0, WMAX), rx: clamp(p.rx, 0, BMAX), rc: clamp(p.rc, 0, WMAX), x0: p.x0 });
-  const weigh = (s) => ({ l: s.lx * s.x0 + s.lc, r: s.rx * s.x0 + s.rc });
+  // 袋子（括号）和切开的盒子（分数系数），2026-11-28 加（docs/balance.md）：只放在左盘。
+  //   bags 个一样的袋子，每袋装 bx 个盒子、bc 个砝码：2(x + 3) 就是 2 袋、每袋 1 个盒子 3 个砝码。袋子封着，里面的东西拿不出来；点袋子“打开”就是去括号（分配律）。
+  //   lp 块“切开的盒子”，每块是一个盒子的 1/cut：x/2 就是 cut = 2、lp = 1。两边都 × cut，cut 块拼回一个整盒子。
+  const BAGMAX = 6, PMAX = 12, CUTMAX = 6;
+  const st = (p) => ({ lx: clamp(p.lx, 0, BMAX), lc: clamp(p.lc, 0, WMAX), rx: clamp(p.rx, 0, BMAX), rc: clamp(p.rc, 0, WMAX), x0: p.x0,
+    bags: clamp(+p.bags || 0, 0, BAGMAX), bx: clamp(+p.bx || 0, 0, 3), bc: clamp(+p.bc || 0, 0, 30), cut: clamp(+p.cut || 1, 1, CUTMAX), lp: clamp(+p.lp || 0, 0, PMAX) });
+  // 重量都乘 cut 算（切开的一块是 x0 / cut，乘了以后都是整数）
+  const weigh = (s) => { const k = s.cut || 1; return { l: (s.lx * s.x0 + s.lc + (s.bags || 0) * ((s.bx || 0) * s.x0 + (s.bc || 0))) * k + (s.lp || 0) * s.x0, r: (s.rx * s.x0 + s.rc) * k, k }; };
   const balanced = (s) => { const w = weigh(s); return w.l === w.r; };
+  const plain = (s) => !s.bags && !s.lp;   // 没有袋子、没有切开的盒子
   // 解出来了：一边只有一个盒子，另一边只有砝码，而且平衡
-  const solvedOf = (s) => (!balanced(s) ? null : s.lx === 1 && s.lc === 0 && s.rx === 0 ? s.rc : s.rx === 1 && s.rc === 0 && s.lx === 0 ? s.lc : null);
+  const solvedOf = (s) => (!balanced(s) || !plain(s) ? null : s.lx === 1 && s.lc === 0 && s.rx === 0 ? s.rc : s.rx === 1 && s.rc === 0 && s.lx === 0 ? s.lc : null);
   // 进度：0 两边都还混着；1 盒子只在一边、砝码只在另一边（平衡）；2 解出来了
-  const stageOf = (s) => (solvedOf(s) !== null ? 2 : balanced(s) && ((s.lc === 0 && s.rx === 0 && s.lx > 0) || (s.rc === 0 && s.lx === 0 && s.rx > 0)) ? 1 : 0);
+  const stageOf = (s) => (solvedOf(s) !== null ? 2 : plain(s) && balanced(s) && ((s.lc === 0 && s.rx === 0 && s.lx > 0) || (s.rc === 0 && s.lx === 0 && s.rx > 0)) ? 1 : 0);
   const side = (x, c) => { const a = []; if (x) a.push((x === 1 ? '' : x) + 'x'); if (c || !x) a.push(String(c)); return a.join(' + '); };
-  const eqText = (s) => side(s.lx, s.lc) + (balanced(s) ? ' = ' : ' ≠ ') + side(s.rx, s.rc);
-  const key = (s) => [s.lx, s.lc, s.rx, s.rc].join(',');
-  const parseLog = (t) => String(t || '').split(';').filter(Boolean).map((r) => { const a = r.split(',').map(Number); return a.length === 4 && a.every((n) => Number.isInteger(n) && n >= 0) ? { lx: a[0], lc: a[1], rx: a[2], rc: a[3] } : null; }).filter(Boolean);
+  // 左边：袋子写成括号 2(x + 3)，切开的写成 x/2、3x/4
+  const leftText = (s) => {
+    const a = [];
+    if (s.bags) a.push((s.bags === 1 ? '' : s.bags) + '(' + side(s.bx, s.bc) + ')');
+    if (s.lp) a.push((s.lp === 1 ? '' : s.lp) + 'x/' + s.cut);
+    if (s.lx || s.lc || !a.length) a.push(side(s.lx, s.lc));
+    return a.join(' + ').replace(/ \+ 0$/, '');
+  };
+  const eqText = (s) => leftText(s) + (balanced(s) ? ' = ' : ' ≠ ') + side(s.rx, s.rc);
+  const key = (s) => [s.lx, s.lc, s.rx, s.rc].concat(plain(s) ? [] : [s.bags || 0, s.lp || 0]).join(',');
+  const parseLog = (t) => String(t || '').split(';').filter(Boolean).map((r) => { const a = r.split(',').map(Number); return (a.length === 4 || a.length === 6) && a.every((n) => Number.isInteger(n) && n >= 0) ? { lx: a[0], lc: a[1], rx: a[2], rc: a[3], bags: a[4] || 0, lp: a[5] || 0 } : null; }).filter(Boolean);
   // 改成新的状态，并把它记进步骤里（和上一步一样就不记）
   function to(p0, n) {
     const s0 = st(p0), s = st(Object.assign({}, p0, n));
     if (key(s) === key(s0)) return {};
-    const log = parseLog(p0.steps).map(key); if (!log.length) log.push(key(s0));
+    const log = parseLog(p0.steps).map((r) => key(Object.assign({}, s0, r))); if (!log.length) log.push(key(s0));
     if (log[log.length - 1] !== key(s)) log.push(key(s));
-    return { lx: s.lx, lc: s.lc, rx: s.rx, rc: s.rc, steps: log.slice(-12).join(';') };
+    const o = { lx: s.lx, lc: s.lc, rx: s.rx, rc: s.rc, steps: log.slice(-12).join(';') };
+    if (s0.bags || s.bags) o.bags = s.bags;
+    if (s0.lp || s.lp) o.lp = s.lp;
+    return o;
   }
+  // 打开袋子（去括号）：每袋里的盒子、砝码都倒进盘里
+  const openBags = (p) => { const s = st(p); return s.bags ? to(p, { bags: 0, lx: s.lx + s.bags * s.bx, lc: s.lc + s.bags * s.bc }) : {}; };
+  // 两边都 × k；切开的盒子凑够 cut 块拼成一个整盒子
+  const timesOf = (p, k) => {
+    const s = st(p), lp = s.lp * k, n = { lx: s.lx * k + Math.floor(lp / s.cut), lp: lp % s.cut, lc: s.lc * k, rx: s.rx * k, rc: s.rc * k, bags: s.bags * k };
+    return n.lx > BMAX || n.rx > BMAX || n.lc > WMAX || n.rc > WMAX || n.bags > BAGMAX ? null : to(p, n);
+  };
 
   const synced = (p) => p.sync !== false && p.sync !== 0;
   // 两边都平分成几份：先找 6 以内最大的（和以前一样），没有再找 7 到 BMAX 的
-  const splitOf = (s) => { if (s.lx + s.rx === 0) return 0; const all = (k) => [s.lx, s.lc, s.rx, s.rc].every((v) => v % k === 0); for (let k = 6; k >= 2; k--) if (all(k)) return k; for (let k = BMAX; k > 6; k--) if (all(k)) return k; return 0; };
+  const splitOf = (s) => { if (s.lx + s.rx + (s.bags || 0) + (s.lp || 0) === 0) return 0; const all = (k) => [s.lx, s.lc, s.rx, s.rc, s.bags || 0, s.lp || 0].every((v) => v % k === 0); for (let k = 6; k >= 2; k--) if (all(k)) return k; for (let k = BMAX; k > 6; k--) if (all(k)) return k; return 0; };
   const NAME = { x: '盒子', 1: '砝码' };
   // 这一下拖动会做什么。返回 { n: 要改的数, fx: 画面上要表现的事 }
   //   fx.both：两边一起（sign −1 拿走、+1 加上）；fx.lone：只动了这一边；fx.move：从一个盘挪到另一个盘
@@ -71,8 +101,11 @@
   function opOf(a, b) {
     const d = [b.lx - a.lx, b.lc - a.lc, b.rx - a.rx, b.rc - a.rc];
     const part = (v, x) => (v ? (v > 0 ? '+' : '−') + (x && Math.abs(v) === 1 ? '' : Math.abs(v)) + x : '');
-    if (d[0] === d[2] && d[1] === d[3]) return '两边' + part(d[0], 'x') + part(d[1], '');
-    for (let k = 2; k <= BMAX; k++) if (b.lx * k === a.lx && b.lc * k === a.lc && b.rx * k === a.rx && b.rc * k === a.rc) return '两边÷' + k;
+    const ab = a.bags || 0, bb = b.bags || 0, ap = a.lp || 0, bp = b.lp || 0;
+    if (ab && !bb && d[2] === 0 && d[3] === 0) return '打开袋子';
+    if (d[0] === d[2] && d[1] === d[3] && ab === bb && ap === bp) return '两边' + part(d[0], 'x') + part(d[1], '');
+    for (let k = 2; k <= BMAX; k++) if (b.lx * k === a.lx && b.lc * k === a.lc && b.rx * k === a.rx && b.rc * k === a.rc && bb * k === ab && bp * k === ap) return '两边÷' + k;
+    if (ap && a.rc && b.rc > a.rc && b.rc % a.rc === 0) return '两边×' + b.rc / a.rc;
     if (b.lx + b.rx === a.lx + a.rx && b.lc + b.rc === a.lc + a.rc) return '挪过去';
     return '只动一边';
   }
@@ -86,8 +119,8 @@
   }
   // 盘里的东西：盒子排在盘底左边（每行 3 个，多于 6 个折叠：头 4 个、“…”、最后 1 个），砝码在右边一摞一摞
   //   big（任何一盘砝码多于 OLDW）：砝码像计数块那样画，从下往上：100 一块（hunds）、10 一条（tens）、1 一个（weights，小一点）
-  function items(pan, nx, nc, big) {
-    const out = { boxes: [], weights: [], tens: [], hunds: [], dots: null, boxLabel: null, big: !!big }, x0 = pan.x - PAN_W / 2 + 8;
+  function items(pan, nx, nc, big, off) {
+    const out = { boxes: [], weights: [], tens: [], hunds: [], dots: null, boxLabel: null, big: !!big }, x0 = pan.x - PAN_W / 2 + 8 + (off || 0);
     const F = K.big.fold(nx, BSHOW, 4, 1), slot = (i) => ({ x: x0 + (i % 3) * (BOX + 3), y: pan.y - BOX - Math.floor(i / 3) * (BOX + 3) });
     F.idx.forEach((k, i) => { if (k === null) out.dots = slot(i); else out.boxes.push(slot(i)); });
     if (F.omitted) out.boxLabel = { x: x0 + (3 * (BOX + 3) - 3) / 2, y: pan.y - 2 * (BOX + 3) - 6, n: nx };
@@ -108,6 +141,37 @@
     const oc = Math.max(1, Math.floor((A + 2) / (OW + 2)));
     for (let i = 0; i < o; i++) out.weights.push({ x: wx + (i % oc) * (OW + 2), y: y - OW - Math.floor(i / oc) * (OW + 2) });
     return out;
+  }
+  // 左盘里的袋子和切开的盒子（2026-11-28）：袋子从左往右排（一行 3 个，多了往上摞），切开的盒子接在后面（一行 4 块）；返回每样的位置和一共占了多宽
+  const SB = 20, SW = 10, PCW = 16;   // 袋子里的盒子、砝码画小一点；切开的一块宽 PCW
+  function extras(pan, s) {
+    const out = { bags: [], pieces: [], w: 0 };
+    if (!s.bags && !s.lp) return out;
+    const per = Math.min(3, Math.max(1, s.bc)), bw = 8 + s.bx * (SB + 2) + (s.bc ? per * (SW + 2) : 0) + 2, bh = Math.max(SB, Math.ceil(s.bc / 3) * (SW + 2)) + 10, x0 = pan.x - PAN_W / 2 + 4;
+    for (let i = 0; i < s.bags; i++) out.bags.push({ x: x0 + (i % 3) * (bw + 4), y: pan.y - bh - Math.floor(i / 3) * (bh + 4), w: bw, h: bh });
+    let x1 = x0 + (s.bags ? Math.min(s.bags, 3) * (bw + 4) : 0);
+    for (let i = 0; i < s.lp; i++) out.pieces.push({ x: x1 + (i % 4) * (PCW + 3), y: pan.y - BOX - Math.floor(i / 4) * (BOX + 3) });
+    if (s.lp) x1 += Math.min(s.lp, 4) * (PCW + 3);
+    out.w = x1 - x0;
+    return out;
+  }
+  function extrasSvg(ex, s, p) {
+    let h = '';
+    const open = encodeURIComponent(JSON.stringify(openBags(p)));
+    ex.bags.forEach((b) => {
+      h += '<g data-bag="1" data-pick-set="' + open + '" style="cursor:pointer"><title>点一下：打开袋子（去括号），每袋里的东西都倒进盘里</title>' +
+        K.rect(b.x, b.y, b.w, b.h, { fill: '#fdf3e1', stroke: '#8a5a00', r: 8, w: 1.6, dash: '5 3' });
+      let x = b.x + 5;
+      for (let j = 0; j < s.bx; j++) { h += K.rect(x, b.y + b.h - SB - 4, SB, SB, { fill: '#f5c26b', stroke: '#8a5a00', r: 3, w: 1.2 }) + K.text(x + SB / 2, b.y + b.h - 9, 'x', { size: 11, weight: 700, fill: '#5a3a00' }); x += SB + 2; }
+      for (let j = 0; j < s.bc; j++) h += K.rect(x + (j % 3) * (SW + 2), b.y + b.h - SW - 4 - Math.floor(j / 3) * (SW + 2), SW, SW, { fill: '#9fb7d9', stroke: '#2f4a73', r: 2, w: 1 });
+      h += '</g>';
+    });
+    ex.pieces.forEach((q) => {
+      h += '<g data-piece="1">' + K.rect(q.x, q.y, PCW, BOX, { fill: '#f5c26b', stroke: '#8a5a00', r: 3, w: 1.4 }) + K.line(q.x + PCW, q.y + 2, q.x + PCW, q.y + BOX - 2, { stroke: '#8a5a00', w: 1.4, dash: '3 2' }) +
+        K.text(q.x + PCW / 2, q.y + BOX / 2 - 1, 'x', { size: 10, weight: 700, fill: '#5a3a00' }) + K.line(q.x + 3, q.y + BOX / 2 + 2, q.x + PCW - 3, q.y + BOX / 2 + 2, { stroke: '#5a3a00', w: 1 }) +
+        K.text(q.x + PCW / 2, q.y + BOX / 2 + 12, String(s.cut), { size: 10, weight: 700, fill: '#5a3a00' }) + '</g>';
+    });
+    return h;
   }
   // 鼠标在哪：左盘上方、右盘上方，还是外面
   function where(q, g) {
@@ -142,8 +206,9 @@
       h += K.line(b.x, b.y, pan.x - PAN_W / 2 + 6, pan.y, { w: 1.2 }) + K.line(b.x, b.y, pan.x + PAN_W / 2 - 6, pan.y, { w: 1.2 });
       h += K.rect(pan.x - PAN_W / 2, pan.y, PAN_W, 7, { fill: 'var(--ink)', r: 3 });
     }
-    const big = bigOf(s), li = items(g.L, s.lx, s.lc, big), ri = items(g.R, s.rx, s.rc, big);
+    const big = bigOf(s), ex = extras(g.L, s), li = items(g.L, s.lx, s.lc, big, ex.w), ri = items(g.R, s.rx, s.rc, big);
     for (const it of [li, ri]) h += itemsSvg(it, sol !== null && p.reveal, s.x0);
+    h += extrasSvg(ex, s, p);
     if (big) h += K.big.unitNote(CX, 18, '砝码多了：100 一块、10 一条', 'middle');
     h += K.flash(c.flash, c.flash ? flashSvg(c.flash, g, s) : '');   // 联动组里别的台刚做了一步：少掉的砝码、盒子在原来的位置画虚线框，多出来的画亮框
     // 式子：和天平是同一件事
@@ -155,7 +220,7 @@
     if (dg) {
       const s0 = st(c.drag.p0), kx = dg.kind === 'x', k = dg.k || 1, half = kx ? BOX / 2 : WT / 2;
       const one = (x, y) => (kx ? boxSvg(x - half, y - half, false, 0) : k === 100 ? hundSvg(x - HB / 2, y - HB / 2) : k === 10 ? tenSvg(x - TW / 2, y - TH / 2) : wtSvg(x - half, y - half));
-      const sg = (v) => (v > 0 ? ' + ' : ' − ') + (kx ? 'x' : String(k)), L0 = side(s0.lx, s0.lc), R0 = side(s0.rx, s0.rc), what = kx ? '1 个盒子' : k + ' 个砝码';
+      const sg = (v) => (v > 0 ? ' + ' : ' − ') + (kx ? 'x' : String(k)), L0 = leftText(s0), R0 = side(s0.rx, s0.rc), what = kx ? '1 个盒子' : k + ' 个砝码';
       h += one(c.drag.x, c.drag.y);
       if (fx && fx.both) {
         const mx = 2 * CX - c.drag.x;
@@ -187,14 +252,16 @@
     const n = splitOf(s);
     h += setBtn(40, by, 136, '两边各拿走 1 个砝码', to(p, { lc: s.lc - 1, rc: s.rc - 1 }), both, '两边同时减 1：天平还平衡');
     h += setBtn(184, by, 136, '两边各拿走 1 个盒子', to(p, { lx: s.lx - 1, rx: s.rx - 1 }), bothX, '两边同时减去一个 x：天平还平衡');
-    h += setBtn(328, by, 150, n ? '两边都平分成 ' + n + ' 份' : '两边平分', n ? to(p, { lx: s.lx / n, lc: s.lc / n, rx: s.rx / n, rc: s.rc / n }) : {}, !!n, '两边同时除以同一个数：每边分成几份，只留一份');
+    h += setBtn(328, by, 150, n ? '两边都平分成 ' + n + ' 份' : '两边平分', n ? to(p, { lx: s.lx / n, lc: s.lc / n, rx: s.rx / n, rc: s.rc / n, bags: s.bags / n, lp: s.lp / n }) : {}, !!n, '两边同时除以同一个数：每边分成几份，只留一份');
+    if (s.bags) h += setBtn(486, by, 146, '打开袋子（去括号）', openBags(p), true, '每袋里的盒子和砝码都倒进盘里：' + leftText(s) + ' = ' + leftText(Object.assign({}, s, { bags: 0, lx: s.lx + s.bags * s.bx, lc: s.lc + s.bags * s.bc })));
+    else if (s.lp) { const tp = timesOf(p, s.cut); h += setBtn(486, by, 146, '两边都 × ' + s.cut, tp || {}, !!tp, '两边同时乘 ' + s.cut + '：每 ' + s.cut + ' 块切开的拼回一个整盒子'); }
     if (big) h += setBtn(486, by, 146, '两边各拿走 10 个砝码', to(p, { lc: s.lc - 10, rc: s.rc - 10 }), Math.min(s.lc, s.rc) >= 10, '两边同时减 10：天平还平衡');
     // 每一步的式子
     const log = parseLog(p.steps); if (!log.length) log.push(s);
     h += K.text(W - 140, 30, '每一步', { size: 12, weight: 700 });
     const shown = log.slice(-8), off = log.length - shown.length;
     shown.forEach((r, i) => {
-      const rs = Object.assign({ x0: s.x0 }, r), good = balanced(rs), prev = log[off + i - 1];
+      const rs = Object.assign({ x0: s.x0, bx: s.bx, bc: s.bc, cut: s.cut }, r), good = balanced(rs), prev = log[off + i - 1];
       if (prev) h += K.text(W - 44, 52 + i * 22, opOf(prev, r), { size: 10, fill: good ? 'var(--blue)' : 'var(--bad)' });
       h += K.text(W - 140, 52 + i * 22, eqText(rs), { size: eqText(rs).length > 18 ? 9 : eqText(rs).length > 15 ? 10 : 12, weight: i === Math.min(log.length, 8) - 1 ? 700 : 400, fill: good ? 'var(--ink)' : 'var(--bad)' }) +
         K.text(W - 82, 52 + i * 22, good ? '✓' : '✗', { size: 12, weight: 700, fill: good ? 'var(--good)' : 'var(--bad)' });
@@ -222,7 +289,7 @@
   // 把手：每个盘里最上面的那个砝码、最后一个盒子可以拖走；托盘里的两样可以拖进盘里
   function grips(c) {
     const p = c.props, s = st(p), g = geo(s), out = [], big = bigOf(s);
-    const li = items(g.L, s.lx, s.lc, big), ri = items(g.R, s.rx, s.rc, big);
+    const li = items(g.L, s.lx, s.lc, big, extras(g.L, s).w), ri = items(g.R, s.rx, s.rc, big);
     const take = (id, it, kind, from) => {
       if (!it) return;
       const k = AMT[id[1]], hw = kind === 'x' ? BOX / 2 : k === 100 ? HB / 2 : k === 10 ? TW / 2 : big ? OW / 2 : WT / 2, hh = k === 10 ? TH / 2 : hw;
@@ -259,6 +326,9 @@
           sync: { type: 'bool', label: '两边一起动（拖一个，另一个盘里同样的东西跟着走）', default: true, write: true },
           reveal: { type: 'bool', label: '解出来以后，盒子上显示重量', default: true, write: true },
           steps: { type: 'text', label: '每一步（自动记录）', default: '', write: true, hidden: true },
+          // 袋子（括号）和切开的盒子（分数系数）：出题人摆，孩子在卡片上点袋子打开、点“两边都 × 几”
+          bags: I(0, BAGMAX, 0, '左盘：几个袋子（括号）', { hidden: true }), bx: I(0, 3, 1, '每袋里几个盒子', { hidden: true }), bc: I(0, 30, 0, '每袋里几个砝码', { hidden: true }),
+          cut: I(1, CUTMAX, 1, '切开的盒子：一个盒子切成几块', { hidden: true }), lp: I(0, PMAX, 0, '左盘：几块切开的盒子', { hidden: true }),
         },
         outputs: {
           solved: { dim: null, kind: 'num', label: '盒子的重量（解出来以后才有）' },
@@ -267,6 +337,8 @@
           moves: { dim: null, kind: 'num', label: '做了几步' },
           lbal: { dim: null, kind: 'num', label: '平衡时左盘有几个盒子（歪了就是 0）' },
           eq: { dim: null, kind: 'eqn', label: '方程（左 = 右）' },
+          bagn: { dim: null, kind: 'num', label: '左盘还有几个袋子（括号）' },
+          pcs: { dim: null, kind: 'num', label: '左盘还有几块切开的盒子' },
         },
         icon: () => K.line(10, 14, 54, 14, { w: 2.5 }) + K.line(32, 14, 32, 36, { w: 2 }) + K.rect(12, 16, 12, 10, { fill: '#f5c26b', stroke: 'var(--ink)', w: 1.5 }) + K.rect(42, 18, 8, 8, { fill: '#9fb7d9', stroke: 'var(--ink)', w: 1.2 }) + K.line(16, 36, 48, 36, { w: 3 }),
         size: () => [W, 412],
@@ -274,7 +346,8 @@
         compute: (c) => {
           const s = st(c.props), sol = solvedOf(s), X = U.Poly.variable('x'), C = (n) => U.Poly.const(Q(n));
           const o = { stage: num(stageOf(s)), okn: num(balanced(s) ? 1 : 0), lbal: num(balanced(s) ? s.lx : 0), moves: num(Math.max(0, parseLog(c.props.steps).length - 1)),
-            eq: U.val('eqn', U.Eqn.make(U.Poly.add(U.Poly.mul(C(s.lx), X), C(s.lc)), U.Poly.add(U.Poly.mul(C(s.rx), X), C(s.rc)), '=')) };
+            eq: U.val('eqn', U.Eqn.make(U.Poly.add(U.Poly.mul(U.Poly.const(Q.add(Q(s.lx + s.bags * s.bx), Q(s.lp, s.cut))), X), C(s.lc + s.bags * s.bc)), U.Poly.add(U.Poly.mul(C(s.rx), X), C(s.rc)), '=')),
+            bagn: num(s.bags), pcs: num(s.lp) };
           if (sol !== null) o.solved = num(sol);
           return o;
         },
@@ -285,8 +358,8 @@
   });
   // 联动组（docs/essence-forms.md）：天平是等式 a·x + b = c·x + d 的一种样子。左盘 lx 个盒子 lc 个砝码 = a、b；右盘 = c、d
   if (U.Forms) U.Forms.adapt('lineq', 'balancebench', {
-    toState: (p) => ({ a: p.lx, b: p.lc, c: p.rx, d: p.rc }),
-    fromState: (s, p) => Object.assign({ x0: s.x0 }, to(p, { lx: s.a, lc: s.b, rx: s.c, rc: s.d })),
+    toState: (p) => ({ a: p.lx + (+p.bags || 0) * (+p.bx || 0), b: p.lc + (+p.bags || 0) * (+p.bc || 0), c: p.rx, d: p.rc }),   // 袋子按打开以后算；切开的盒子联动组画不了（题目里不把它们放进联动组）
+    fromState: (s, p) => Object.assign({ x0: s.x0 }, to(p, { lx: s.a, lc: s.b, rx: s.c, rc: s.d, bags: 0, lp: 0 })),
     can: (s) => (s.a <= BMAX && s.c <= BMAX && s.b <= WMAX && s.d <= WMAX && s.x0 <= XMAX ? null : '天平每盘最多放 ' + BMAX + ' 个盒子、' + WMAX + ' 个砝码'),
   });
   U.BalanceBench = { st, balanced, solvedOf, stageOf, eqText, to, parseLog, plan, opOf, items, bigOf, splitOf, BMAX, WMAX, XMAX };
