@@ -50,7 +50,7 @@
     const ev = p.evidence === undefined ? 1 : p.evidence;
     if (p.level === 'stretch') {
       if (p.evidence === undefined) warn('延伸题没写 evidence，默认按 ① 检查');
-      else if (ev < 4) err('延伸题必须走到证明：evidence 要是 ④（结构证明），至少 ③');
+      else if (ev < 3) err('延伸题必须走到证明：evidence 要是 ④（结构证明），至少 ③');   // 说明一直写“至少 ③”，原来判的是 < 4（F1 2026-11-28 改成和说明一致：穷举也算）
     }
     if (p.claim !== undefined) {
       if (typeof p.claim !== 'string') err('claim 要是字符串');
