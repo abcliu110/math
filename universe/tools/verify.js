@@ -206,6 +206,7 @@ async function checkDist() {
   if (!runScript('tests/ui-bigsize-b.js', 'tests/ui-bigsize-b.js', pwEnv)) bail();   // 补旧上限的台（真实鼠标）：换一换 35 头 94 足、100 头、500 只（十个一组、十个一条、±10）、盈亏 40 人、集合圈 45 人（10 个一起）、握手 20 人、摸球 13 张一种、面积推导底 40、篱笆 100 米
   if (!runScript('tests/ui-bigsize-a.js', 'tests/ui-bigsize-a.js', pwEnv)) bail();   // 增强 7 第二轮 补旧上限的台（真实鼠标）：天平 3x + 45 = 165 拖“10”、两架天平鸡兔同笼 35 头 94 足、零对 35 − 62 放 10 对、因数 360、分一分说明不被把手盖住、面积模型拖动时把手跟着鼠标
   if (!runScript('tests/ui-gallery3.js', 'tests/ui-gallery3.js', pwEnv)) bail();   // 解法图鉴（真实鼠标）：第一页方程格点亮、追问 100 头 316 腿比一比步数选做法和理由、第三页和差、6.14 春游两台操作台
+  if (!runScript('tests/ui-deepen.js', 'tests/ui-deepen.js', pwEnv)) bail();   // 题目变厚（收尾一轮 F1，真实鼠标）：陷阱题追问选错给针对性的话、记录仪记 5 个点和全部试一遍、步骤栏和“做完了”里看得见证据 ②③、猜想台反例
   if (fs.existsSync(path.join(root, 'tests', 'ui-probes.js'))) {
     if (!runScript('tests/ui-probes.js', 'tests/ui-probes.js', pwEnv)) bail();
   }

@@ -4565,5 +4565,38 @@ console.log('解法图鉴第三页、第一页追问、6.14 春游（problems/zz
     }
   });
 }
+console.log('题目变厚（收尾一轮 F1：延伸、陷阱、证据等级）');
+{
+  const DP = U.problems.filter((p) => /^dp-/.test(p.id)), S = U.Coverage.summarize(U.problems);
+  t('每个年级至少 6 个知识点有延伸题；延伸题的证据至少 ③', () => {
+    for (let g = 1; g <= 9; g++) { const n = S.points.filter((r) => r.grade === g && r.stretch > 0).length; truthy(n >= 6, g + ' 年级只有 ' + n + ' 个知识点有延伸题'); }
+    for (const p of DP.filter((x) => x.level === 'stretch')) truthy(p.evidence >= 3, p.id + ' 延伸题证据不到 ③');
+    eq(U.problemLint({ id: 'x', title: 't', level: 'stretch', evidence: 3, rung: 5, milestones: [{ id: 'm', score: 1, when: { type: 'num', port: 'v', op: '=', value: '1' } }] }).errors, [], '延伸题证据 ③ 就通过（穷举也算）');
+  });
+  t('证据到 ② 以上的知识点至少 15 个；陷阱为 0 的知识点不超过 15 个', () => {
+    truthy(S.points.filter((r) => r.best >= 2).length >= 15); truthy(S.points.filter((r) => !r.trap).length <= 15, S.points.filter((r) => !r.trap).map((r) => r.id).join(' '));
+  });
+  t('变厚的题：都有先猜、知识点、证据；陷阱题都有 traps 并且说清错在哪；记录仪配置都合法', () => {
+    truthy(DP.length >= 70, '只有 ' + DP.length + ' 道');
+    for (const p of DP) {
+      truthy(p.predict && p.predict.options.length >= 2, p.id + ' 没有先猜'); truthy(p.points && p.points.length, p.id);
+      if (p.level === 'trap') { truthy(p.traps.length >= 1, p.id + ' 陷阱题没有 traps'); for (const tr of p.traps) truthy(tr.wrong && tr.wrong.length >= 6, p.id + ' 陷阱的话太短'); }
+      const e = Object.values(p.build().entities)[0];
+      if (U.Recorder.on(e.props)) eq(U.Recorder.check(e.type, JSON.parse(e.props.rcfg)), [], p.id);
+    }
+  });
+  t('追问选错了就踩陷阱（给针对性的话）；选对了不踩', () => {
+    const p = U.problems.find((x) => x.id === 'dp-g1-count-ends'), s = p.build(), J2 = U.Judge, run = J2.start(p, 'practice'), g = Object.keys(s.entities)[0];
+    run.armed = true; J2.check(p, run, s, W.evaluate(s));
+    W.act(s, { t: 'set', id: g, k: 'rclog', v: '4,2,3;5,3,3;6,4,3' });
+    W.act(s, { t: 'set', id: g, k: 'rcpick', v: '1' }); let r = J2.check(p, run, s, W.evaluate(s));
+    truthy(r.traps.some((x) => /间隔/.test(x.wrong)), '选“8 − 3 = 5 个”要说是间隔');
+    W.act(s, { t: 'set', id: g, k: 'rcpick', v: '2' }); r = J2.check(p, run, s, W.evaluate(s)); eq(r.traps.length, 0); truthy(run.ms.q1.done, '选对了问题 1 做到');
+  });
+  t('证据等级给孩子看：步骤栏的标签和做完的话（panels.js 的 EV_SAY）', () => {
+    const src = fs.readFileSync(path.join(root, 'js/ui/panels.js'), 'utf8');
+    truthy(/data-ev="/.test(src) && /data-evdone="/.test(src) && /证据走到了 ③/.test(src));
+  });
+}
 console.log('\n' + pass + ' 通过，' + fail + ' 失败');
 process.exit(fail ? 1 : 0);

@@ -137,10 +137,16 @@
     if (!rows.length) return '';
     return '<div class="nowbox" data-nowbox="1"><div class="nowhd">📍 台面上' + (S.replay ? '（回放中）' : '现在') + '</div>' + rows.map((r) => '<div class="nowrow"><span class="nm">' + esc(r.name) + '</span><b>' + esc(U.briefVal(r.value)) + '</b><button class="nowwhy" data-bwhy="' + esc(r.id + '|' + r.port) + '" title="这个数是怎么来的">怎么来的？</button></div>').join('') + '</div>';
   }
+  // 证据等级给孩子看（收尾一轮 F1）：题目要求的证据到 ② 以上，题目卡片上一个标签（[0] 标签、[2] 鼠标停上去的话），做完的报告里一句（[1]）
+  const EV_SAY = {
+    2: ['证据 ②：多试几个，找反例', '证据走到了 ②：多试了好几个，没找到反例（还不算证明）', '试一个对还不够：多试几个，看看有没有不对的'],
+    3: ['证据 ③：全部试一遍', '证据走到了 ③：范围里的每一种都试过了，一个不落', '范围里的每一种都试一遍，一个不漏，才能说“一定”'],
+    4: ['证据 ④：讲出道理', '证据走到了 ④：讲出了道理，一定成立', '不光试，还要讲出为什么'],
+  };
   function stepsHtml() {
     const S = UI.S, p = S.problem, run = S.run;
     if (!p) return '<div class="empty">现在是自由探究。<br>从右边拖器材到台面，想搭什么搭什么。<br><br>想做题，去「实验库」选一道。</div>';
-    let h = '<div class="pcard"><b>' + esc(p.title) + '</b>' + esc(p.hook) + '<div class="tags">' + (p.points || []).map((x) => '<span class="chip">' + esc(x) + '</span>').join('') + (U.Methods ? U.Methods.of(p).map((m) => { const M = U.Methods.get(m); return '<span class="chip meth" title="' + esc(M.say) + '">💡 ' + esc(M.name) + '</span>'; }).join('') : '') + '</div></div>';
+    let h = '<div class="pcard"><b>' + esc(p.title) + '</b>' + esc(p.hook) + '<div class="tags">' + (p.points || []).map((x) => '<span class="chip">' + esc(x) + '</span>').join('') + (p.level === 'stretch' ? '<span class="chip" data-level="stretch" title="换个条件、推广、反过来问">🌱 延伸</span>' : '') + (EV_SAY[p.evidence] ? '<span class="chip" data-ev="' + p.evidence + '" title="' + esc(EV_SAY[p.evidence][2]) + '">🔍 ' + esc(EV_SAY[p.evidence][0]) + '</span>' : '') + (U.Methods ? U.Methods.of(p).map((m) => { const M = U.Methods.get(m); return '<span class="chip meth" title="' + esc(M.say) + '">💡 ' + esc(M.name) + '</span>'; }).join('') : '') + '</div></div>';
     const pr = U.Predict.of(p);   // 题目自己写的先猜；没写、又是操作台题，就是自动出的先猜（js/core/predict.js）
     if (pr && !run.pred_done) {
       h += '<div class="pred"' + (pr.auto ? ' data-autopred="ask"' : '') + '>' + predFormHtml(pr, run) + '</div>';
@@ -606,6 +612,7 @@
     h += '</div>';
     if (rep.guess !== null || rep.actual !== null) h += '<div class="cmp"><div><small>你的猜想</small>' + esc(rep.guess || '没猜') + '</div><div><small>实际结果</small>' + esc(rep.actual || '—') + (rep.match === true ? ' 🎯' : '') + '</div></div>';
     rep.traps.forEach((t) => { h += '<div class="warnbox">⚠ ' + esc(t) + '</div>'; });
+    if (EV_SAY[p.evidence]) h += '<div class="pcard" data-evdone="' + p.evidence + '" style="background:var(--panel2)">🔍 ' + esc(rep.items.every((i) => i.done) ? EV_SAY[p.evidence][1] : '这道题的' + EV_SAY[p.evidence][0]) + '</div>';
     // 3.4：没达成又没有陷阱解释的里程碑，让学生选一个错因（6 个标签）
     const missed = rep.items.filter((i) => !i.done);
     if (missed.length && !(rep.traps && rep.traps.length)) {
