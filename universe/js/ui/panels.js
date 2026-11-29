@@ -49,6 +49,8 @@
     // 思维主线：有精选阶梯的方法（每条八级，每级三层），一直摆在最上面，不用先点开
     const LAD = U.Methods && U.Chain && !q ? U.Methods.ladders() : [];
     if (LAD.length) h += '<div class="grp">⭐ 思维主线（每条八级，从这里开始）</div><div class="chains" data-main="1">' + LAD.map(mrow).join('') + '</div>';
+    // 操场（试验台增强 8，js/ui/play.js）：自己挑操作台、自己定目标；放在道理地图上面，显眼
+    if (UI.Play && !q) h += UI.Play.entryHtml();
     // 道理地图：12 个道理怎么连在一起（js/ui/daoli.js），点开是一个宽对话框
     if (UI.Daoli && !q) h += '<div class="grp">🗺️ 道理地图（12 个道理怎么连在一起）</div><div class="chains" data-daoli-box="1"><div class="it chain" data-daoli="map"><span class="tt">🗺️ 道理地图<br><small>先点“两边一样”：同一个等式的四种样子</small></span></div></div>';
     // 解法图鉴：一页一道母题，每格一种做法（同一组数），两格都点亮了，中间的桥才能走
@@ -182,6 +184,7 @@
         h += '<div class="step' + (st.done ? ' done' : isCur ? ' cur' : '') + '"><span class="no">' + (st.done ? '✓' : i + 1) + '</span><span class="sy">' + esc(st.done || !m.ask ? (!st.done && !(run.pred_done && run.pred === undefined) && U.Predict.hideSay(pr, m)) || m.say : m.ask) + (isCur && lv ? '<span class="hint">提示：' + esc((m.hints || [])[Math.min(lv, 3) - 1] || '') + '</span>' : '') + (isCur && run.nowOn === m.id && nowSay ? '<span class="hint now" data-hintnow="1">👀 看台面：' + esc(nowSay) + '</span>' : '') + '</span><span class="sc">' + m.score + ' 分</span></div>';
       });
       h += nowBoxHtml(p);
+      if (p.play && UI.Play) h += UI.Play.stepsBox(p, run);   // 操场的题（js/ui/play.js）：找规律的积木、换个目标
       h += '<div class="btnrow"><button class="btn" id="hintbtn">💡 来个提示</button><button class="btn" id="restart">重来</button></div>';
       h += '<div class="btnrow"><button class="btn rpbtn' + (S.replay ? ' on' : '') + '" id="replaybtn" title="把我刚才做的每一步，从头放一遍（只看不改）">' + (S.replay ? '✕ 退出回放' : '🎬 看看我是怎么做的') + (S.undo.length && !S.replay ? '（' + S.undo.length + ' 步）' : '') + '</button></div>';
       // 随机出题：这道题的操作台有出题器，就能在同一个操作台上再出一道（数不一样）
@@ -243,8 +246,10 @@
       const bs = Object.values(U.types).filter((t) => t.bench && listed(t)).sort(cmp), body = bs.map(tile).join('');
       if (body) h += '<div class="grp">操作台（直接在图上动手）</div><div class="tiles">' + body + '</div>';
     }
+    // 我的器材（打包好的，js/ui/mytools.js）：自己一组，放在操作台下面；组名旁边是“管理”（改名、删除）
+    if (!q && UI.MyTools) h += UI.MyTools.shelfHtml(Object.values(U.types).filter((t) => t.macro && listed(t)).map(tile).join(''));
     for (const g of groups) {
-      const ts = Object.values(U.types).filter((t) => listed(t) && t.group === g && !(t.bench && !q) && !(t.explore && !q) && (!q || (t.label + t.alias.join('') + g).includes(q))).sort(cmp);
+      const ts = Object.values(U.types).filter((t) => listed(t) && t.group === g && !(t.macro && !q) && !(t.bench && !q) && !(t.explore && !q) && (!q || (t.label + t.alias.join('') + g).includes(q))).sort(cmp);
       const body = ts.map(tile).join('');
       if (!body) continue;
       h += '<div class="grp">' + esc(g) + '</div><div class="tiles">' + body + '</div>';
@@ -602,7 +607,10 @@
     const guess = c.guess.prefill !== null ? esc(c.guess.prefill) : '没猜';
     const tried = '<div>完成的里程碑：' + (c.tried.milestones.length || '0') + ' 个</div><div>用了提示：' + c.tried.hints + ' 次</div><div>操作：' + c.tried.opsCount + ' 次</div>' + c.tried.traps.map((t) => '<div class="warnbox">⚠ ' + esc(t) + '</div>').join('');
     const found = '<div><small>证据等级：' + esc(lvl) + '</small></div><div>' + esc(c.found.wording) + '</div>';
-    const asks = '<textarea id="asks" placeholder="还想问什么？" class="ta-note"></textarea>';
+    // 我还想问（2026-11-28）：写下来点“存下来”，记进学习记录（ask 事件），下次打开还在；点一句现成的问句也能接上去（js/ui/play.js 处理）
+    const asks = '<textarea id="asks" placeholder="还想问什么？" class="ta-note" data-ask-pid="' + esc(r.pid) + '">' + esc(c.asks.text || '') + '</textarea>' +
+      '<div class="ask-chips">' + ['🤔 为什么会这样？', '🔢 数再大一点呢？', '🔄 换一种做法行不行？', '❓ 总是这样吗？'].map((q) => '<button class="btn ask-chip" data-ask-add="' + esc(q.replace(/^\S+\s/, '')) + '">' + esc(q) + '</button>').join('') + '</div>' +
+      '<div class="btnrow"><button class="btn pri" id="dlg-ask">💾 存下来</button><span class="ask-saved" id="ask-saved">' + (c.asks.text ? '上次存的' : '') + '</span></div>';
     return '<h3>实验报告：' + esc(p.title) + '</h3><div class="rep2">' + col('我猜的', '<div>' + guess + '</div>') + col('我试了什么', tried) + col('我发现了', found) + col('我还想问', asks) + '</div>' +
       '<div class="btnrow"><button class="btn" id="dlg-close">关闭</button></div>';
   }
@@ -623,7 +631,7 @@
     if (next.length) h += '<p style="color:var(--txt3);margin:10px 0 4px">下一步练什么</p><div class="plist">' + next.map((n) => '<div class="it" data-pid="' + esc(n.pid) + '"><span class="tt">' + esc(n.title) + '</span></div>').join('') + '</div>';
     if (rep.newWay) h += '<div class="newway">✨ 你找到了一种参考解里没有的搭法！</div>';
     const back = missed.length && mode !== 'exam';
-    h += '<div class="whybox">' + esc(p.why) + '</div>' + (UI.S.undo.length ? '<div class="btnrow"><button class="btn rpbtn" id="dlg-replay">🎬 看看我是怎么做的（' + UI.S.undo.length + ' 步）</button></div>' : '') + '<div class="btnrow">' + (back ? '<button class="btn pri" id="dlg-back">回去做这一步</button><button class="btn" id="dlg-again">再做一遍</button>' : '<button class="btn pri" id="dlg-again">再做一遍</button>') + (U.Chain && U.Chain.next(p.id, UI.S.mchainOpen) && rep.stars && rep.stars.n > 0 ? '<button class="btn pri" id="dlg-nextlvl">下一关 ▶</button>' : '') + (p.quiz ? '<button class="btn' + (U.Chain && U.Chain.next(p.id, UI.S.mchainOpen) ? '' : ' pri') + '" id="dlg-quiz">🎲 再来一题</button>' : '<button class="btn" id="dlg-next">下一题</button>') + '<button class="btn" id="dlg-inquiry">实验报告</button><button class="btn" id="dlg-close">继续玩</button></div>';
+    h += '<div class="whybox">' + esc(p.why) + '</div>' + (UI.S.undo.length ? '<div class="btnrow"><button class="btn rpbtn" id="dlg-replay">🎬 看看我是怎么做的（' + UI.S.undo.length + ' 步）</button></div>' : '') + '<div class="btnrow">' + (back ? '<button class="btn pri" id="dlg-back">回去做这一步</button><button class="btn" id="dlg-again">再做一遍</button>' : '<button class="btn pri" id="dlg-again">再做一遍</button>') + (U.Chain && U.Chain.next(p.id, UI.S.mchainOpen) && rep.stars && rep.stars.n > 0 ? '<button class="btn pri" id="dlg-nextlvl">下一关 ▶</button>' : '') + (p.quiz ? '<button class="btn' + (U.Chain && U.Chain.next(p.id, UI.S.mchainOpen) ? '' : ' pri') + '" id="dlg-quiz">🎲 再来一题</button>' : '<button class="btn" id="dlg-next">下一题</button>') + '<button class="btn" id="dlg-inquiry">实验报告</button>' + (p.play && UI.Play ? UI.Play.reportButtons(p) : '') + '<button class="btn" id="dlg-close">继续玩</button></div>';
     return h;
   }
 

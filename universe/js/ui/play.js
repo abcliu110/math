@@ -1,0 +1,198 @@
+/* 操场（试验台增强 8，2026-11-28，F4）：孩子自己挑一个操作台、自己定一个小目标，做到了存进“我的发现”，也能出给同学做。
+ *   入口：实验库最上面的“🛝 操场”（道理地图上面），菜单里也有。
+ *   第一步：挑一个操作台（图标 + 名字，点一下）。第二步：从三张目标卡里选一张——
+ *     🎯 让结果等于几：点一个读数，用 − / + 定一个数；
+ *     🔍 找出所有：同上，再定找几种；
+ *     📈 找规律：点“改哪个数、看哪个读数”（只列出看得出规律的配对），在左边用积木拼出规律（U.Blocks）。
+ *   点“开始！”：目标写成 spec，U.Play.make 做成一道有里程碑的题（problems/zz-play.js），照常判分、提示、做完弹报告。
+ *   报告里多三个按钮：⭐ 存进我的发现（记一条 find 事件，学习记录里）、📤 出给同学（分享码和链接 #play=…，U.Share.playCode）、🛝 再定一个目标。
+ *   同学打开链接（或在操场里贴分享码）就是同一道题，提示的第三层是出题人做到的办法。
+ * 全程鼠标：数字用 − / + 按钮调，规律用积木拼，不用键盘；每张卡片有 🔊（浏览器有中文语音才有，见 js/ui/young-aid.js）。
+ * 也管实验报告里的“我还想问”：点“存下来”记一条 ask 事件（js/core/inquiry.js），下次打开报告还在。 */
+(function (G) {
+  'use strict';
+  const U = G.U, UI = (G.UI = G.UI || {}), esc = U.kit.esc, doc = G.document;
+  if (!doc || !U.Play) return;
+  U.Play.loadAll();   // 玩过的目标先登记好（接着做、我的发现里的“再玩”都要找得到题）
+
+  const P = U.Play;
+  let pick = null;    // 正在定的目标：{ type, kind, port, value, k, x }
+  const say = (t) => (UI.YoungAid && UI.YoungAid.canSpeak && UI.YoungAid.canSpeak() ? '<button type="button" class="yg-say pg-say" data-pg-say="' + esc(t) + '" title="读出来" aria-label="读出来">🔊</button>' : '');
+  const icon = (t) => '<svg viewBox="0 0 64 44" aria-hidden="true">' + t.icon() + '</svg>';
+  const fmt = (v) => (v === null || v === undefined ? '—' : U.Blocks.fmt(v));
+  const bench = () => (UI.S && UI.S.scene ? Object.values(UI.S.scene.entities).find((e) => e.role === P.ROLE) : null);
+  const show = (html) => { UI.Panels.dialog(html); const bx = doc.querySelector('#dlg .box'); if (bx) bx.classList.add('sg-wide'); };
+
+  // ---------- 入口 ----------
+  function entryHtml() {
+    return '<div class="grp">🛝 操场（自己挑台，自己定目标）</div><div class="chains"><div class="it chain pg-entry" data-play-open="1"><span class="tt">🛝 去操场玩<br><small>随便挑一个操作台，自己定一个小目标；做到了存进“我的发现”，还能出给同学做</small></span></div></div>';
+  }
+
+  // ---------- 第一步：挑一个操作台 ----------
+  function benchesHtml() {
+    let h = '<h3>🛝 操场 ' + say('操场。先挑一个操作台，点一下。') + '</h3><p class="pg-lead">先挑一个操作台，点一下。</p><div class="pg-grid tiles">';
+    for (const t of P.benches()) h += '<div class="tile pg-bench" data-pg-type="' + t.id + '" title="' + esc(t.label) + '">' + icon(t) + '<div class="nm">' + esc(t.label) + '</div><div class="pg-gr">' + (t.grades || [1])[0] + ' 年级起</div></div>';
+    h += '</div><details class="pg-import"><summary>📥 打开同学出的题</summary><p class="pg-lead">把同学给的分享码贴到下面（右键 → 粘贴），再点“打开”。</p><textarea id="pg-code" class="ta-long" placeholder="分享码或链接"></textarea><div class="btnrow"><button class="btn pri" data-pg-import="1">打开</button><span class="pg-msg" id="pg-imsg"></span></div></details>';
+    return h + '<div class="btnrow"><button class="btn" id="dlg-close">关上</button></div>';
+  }
+
+  // ---------- 第二步：定一个小目标 ----------
+  function now(port) { const e = bench(); return pick && e && e.type === pick.type && UI.S.D && UI.S.D[e.id] && UI.S.D[e.id].out[port] ? U.Q.num(UI.S.D[e.id].out[port].data) : P.read(pick.type, P.defaults(pick.type), port); }
+  function pairs(type) {
+    const out = [], props = P.defaults(type);
+    for (const x of P.xProps(type)) for (const o of P.outputs(type)) { const r = P.ruleFor(type, props, x.k, o.port); if (r && r !== 'n') out.push({ x: x.k, port: o.port, xl: x.label, yl: o.label }); }
+    return out.slice(0, 12);
+  }
+  function goalHtml() {
+    const t = U.types[pick.type];
+    let h = '<h3>' + icon(t).replace('<svg ', '<svg class="pg-ic" ') + ' ' + esc(t.label) + '：定一个小目标 ' + say('定一个小目标。从三张卡里选一张。') + '</h3><div class="pg-goals">';
+    for (const k of P.KINDS) h += '<div class="pg-goal' + (pick.kind === k.id ? ' on' : '') + '" data-pg-kind="' + k.id + '"><div class="pg-gi">' + k.icon + '</div><b>' + esc(k.name) + '</b><small>' + esc(k.say) + '</small>' + say(k.name + '。' + k.say) + '</div>';
+    h += '</div>';
+    if (pick.kind === 'hit' || pick.kind === 'all') {
+      const outs = P.outputs(pick.type);
+      h += '<div class="pg-row"><span class="pg-lab">看哪个读数：</span>' + outs.map((o) => '<button class="btn pg-chip' + (pick.port === o.port ? ' pri' : '') + '" data-pg-port="' + o.port + '">' + esc(o.label) + '<small>（现在 ' + esc(fmt(now(o.port))) + '）</small></button>').join('') + '</div>';
+      if (pick.port) {
+        h += '<div class="pg-row"><span class="pg-lab">让它等于：</span>' + [-10, -1].map((d) => '<button class="btn pg-num" data-pg-num="' + d + '">' + (d > 0 ? '+' : '−') + Math.abs(d) + '</button>').join('') + '<b class="pg-val" data-pg-value="' + pick.value + '">' + esc(fmt(pick.value)) + '</b>' + [1, 10].map((d) => '<button class="btn pg-num" data-pg-num="' + d + '">+' + d + '</button>').join('') + '</div>';
+        if (pick.kind === 'all') h += '<div class="pg-row"><span class="pg-lab">找几种办法：</span><button class="btn pg-num" data-pg-k="-1">−1</button><b class="pg-val" data-pg-kv="' + pick.k + '">' + pick.k + ' 种</b><button class="btn pg-num" data-pg-k="1">+1</button></div>';
+      }
+    } else if (pick.kind === 'rule') {
+      const ps = pairs(pick.type);
+      h += ps.length ? '<div class="pg-row"><span class="pg-lab">改哪个数，看哪个读数：</span>' + ps.map((q) => '<button class="btn pg-chip' + (pick.x === q.x && pick.port === q.port ? ' pri' : '') + '" data-pg-pair="' + q.x + '|' + q.port + '">改「' + esc(q.xl) + '」看「' + esc(q.yl) + '」</button>').join('') + '</div>'
+        : '<div class="warnbox">这一台看不出能用积木拼出来的规律。换一张目标卡，或者换一台试试。</div>';
+    }
+    const ready = pick.kind && pick.port && (pick.kind !== 'rule' || pick.x);
+    h += '<div class="pg-msg" id="pg-gmsg"></div><div class="btnrow"><button class="btn pri pg-go"' + (ready ? '' : ' disabled') + ' data-pg-go="1">▶ 开始！</button><button class="btn" data-pg-back="1">← 换一台</button><button class="btn" id="dlg-close">关上</button></div>';
+    return h;
+  }
+
+  function open(type) {
+    if (type && U.types[type]) { pick = { type, kind: null, port: null, value: 0, k: 3, x: null }; show(goalHtml()); return; }
+    pick = null; show(benchesHtml());
+  }
+  // 照这个目标开一道题
+  function start(spec, remember) {
+    let p; try { p = P.add(spec, remember !== false); } catch (e) { UI.App.say('这个目标做不成题：' + e.message, 'bad', 3500); return null; }
+    UI.Panels.closeDialog(); UI.App.openProblem(p.id, 'practice'); UI.Panels.renderLeft();
+    UI.App.say('🛝 ' + p.title, 'good', 4000);
+    return p;
+  }
+  function go() {
+    if (!pick || !pick.kind || !pick.port) return;
+    const goal = { kind: pick.kind, port: pick.port };
+    if (pick.kind === 'rule') goal.x = pick.x; else goal.value = pick.value;
+    if (pick.kind === 'all') goal.k = pick.k;
+    const props = bench() && bench().type === pick.type ? Object.assign({}, bench().props) : P.defaults(pick.type);
+    const spec = { v: 1, type: pick.type, props, goal };
+    const why = P.valid(spec); if (why) { const m = doc.getElementById('pg-gmsg'); if (m) m.textContent = why; return; }
+    start(spec, true);
+  }
+
+  // ---------- 左边步骤栏：操场的题多一块 ----------
+  function stepsBox(p, run) {
+    const spec = p.play, g = spec.goal; if (!spec) return '';
+    let h = '<div class="pcard pg-steps"><b>🛝 自己定的目标</b>';
+    if (g.kind === 'rule') {
+      const e = bench(), xl = P.propLabel(spec.type, g.x), yl = P.outLabel(spec.type, g.port), mine = run.playMine || '';
+      const tried = Object.keys(run.playXs || {}).map(Number).filter(Number.isFinite).sort((a, b) => a - b).slice(0, 8);
+      if (e && tried.length) h += '<div class="pg-tried">试过的：' + tried.map((x) => '「' + esc(xl) + '」' + x + ' → ' + esc(fmt(P.read(spec.type, Object.assign({}, e.props, { [g.x]: x }), g.port)))).join('　') + '</div>';
+      const c = mine ? U.Blocks.compile(mine) : null, chk = c && c.fn && e ? P.checkRule(spec.type, e.props, g.x, g.port, mine) : null;
+      h += '<div class="pg-formula" data-pg-formula="' + esc(mine) + '">「' + esc(yl) + '」= ' + (mine ? esc(U.Blocks.show(mine)) : '<span class="pg-dim">（点下面的积木拼）</span>') + '</div><div class="pg-dim">n 代表「' + esc(xl) + '」</div>';
+      h += '<div class="pg-blocks">' + U.Blocks.rows('n').map((row) => '<div>' + row.map(([label, b]) => '<button class="btn pg-blk" data-pg-blk="' + esc(b) + '"' + ((b === '⌫' || b === '∅') && !mine ? ' disabled' : '') + '>' + esc(label) + '</button>').join('') + '</div>').join('') + '</div>';
+      if (c && !c.fn) h += '<div class="pg-check bad">' + esc(c.why) + '</div>';
+      else if (chk) h += '<div class="pg-check ' + (chk.ok ? 'good' : 'bad') + '" data-pg-ok="' + (chk.ok ? 1 : 0) + '">' + esc(chk.ok ? '✓ 「' + xl + '」从 ' + chk.from + ' 到 ' + chk.to + '，' + chk.n + ' 个都对上了' : '✗ 反例：' + chk.why) + '</div>';
+    }
+    return h + '<div class="btnrow"><button class="btn" data-pg-regoal="1">🎯 换个目标</button><button class="btn" data-play-open="1">🛝 回操场</button></div></div>';
+  }
+  function block(b) {
+    const run = UI.S.run; if (!run || !UI.S.problem || !UI.S.problem.play) return;
+    run.playMine = U.Blocks.apply(run.playMine || '', b);
+    if (UI.S.session) UI.S.session.playMine = run.playMine;
+    UI.App.refresh();   // 重新判分（拼对了，“拼出规律”这一步就亮）
+  }
+
+  // ---------- 做完以后：存进我的发现、出给同学 ----------
+  function reportButtons(p) { return '</div><div class="btnrow pg-rep"><button class="btn pri" data-pg-find="1">⭐ 存进我的发现</button><button class="btn" data-pg-share="1">📤 出给同学</button><button class="btn" data-pg-regoal="1">🛝 再定一个目标</button>'; }
+  // 出题人做到的样子（提示第三层用）：规律是拼的积木；别的是台上那一刻的数
+  function withSol(p) {
+    const spec = JSON.parse(JSON.stringify(p.play)), e = bench();
+    if (spec.goal.kind === 'rule') { if (UI.S.run && UI.S.run.playMine) spec.sol = U.Blocks.show(UI.S.run.playMine); } else if (e) spec.sol = Object.assign({}, e.props);
+    return spec;
+  }
+  function findSay(p) { const g = p.play.goal; return g.kind === 'rule' && UI.S.run && UI.S.run.playMine ? '「' + P.outLabel(p.play.type, g.port) + '」= ' + U.Blocks.show(UI.S.run.playMine) + '（n 是「' + P.propLabel(p.play.type, g.x) + '」）' : '做到了：' + p.title; }
+  function saveFind() {
+    const p = UI.S.problem; if (!p || !p.play) return;
+    U.Events.push('find', { title: p.title, say: findSay(p), spec: withSol(p) });
+    const b = doc.querySelector('[data-pg-find]'); if (b) { b.textContent = '已存进我的发现 ✓'; b.disabled = true; }
+    UI.App.say('⭐ 存进了“我的发现”（右下角 📝 我的发现 里能看到）', 'good', 3200);
+  }
+  const link = (code) => String(G.location && G.location.href || '').split('#')[0] + '#play=' + code;
+  function shareHtml(spec, title) {
+    const code = U.Share.playCode(spec);
+    return '<h3>📤 出给同学：' + esc(title) + ' ' + say('把分享码发给同学。同学打开就是这道题。') + '</h3><p class="pg-lead">把下面的分享码（或链接）发给同学。同学在操场里点“📥 打开同学出的题”贴进去，或者直接打开链接，就是这道有步骤的题。</p>' +
+      '<textarea id="sharetext" readonly class="ta-long" data-pg-code="' + esc(code) + '">' + esc(code) + '</textarea><div class="pg-link">链接：<input readonly class="search" id="pg-link" value="' + esc(link(code)) + '"></div>' +
+      '<div class="btnrow"><button class="btn pri" id="dlg-copy">复制分享码</button><button class="btn" id="dlg-close">关上</button></div>';
+  }
+  // 我的发现里的操场一组（app.js 的“我的发现”对话框调用）
+  function finds() { return U.Events.where((e) => e.type === 'find' && e.data && e.data.spec); }
+  function foundHtml() {
+    const fs = finds(); if (!fs.length) return '';
+    return '<div class="grp">🛝 操场里的发现</div><div class="plist pg-finds">' + fs.slice(-20).reverse().map((e, i) => '<div class="it pg-find" style="cursor:default"><span class="tt">' + esc(e.data.title) + '<br><small>' + esc(e.data.say || '') + '</small></span><button class="btn" data-pg-replay="' + (fs.length - 1 - i) + '">▶ 再玩</button><button class="btn" data-pg-sharefind="' + (fs.length - 1 - i) + '">📤</button></div>').join('') + '</div>';
+  }
+  function openCode(code) {
+    let spec; try { spec = U.Share.parsePlay(code); } catch (e) { return e.message; }
+    const why = P.valid(spec); if (why) return why;
+    return start(spec, true) ? '' : '打不开这道题';
+  }
+
+  // ---------- 鼠标 ----------
+  function onDlg(e) {
+    const t = e.target, c = (s) => t.closest && t.closest(s);
+    if (c('[data-pg-say]')) { if (UI.YoungAid) UI.YoungAid.speak(c('[data-pg-say]').dataset.pgSay); e.stopPropagation(); return; }
+    const bt = c('[data-pg-type]'); if (bt) { open(bt.dataset.pgType); return; }
+    const kd = c('[data-pg-kind]'); if (kd && pick) { pick.kind = kd.dataset.pgKind; pick.port = null; pick.x = null; show(goalHtml()); return; }
+    const pt = c('[data-pg-port]'); if (pt && pick) { pick.port = pt.dataset.pgPort; const v = now(pick.port); pick.value = v === null ? 1 : Math.round(v) + 3; show(goalHtml()); return; }
+    const nm = c('[data-pg-num]'); if (nm && pick) { pick.value = Math.max(-999, Math.min(9999, pick.value + Number(nm.dataset.pgNum))); show(goalHtml()); return; }
+    const kk = c('[data-pg-k]'); if (kk && pick) { pick.k = Math.max(2, Math.min(6, pick.k + Number(kk.dataset.pgK))); show(goalHtml()); return; }
+    const pr = c('[data-pg-pair]'); if (pr && pick) { const [x, port] = pr.dataset.pgPair.split('|'); pick.x = x; pick.port = port; show(goalHtml()); return; }
+    if (c('[data-pg-go]')) { go(); return; }
+    if (c('[data-pg-back]')) { open(); return; }
+    if (c('[data-pg-import]')) { const ta = doc.getElementById('pg-code'), why = openCode(ta ? ta.value : ''); const m = doc.getElementById('pg-imsg'); if (why && m) m.textContent = why; return; }
+    if (c('[data-pg-find]')) { saveFind(); return; }
+    if (c('[data-pg-share]') && UI.S.problem && UI.S.problem.play) { show(shareHtml(withSol(UI.S.problem), UI.S.problem.title)); return; }
+    if (c('[data-pg-regoal]')) { regoal(); return; }
+    const rp = c('[data-pg-replay]'); if (rp) { const f = finds()[+rp.dataset.pgReplay]; if (f) { const s = Object.assign({}, f.data.spec); delete s.sol; start(s, true); } return; }
+    const sf = c('[data-pg-sharefind]'); if (sf) { const f = finds()[+sf.dataset.pgSharefind]; if (f) show(shareHtml(f.data.spec, f.data.title)); return; }
+    // 实验报告的“我还想问”：接一句现成的问句、存下来
+    const qa = c('[data-ask-add]'); if (qa) { const ta = doc.getElementById('asks'); if (ta) ta.value = (ta.value.trim() ? ta.value.trim() + '\n' : '') + qa.dataset.askAdd; return; }
+    if (t.id === 'dlg-ask') { saveAsk(); return; }
+  }
+  function saveAsk() {
+    const ta = doc.getElementById('asks'); if (!ta) return;
+    const pid = ta.dataset.askPid, old = U.Events.ctx;
+    U.Events.ctx = Object.assign({}, old, { pid });
+    U.Events.push('ask', { text: ta.value.trim() });
+    U.Events.ctx = old;
+    const m = doc.getElementById('ask-saved'); if (m) m.textContent = '✓ 存好了，下次打开还在';
+  }
+  function regoal() { const p = UI.S.problem; open(p && p.play ? p.play.type : null); }
+  function onLeft(e) {
+    const t = e.target, c = (s) => t.closest && t.closest(s);
+    const b = c('[data-pg-blk]'); if (b && !b.disabled) { block(b.dataset.pgBlk); return; }
+    if (c('[data-pg-regoal]')) regoal();
+  }
+  function bind() {
+    const d = doc.getElementById('dlg'); if (d) d.addEventListener('click', onDlg);
+    const l = doc.getElementById('leftbody'); if (l) l.addEventListener('click', onLeft);
+    const m = doc.getElementById('menu'); if (m) m.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('[data-m="play"]'); if (b) open(); });
+    // 同学打开的链接：#play=分享码 → 直接开这道题（开页的“接着做？”让给它）
+    const h = String(G.location && G.location.hash || '');
+    if (h.indexOf('#play=') === 0) {
+      const why = openCode(h.slice(6));
+      if (why) UI.App.say('这个链接打不开：' + why, 'bad', 4000);
+      try { G.history.replaceState(null, '', String(G.location.href).split('#')[0]); } catch (e) { /* 改不了地址栏就算了 */ }
+    }
+  }
+  if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', bind); else bind();
+
+  UI.Play = { open, start, go, entryHtml, stepsBox, reportButtons, foundHtml, shareHtml, openCode, withSol, block, saveFind, saveAsk, finds };
+})(typeof globalThis !== 'undefined' ? globalThis : window);

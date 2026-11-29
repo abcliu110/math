@@ -4676,5 +4676,61 @@ console.log('平衡这张网（docs/balance.md，2026-11-28）：括号、分数
     truthy(U.types.leverbench.props.hold.hidden && U.types.leverbench.props.sk.hidden && U.types.leverbench.props.len.hidden, '出题人设的属性藏着');
   });
 }
+console.log('孩子创作和操场（2026-11-28：积木公式、打包器材存下来、我还想问、操场）');
+{
+  const B = U.Blocks;
+  t('积木公式：一块一块拼，数字连成多位数，退一格、清空；乘号可以省；没拼完说缺什么', () => {
+    let s = ''; for (const b of ['n', '×', '1', '2', '+', '1']) s = B.apply(s, b);
+    eq(s, 'n × 12 + 1'); eq(B.compile(s).fn(2), 25); eq(B.apply(s, '⌫'), 'n × 12 +'); eq(B.apply(B.apply('n × 12', '⌫'), '⌫'), 'n ×'); eq(B.apply(s, '∅'), '');
+    eq(B.compile('3 n + 1').fn(4), 13); eq(B.compile('2 ( n + 1 )').fn(3), 8); eq(B.compile('− n + 10').fn(4), 6);
+    truthy(/还差一块/.test(B.compile('n ×').why)); truthy(/括号/.test(B.compile('( n').why)); truthy(/多了/.test(B.compile('n )').why));
+  });
+  t('猜想与反例：自己拼的公式（pick = 9）和真实规律对照，找反例；拼对了 good；卡片变高放积木条', () => {
+    const C = U.ConjBench;
+    eq(C.model({ claim: 7, pick: 9, mine: 'n × 2 + 2', n: 2 }).cex, 2);
+    const m = C.model({ claim: 7, pick: 9, mine: 'n × 3 + 1', n: 10 }); eq([m.cex, m.good, m.formulaReady], [null, 1, true]);
+    truthy(!C.model({ claim: 7, pick: 9, mine: 'n ×', n: 3 }).formulaReady, '没拼完不能试');
+    const d = U.types.conjbench; eq(d.size({ props: { claim: 7, pick: 9 } })[1] > d.size({ props: { claim: 7, pick: 0 } })[1], true);
+    eq(d.size({ props: { claim: 3, pick: 9 } })[1], d.size({ props: { claim: 3, pick: 0 } })[1], '说法题没有积木条');
+  });
+  t('打包器材：plan 按台面上的线勾好进口出口；spec 打包后算得对；存下来、改名、删除（本机存储用假的）', () => {
+    const mem = {}; ctx.localStorage = { getItem: (k) => (k in mem ? mem[k] : null), setItem: (k, v) => { mem[k] = String(v); }, removeItem: (k) => { delete mem[k]; } };
+    try {
+      const s = W.blank(), x = W.add(s, 'num', 0, 0, { n: 2 }), k = W.add(s, 'num', 0, 0, { n: 3 }), m = W.add(s, 'op', 0, 0, { op: 2 });
+      s.links.push({ id: 'a', from: x, fromPort: 'v', to: m, toPort: 'a' }, { id: 'b', from: k, fromPort: 'v', to: m, toPort: 'b' });
+      const plan = U.MacroStore.plan(s, [k, m]); truthy(plan.ok);
+      eq(plan.ins.filter((i) => i.on).map((i) => i.port), ['a']); eq(plan.outs.filter((o) => o.on).map((o) => o.port), ['r']);
+      const id = U.MacroStore.add(U.MacroStore.spec(s, plan, '乘三'));
+      const s2 = W.blank(), n = W.add(s2, 'num', 0, 0, { n: 7 }), q = W.add(s2, id, 0, 0, {}); s2.links.push({ id: 'l', from: n, fromPort: 'v', to: q, toPort: Object.keys(U.types[id].inputs)[0] });
+      eq(U.Q.show(Object.values(W.evaluate(s2)[q].out)[0].data), '21');
+      truthy(U.MacroStore.rename(id, '三倍机')); eq(U.types[id].label, '三倍机'); eq(JSON.parse(mem[U.MacroStore.KEY])[0].spec.label, '三倍机');
+      truthy(U.MacroStore.usedIn(id, s2) && !U.MacroStore.usedIn(id, s));
+      U.MacroStore.remove(id); truthy(!U.types[id] && U.MacroStore.list().length === 0);
+      mem[U.MacroStore.KEY] = JSON.stringify([{ id: 'macro_t1', spec: U.MacroStore.spec(s, plan, '回来了') }]); eq(U.MacroStore.loadAll(), 1); eq(U.types.macro_t1.label, '回来了');
+      U.MacroStore.remove('macro_t1');
+      truthy(!U.MacroStore.plan(s, []).ok);
+    } finally { delete ctx.localStorage; }
+  });
+  t('我还想问：存一条 ask 事件，报告取这道题最近的一条；事件压缩时留着', () => {
+    const ev = [{ ts: 1, type: 'start', pid: 'p1', data: {} }, { ts: 2, type: 'ask', pid: 'p1', data: { text: '为什么？' } }, { ts: 3, type: 'ask', pid: 'p2', data: { text: '别的题' } }, { ts: 4, type: 'start', pid: 'p1', data: {} }];
+    eq(U.Inquiry.report(ev, 'p1', [{ id: 'p1', title: 'x' }]).cols.asks.text, '为什么？');
+    eq(U.Session.compact(ev, 100 * 86400000, 30).filter((e) => e.type === 'ask').length, 2);
+  });
+  t('操场：spec 做成有里程碑的题（三种目标）；找规律能用积木拼出参考规律；分享码来回一样', () => {
+    const P = U.Play, props = P.defaults('tapebench');
+    const hit = P.make({ v: 1, type: 'tapebench', props, goal: { kind: 'hit', port: 'sum', value: 25 } }); eq(hit.milestones.map((m) => m.id), ['hit']); eq(hit.shelf, ['tapebench']); truthy(hit.custom && hit.play);
+    const all = P.make({ v: 1, type: 'tapebench', props, goal: { kind: 'all', port: 'sum', value: 25, k: 3 } }); eq(all.goal, ['w3']);
+    const rule = P.make({ v: 1, type: 'tapebench', props, goal: { kind: 'rule', port: 'sum', x: 'ka' } }); eq(rule.predict.answer, 'up');
+    eq(P.ruleFor('tapebench', props, 'ka', 'sum'), 'n × 5 + 5'); truthy(P.checkRule('tapebench', props, 'ka', 'sum', 'n × 5 + 5').ok);
+    eq(P.checkRule('tapebench', props, 'ka', 'sum', 'n × 4').cex.x !== undefined, true);
+    const sp = { v: 1, type: 'tapebench', props, goal: { kind: 'hit', port: 'sum', value: 25 }, sol: Object.assign({}, props, { ka: 4 }) };
+    eq(U.Share.parsePlay('xx#play=' + U.Share.playCode(sp)), sp); truthy(/甲有几段」是 4/.test(P.make(sp).milestones[0].hints[2]));
+    truthy(P.valid({ v: 1, type: 'tapebench', props, goal: { kind: 'all', port: 'sum', value: 1, k: 9 } })); truthy(P.valid({ v: 1, type: 'nope', goal: {} }));
+    // 判分：找出所有，开场那一种不算，换一种做法才算
+    const run = U.Judge.start(all, 'practice'); run.armed = true; const sc = all.build(), id = Object.keys(sc.entities)[0];
+    U.Judge.check(all, run, sc, W.evaluate(sc)); sc.entities[id].props.ka = 4; U.Judge.check(all, run, sc, W.evaluate(sc)); truthy(run.ms.w1.done && !run.ms.w2.done);
+    sc.entities[id].props.ka = 3; sc.entities[id].props.kb = 2; U.Judge.check(all, run, sc, W.evaluate(sc)); truthy(run.ms.w2.done);
+  });
+}
 console.log('\n' + pass + ' 通过，' + fail + ' 失败');
 process.exit(fail ? 1 : 0);

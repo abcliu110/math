@@ -63,6 +63,7 @@
   function saveSession() {
     if (!unfinished()) return;
     S.session.pred = { done: !!S.run.pred_done, v: S.run.pred };
+    if (S.run.playMine) S.session.playMine = S.run.playMine;   // 操场“找规律”拼的积木（js/ui/play.js）：接着做时还在
     lsSet(SESS_KEY, U.JSON.stringify(S.session));
   }
   function clearSession() { S.session = null; lsSet(SESS_KEY, ''); }
@@ -84,6 +85,7 @@
     const p = U.problemById(sv.pid), run = J.start(p, sv.mode);
     if (!U.Predict.of(p)) run.pred_done = true;
     if (sv.pred && sv.pred.done) { run.pred_done = true; if (sv.pred.v !== undefined) run.pred = sv.pred.v; }
+    if (sv.playMine) run.playMine = sv.playMine;
     let sc;
     try { sc = U.Session.replay(sv, (cur) => { J.check(p, run, cur, W.evaluate(cur)); }); } catch (e) { clearSession(); say('上次的台面读不出来，已重新开始', 'warn', 3000); return; }
     if (S.mode === 'free') S.freeScene = full();
@@ -500,8 +502,9 @@
     lb.addEventListener('click', (e) => {
       const t = e.target;
       const dl = t.closest('[data-del]');
-      if (dl) { if (S.problem && S.problem.id === dl.dataset.del) openFree(); U.Author.remove(dl.dataset.del); UI.Panels.renderLeft(); return; }
+      if (dl) { if (S.problem && S.problem.id === dl.dataset.del) openFree(); U.Author.remove(dl.dataset.del); if (U.Play) U.Play.remove(dl.dataset.del); UI.Panels.renderLeft(); return; }
       if (t.closest('[data-daoli]')) { UI.Daoli.open(); return; }
+      if (t.closest('[data-play-open]') && UI.Play) { UI.Play.open(); return; }   // 操场（js/ui/play.js）
       const gl = t.closest('[data-gal]'); if (gl) { S.galOpen = S.galOpen === gl.dataset.gal ? null : gl.dataset.gal; UI.Panels.renderLeft(); return; }
       const mc = t.closest('[data-mchain]'); if (mc) { const c = mc.dataset.mchain; S.mchainOpen = c === '__list' ? (S.mchainOpen == null ? '__list' : null) : (S.mchainOpen === c ? '__list' : c); UI.Panels.renderLeft(); return; }
       const ch = t.closest('[data-chain]'); if (ch) { const c = ch.dataset.chain; S.chainOpen = c === '__list' ? (S.chainOpen == null ? '__list' : null) : (S.chainOpen === c ? '__list' : c); UI.Panels.renderLeft(); return; }
@@ -623,7 +626,7 @@
       const fin = Ev.where((e) => e.type === 'finish' || e.type === 'submit'), seen = {};
       fin.forEach((e) => { const p = U.problemById(e.pid); if (p) seen[p.id] = (seen[p.id] || 0) + 1; });
       const list = Object.keys(seen).map((id) => '<div class="it" style="cursor:default"><span class="tt">' + U.kit.esc(U.problemById(id).title) + '</span><span class="chip ok">' + seen[id] + ' 次</span></div>').join('') || '<div class="empty">还没有做完的题。</div>';
-      UI.Panels.dialog('<h3>我的发现</h3><div class="plist">' + list + '</div><p class="note-hint">我的笔记（只存在这台设备上）</p><textarea id="notes">' + U.kit.esc(lsGet(NOTE_KEY) || '') + '</textarea><div class="btnrow"><button class="btn pri" id="dlg-note">保存</button><button class="btn" id="dlg-close">关闭</button></div>');
+      UI.Panels.dialog('<h3>我的发现</h3><div class="plist">' + list + '</div>' + (UI.Play ? UI.Play.foundHtml() : '') + '<p class="note-hint">我的笔记（只存在这台设备上）</p><textarea id="notes">' + U.kit.esc(lsGet(NOTE_KEY) || '') + '</textarea><div class="btnrow"><button class="btn pri" id="dlg-note">保存</button><button class="btn" id="dlg-close">关闭</button></div>');
     };
     $('#submit').onclick = () => {
       if (!S.run || S.run.submitted) return;
