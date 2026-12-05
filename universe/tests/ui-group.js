@@ -15,9 +15,10 @@ const ok = (c, m) => { if (c) { pass++; console.log('  ok   ' + m); } else { fai
   const b = await chromium.launch(), p = await b.newPage({ viewport: { width: 1440, height: 900 } });
   const errs = []; p.on('pageerror', (e) => errs.push(e.message)); p.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });
   await p.goto(url); await p.waitForTimeout(400);
-  const closeDlg = () => p.evaluate(() => { if (UI.Panels.closeDialog) UI.Panels.closeDialog(); });
+  // 先等“做完了！”报告弹完再关（报告在做完 700 毫秒后才弹，机器忙时会更晚）：不靠固定的等待
+  const Wt = require('./bench-harness.js').waits(p), closeDlg = Wt.settle;
   const open = async (id) => {
-    await p.waitForTimeout(700); await closeDlg();
+    await closeDlg();
     await p.evaluate((id) => { UI.App.openProblem(id, 'practice'); }, id); await p.waitForTimeout(300);
     await p.evaluate(() => {
       document.querySelectorAll('button').forEach((x) => { if (/^(知道了|跳过|先不猜|开始)$/.test(x.textContent.trim())) x.click(); });

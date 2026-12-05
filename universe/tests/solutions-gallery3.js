@@ -19,6 +19,8 @@ module.exports = {
   'gal-hc-br-eq'(h) { bal(h, [[2, 0, 0, 24], [1, 0, 0, 12]]); },
   'gal-hc-sys'(h) { sys(h, [['e0', '0,2,6,0,0,30'], ['e0', '0,2,0,0,0,24'], ['e0', '0,1,0,0,0,12'], ['e1', '1,0,0,0,0,18']]); },
   'gal-hc-br-sys'(h) { sys(h, [['e0', '0,2,6,0,0,30'], ['e0', '0,2,0,0,0,24'], ['e0', '0,1,0,0,0,12'], ['e1', '1,0,0,0,0,18']]); },
+  // 第三页的追问：三个人，3x + 12 = 30；两边拿走 12、平分成 3 份，x = 6；再选“方程（天平）”，因为“只设一个 x，几个人都一样写”
+  'gal-hc-3'(h) { bal(h, [[3, 0, 0, 18], [1, 0, 0, 6]]); const b = h.role('b'); h.set(b, 'cway', 2); h.set(b, 'cwhy', 1); },
   'gal-hc-steps'(h) {
     const o1 = h.add('op', { op: 1 }); h.link(h.role('sum'), o1, 'a'); h.link(h.role('diff'), o1, 'b');
     const o2 = h.add('op', { op: 3 }); h.link(o1, o2, 'a'); h.link(h.role('two'), o2, 'b');

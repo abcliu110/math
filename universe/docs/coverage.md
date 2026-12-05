@@ -6,7 +6,7 @@
 
 - 知识点：142 个（设计目标 142）
 - 有题的知识点：142 个（100%）
-- 题目：806 道；没有对应知识点的题：1 道
+- 题目：807 道；没有对应知识点的题：1 道
 - 没有器材的本质：无
 - 没有题的本质：无
 
@@ -18,7 +18,7 @@
 | 2 | 16 | 16（100%） | 66 |
 | 3 | 16 | 16（100%） | 111 |
 | 4 | 17 | 17（100%） | 126 |
-| 5 | 14 | 14（100%） | 147 |
+| 5 | 14 | 14（100%） | 148 |
 | 6 | 15 | 15（100%） | 88 |
 | 7 | 16 | 16（100%） | 100 |
 | 8 | 16 | 16（100%） | 88 |
@@ -97,7 +97,7 @@
 | 5.2 | 5 | 位置 | 1 | 1 | 0 | 1 | gridbench |
 | 5.3 | 5 | 小数除法 | 1 | 1 | 0 | 1 | decbench |
 | 5.4 | 5 | 可能性 | 9 | 1 | 0 | 3 | chancebench、pairbench、ptree、ringbench |
-| 5.5 | 5 | 简易方程 | 31 | 1 | 1 | 3 | variable、balancebench、eqstepbench、tapebench、numlinebench、nim、grassbench、costplan、seqbench、systembench、conjbench |
+| 5.5 | 5 | 简易方程 | 32 | 1 | 1 | 3 | variable、balancebench、eqstepbench、tapebench、numlinebench、nim、grassbench、costplan、seqbench、systembench、conjbench |
 | 5.6 | 5 | 多边形的面积 | 7 | 1 | 1 | 3 | areabench、gworkspace、gpt、gpoly、fquad |
 | 5.7 | 5 | 植树问题 | 7 | 1 | 1 | 3 | gapbench |
 | 5.14 | 5 | 观察物体（三） | 2 | 1 | 0 | 1 | solidbench、twoways |
@@ -178,10 +178,10 @@
 | E1 | 90 | 28 |
 | E2 | 333 | 59 |
 | E3 | 171 | 44 |
-| E4 | 182 | 34 |
+| E4 | 183 | 34 |
 | E5 | 164 | 55 |
 | E6 | 67 | 24 |
-| E7 | 184 | 34 |
+| E7 | 185 | 34 |
 | E8 | 81 | 24 |
 | E9 | 122 | 17 |
 | E10 | 15 | 4 |

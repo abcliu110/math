@@ -7,6 +7,8 @@
  * 判分：
  *   - 让结果等于几：数据形式的条件 { role:'pg', port, op:'=', value }。
  *   - 找出所有：每次判分时，结果等于目标就把这台的“做法”（不藏起来的属性）记进 run.playSeen；开场那一种不算；第 i 个里程碑 = 找到了 i 种。
+ *     一共有几种（2026-11-29）：U.Play.allWays 用随机题“找全”的同一套（U.Quiz.findAll：台上改得到的数，在一段范围里全部真算一遍）数出来，
+ *     左边写“找到几种，一共几种，还差几种”，找全了写“找全了”；数不过来（范围太大、算得太慢）就如实说数不过来。
  *   - 找规律：改 x 这个属性试过 3 个不同的数（run.playXs）；左边用积木拼出“结果 = …”（run.playMine，n 代表 x），
  *     系统把 x 从一段范围里一个一个代进去，和这台真算出来的结果对照，全对才算（U.Play.checkRule）。 */
 (function (G) {
@@ -94,6 +96,7 @@
     return { ok: true, n: pts.length, from: pts[0][0], to: pts[pts.length - 1][0] };
   }
 
+  const ALLC = {};   // allWays 算过的记下来（同一个目标只算一次）
   const Play = {
     ROLE, KEY,
     KINDS: [
@@ -108,6 +111,21 @@
     xProps: (type) => { const d = U.types[type]; return named(Object.keys(d.props).filter((k) => { const P = d.props[k]; return P.type === 'int' && !P.hidden && P.write !== false && Number.isFinite(+P.min) && Number.isFinite(+P.max) && +P.max > +P.min; }).map((k) => ({ k, label: short(d.props[k].label), full: d.props[k].label }))); },
     defaults: (type) => U.defaultProps(U.types[type], {}),
     read, wayKey, samples, refRule, checkRule,
+    // 找出所有：范围里一共有几种做法 { n, keys（做法的指纹）, range（写给孩子看的范围）}；开场那一种不算（和判分一样）；数不过来是 null
+    allWays(spec) {
+      const g = spec && spec.goal; if (!g || g.kind !== 'all' || !U.types[spec.type] || !U.Quiz || !U.Quiz.findAll) return null;
+      const id = Play.id(spec); if (id in ALLC) return ALLC[id];
+      const base = U.defaultProps(U.types[spec.type], spec.props || {}), startKey = wayKey(spec.type, base);
+      let r = null; try { r = U.Quiz.findAll(spec.type, base, g.port, g.value); } catch (e) { r = null; }
+      let out = null;
+      if (r) {
+        const keys = {}; for (const h of r.hits) { const k = wayKey(spec.type, Object.assign({}, base, h)); if (k !== startKey) keys[k] = 1; }
+        out = { n: Object.keys(keys).length, keys, range: r.keys.map((x) => '「' + short(x.name) + '」' + x.lo + ' 到 ' + x.hi).join('、') };
+      }
+      return (ALLC[id] = out);
+    },
+    // 已经找到的（run.playSeen）里，有几种在范围里：找全看这个
+    allFound(spec, seen) { const A = Play.allWays(spec), ks = Object.keys(seen || {}); return { A, got: A ? ks.filter((k) => A.keys[k]).length : ks.length, all: ks.length }; },
     // 找规律：这两个之间有没有积木拼得出的规律（一次或二次）
     ruleFor: (type, props, x, port) => refRule(samples(type, props, x, port)),
     outLabel: (type, port) => short(((U.types[type] || {}).outputs || {})[port] ? U.types[type].outputs[port].label : port),

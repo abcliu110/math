@@ -25,6 +25,7 @@ const norm = (s) => String(s || '').replace(/\s+/g, ' ').trim();
   p.on('console', (m) => { if (m.type() === 'error') errs.push(m.text()); });
   await p.goto(url); await p.waitForTimeout(300);
 
+  const Wt = require('./bench-harness.js').waits(p);   // 等条件的帮手（等“做完了！”报告弹完再关）
   const cell = (name) => p.locator('#insp [data-ar-cell="' + name + '"]');
   const cellText = async (name) => norm(await cell(name).innerText().catch(() => '') ) ;
   const btn = (sel) => p.locator('#insp ' + sel);
@@ -34,7 +35,7 @@ const norm = (s) => String(s || '').replace(/\s+/g, ' ').trim();
   const query = (c) => p.evaluate((c) => U.Judge.compile(c)(U.Judge.makeW(UI.S.scene, UI.S.D, {})), c);
   const sol = () => p.locator('#insp .wb-sol').innerText().catch(() => '');
   const logText = () => p.locator('#insp .wb-step').allInnerTexts().catch(() => []);
-  const openCard = async (id) => { await p.dblclick('.card[data-id="' + id + '"] .hd'); await p.waitForTimeout(150); };
+  const openCard = async (id) => { await Wt.settle(); await p.dblclick('.card[data-id="' + id + '"] .hd'); await p.waitForTimeout(150); };
   const freeBench = (props) => p.evaluate((props) => {
     UI.App.openFree(); UI.App.act({ t: 'clear' });
     return UI.App.act({ t: 'add', type: 'arithbench', x: 300, y: 200, props }).id;
@@ -66,14 +67,14 @@ const norm = (s) => String(s || '').replace(/\s+/g, ' ').trim();
   ok(c1.n === c0.n && c1.links === c0.links, '台面的器材和连线数不变（步骤不是器材）');
   const done = await p.evaluate(() => !!(UI.S.run && UI.S.run.ms && UI.S.run.ms.result && UI.S.run.ms.result.done));
   ok(done, '里程碑「竖式算出 85」通过');
-  await p.evaluate(() => UI.Panels.closeDialog()); await p.waitForTimeout(80);   // 通关的提示框挡住台面，关掉再继续（同一个学生的操作）
+  await Wt.settle();   // 通关的报告 700 毫秒后才弹出来、挡住台面：等它弹出来再关掉，再继续（同一个学生的操作）
   ok(await query({ steps: { used: 'arith.column', allKept: true } }), 'steps 查询：用过竖式，且每步保持了不变量 → 真');
 
   // (c) 撤销到第 1 步：结果消失；重做到 85
   await btn('[data-ar-undo="1"]').click(); await p.waitForTimeout(120);
   ok((await records()).length === 1 && !(await sol()), '撤销到第 1 步：结果消失，台面上剩 1 步');
   ok((await cellText('ans-1')) === '', '撤销后十位的数也回到空的');
-  await p.evaluate(() => UI.Panels.closeDialog()); await p.waitForTimeout(80);   // 通关的提示框在里程碑已达成后又会出现，先关掉
+  await Wt.settle();   // 报告已经弹过、关掉了；这里再确认一次没有挡着的对话框
   await btn('[data-ar-col="1"]').click(); await p.waitForTimeout(120);
   ok(/^85$/.test(await sol().then((s) => norm(s.replace(/^结果：/, '')))), '重做十位：又得到 85');
 

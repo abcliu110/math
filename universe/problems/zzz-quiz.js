@@ -127,6 +127,26 @@
     }
     return null;
   }
+  // 找全的范围（2026-11-29，操场的“找出所有”用，js/ui/play.js）：和上面 derive 的“找全”同一套——孩子在台面上改得到的整数属性（reachable），
+  //   每个只在出题范围里取（qmin–qmax，没有就 min–max；跨度超过 60 的取开场的数附近 60 以内，范围写给孩子看），全部组合一个一个用操作台自己算（sim），port 等于 value 的就是一种做法。
+  //   返回 { keys: [{ k, lo, hi, name }], hits: [属性补丁…], n }；数不过来（台上没有能改的数、范围太大、组合超过 LIMIT 个）返回 null。
+  function findAll(type, props, port, value, LIMIT) {
+    const d = U.types[type]; if (!d || TSKIP[type] === '*') return null;
+    const F = Object.assign(U.defaultProps(d, {}), props || {}), V = norm(String(value));
+    let ks; try { ks = reachable(type, F); } catch (e) { return null; }
+    const keys = []; let total = 1;
+    for (const k of ks) { const P = d.props[k], v = Number.isFinite(+F[k]) ? +F[k] : 0; let lo = P.qmin !== undefined ? P.qmin : P.min, hi = P.qmax !== undefined ? P.qmax : P.max; if (lo === undefined || hi === undefined || hi - lo > 60) { lo = Math.max(lo === undefined ? v - 30 : lo, v - 30); hi = Math.min(hi === undefined ? v + 30 : hi, v + 30); } keys.push({ k, lo, hi, name: (TNAME[type] && TNAME[type][k]) || cleanLab(P.label) }); total *= hi - lo + 1; }
+    if (!keys.length || total > (LIMIT || 8000)) return null;
+    const hits = [], cur = keys.map((x) => x.lo), t0 = Date.now();
+    for (let i = 0; i < total; i++) {
+      const patch = {}; keys.forEach((x, j) => { patch[x.k] = cur[j]; });
+      let o = null; try { o = sim(type, Object.assign({}, F, patch)); } catch (e) { o = null; }
+      if (o && o[port] !== undefined && norm(o[port]) === V) hits.push(patch);
+      if ((i & 63) === 63 && Date.now() - t0 > 800) return null;   // 算得太慢（每种都要真算一遍）：数不过来
+      for (let j = keys.length - 1; j >= 0; j--) { if (cur[j] < keys[j].hi) { cur[j]++; break; } cur[j] = keys[j].lo; }
+    }
+    return { keys, hits, n: hits.length };
+  }
   // 没做到之前，步骤栏不显示答案：说法里的目标值（和先猜的答案）换成“？”；0、1 这种开关值不换（“赢了”“对了”本来就不是答案）
   function hide(say, value, q) {
     let ans = null; try { ans = answerOf(q); } catch (e) { ans = null; }
@@ -173,7 +193,7 @@
     done(p, props) { const s = build(p.quiz.type, props), D = W.evaluate(s), Wd = U.Judge.makeW(s, D, {}); return p.milestones.map((m) => { try { return !!U.Judge.compile(m.when)(Wd); } catch (e) { return false; } }); },
     hasBug: (type) => !!GENS[type] && !!GENS[type].bug && !!U.types[type],
     types: () => Object.keys(GENS).filter((t) => U.types[t]),
-    make, reached, answerOf, sim,
+    make, reached, answerOf, sim, findAll,
     hasGuess: (type) => { if (!(type in GUESS)) GUESS[type] = !!GENS[type] && !!U.types[type] && !!make(type, 900001, 6); return GUESS[type]; },
     id: (type, seed, level) => 'quiz:' + type + ':' + (seed >>> 0) + ':' + (level || 1),
     fromId(id) { const m = /^quiz:([a-z0-9_-]+):(\d+):([1-9])$/.exec(String(id)); return m ? make(m[1], +m[2], +m[3]) : null; },

@@ -187,12 +187,42 @@ const STUB = () => {
   await p.locator('#dlg [data-pg-port="sum"]').click(); await p.waitForTimeout(100);
   await p.locator('#dlg [data-pg-num="1"]').click(); await p.locator('#dlg [data-pg-num="1"]').click(); await p.locator('#dlg [data-pg-k="-1"]').click(); await p.waitForTimeout(100);
   ok(await p.locator('#dlg [data-pg-value]').getAttribute('data-pg-value') === '35' && await p.locator('#dlg [data-pg-kv]').getAttribute('data-pg-kv') === '2', '找出所有（台面接着上一题，一共 30）：「一共」等于 35，找 2 种');
+  const total = +(await p.locator('#dlg [data-pg-total]').getAttribute('data-pg-total'));
+  ok(total >= 2 && new RegExp('一共有 ' + total + ' 种').test(await p.locator('#dlg [data-pg-total]').textContent()), '定目标时就写出：在这台上（范围写清楚）一共有 ' + total + ' 种');
   await p.locator('#dlg [data-pg-go]').click(); await p.waitForTimeout(350); await quiet();
+  const allBox = () => p.locator('#leftbody [data-pg-all]');
+  ok(await allBox().getAttribute('data-pg-all') === 'left' && (await allBox().textContent()).includes('找到 0 种，一共 ' + total + ' 种，还差 ' + total + ' 种'), '左边：找到 0 种，一共 ' + total + ' 种，还差 ' + total + ' 种');
   await cardBtn('甲：加一段').click(); await p.waitForTimeout(150);
-  ok(await done('w1'), '甲加一段：第 1 种');
+  ok(await done('w1') && (await allBox().textContent()).includes('还差 ' + (total - 1) + ' 种'), '甲加一段：第 1 种；左边说还差 ' + (total - 1) + ' 种');
   await cardBtn('甲：去掉一段').click(); await p.waitForTimeout(150); await cardBtn('乙：加一段').click(); await p.waitForTimeout(150);
   ok(await done('w2') && await waitDone(), '退回去、乙加一段：第 2 种，做完');
+  ok((await allBox().textContent()).includes('还差 ' + (total - 2) + ' 种') && !/找全了/.test(await p.locator('#leftbody').textContent()), '做完了 2 种，可是没找全：左边还写着还差 ' + (total - 2) + ' 种，不说“找全了”');
   await shot(p, 'play-all');
+  await closeDlg();
+
+  // 找出所有，找全：分一分，17 个每份几个，余数是 3 —— 一共只有 2 种（每份 7 个、每份 14 个）
+  await p.click('#ltabs [data-tab="lab"]'); await p.locator('#leftbody [data-play-open]').click(); await p.waitForTimeout(200);
+  await p.locator('#dlg [data-pg-type="groupbench"]').click(); await p.locator('#dlg [data-pg-kind="all"]').click(); await p.waitForTimeout(150);
+  await p.locator('#dlg [data-pg-port="r"]').click(); await p.waitForTimeout(150);
+  for (let i = 0; i < 2; i++) { await p.locator('#dlg [data-pg-num="-1"]').click(); await p.waitForTimeout(80); }
+  ok(await p.locator('#dlg [data-pg-value]').getAttribute('data-pg-value') === '3', '分一分：「余数」等于 3');
+  ok(/一共有 2 种。找不到 3 种/.test(await p.locator('#dlg [data-pg-total]').textContent()), '要找 3 种：先说一共只有 2 种，找不到 3 种');
+  await p.locator('#dlg [data-pg-go]').click(); await p.waitForTimeout(200);
+  ok(/一共只有 2 种/.test(await p.locator('#pg-gmsg').textContent()) && await p.locator('#dlg [data-pg-go]').count() === 1, '硬点“开始”：不开题，说一共只有 2 种');
+  await p.locator('#dlg [data-pg-k="-1"]').click(); await p.waitForTimeout(100);
+  await p.locator('#dlg [data-pg-go]').click(); await p.waitForTimeout(350); await quiet();
+  const gdrag = async (g) => {
+    const a = await p.evaluate(() => { const r = document.querySelector('.card svg.bdy [data-grip="g"]').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
+    const k = await p.evaluate(() => { const sv = document.querySelector('.card svg.bdy'); return sv.getBoundingClientRect().width / +sv.getAttribute('width'); });
+    const cur = await p.evaluate(() => Object.values(UI.S.scene.entities).find((x) => x.type === 'groupbench').props.g), x1 = a.x + (g - cur) * (380 / 19) * k;
+    await p.mouse.move(a.x, a.y); await p.mouse.down(); await p.mouse.move((a.x + x1) / 2, a.y, { steps: 5 }); await p.mouse.move(x1, a.y, { steps: 5 }); await p.mouse.up(); await p.waitForTimeout(250);
+  };
+  await gdrag(7);
+  ok(await done('w1') && await allBox().getAttribute('data-pg-left') === '1' && /找到 1 种，一共 2 种，还差 1 种/.test(await allBox().textContent()), '把手拖到每份 7 个：找到 1 种，一共 2 种，还差 1 种');
+  await gdrag(14);
+  ok(await done('w2') && await allBox().getAttribute('data-pg-all') === 'done' && /找全了！一共 2 种/.test(await allBox().textContent()), '再拖到每份 14 个：左边明确写“找全了！一共 2 种”');
+  await shot(p, 'play-all-done');
+  ok(await waitDone(), '弹出“做完了”');
   await closeDlg();
   ok(errs.length === 0, '控制台 0 报错' + (errs.length ? '：' + errs[0] : ''));
 

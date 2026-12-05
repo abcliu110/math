@@ -30,7 +30,9 @@ const norm = (s) => String(s || '').replace(/\s+/g, ' ').trim();
   const count = (sel) => p.locator(sel).count();
   const val = (sel) => p.locator(sel).first().inputValue().catch(() => '<none>');
   const msg = () => text('#insp .db-msg');
-  const tap = async (sel) => { await p.locator(sel).first().click(); await p.waitForTimeout(120); };
+  const Wt = require('./bench-harness.js').waits(p);
+  // 拟合完这道题就做完了，“做完了！”报告 700 毫秒后才弹、盖住面板：每次点之前先等它弹完再关
+  const tap = async (sel) => { await Wt.settle(); await p.locator(sel).first().click(); await p.waitForTimeout(120); };
   const key = (k) => tap('#insp .db-pad [data-db-key="' + k + '"]');
   // 点一串键：字符 '-' 是负号，'.' 是小数点，'<' 是 ⌫，'C' 是清空
   const keys = async (s) => { for (const ch of s) await key(ch); };
