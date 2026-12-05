@@ -1026,6 +1026,6 @@ tests/run.js 的“没有题的知识点只剩例外”改成一个例外也没�
 
 详见 docs/essence-forms.md 第九节。线段图（等式模式）左端、数轴“两边各走”起点各多一个把手，往右拖就是从这头剪掉 / 少走一截（两边同时减 k，联动组里另外几台跟着做）。联动组排版（js/ui/stage-forms.js）到 0.75 倍放不下时挨紧一点再试，把手不小于 14 像素就一屏放下（UI.LAYOUT.GROUP 的 lowGap、lowPadX、gripPx、lowMinZ）；还放不下就上下滚，做完一步把做的那台滚进来。天平适配器建组时清掉步骤记录（所有 ef-、bn- 联动题的“每一步”第一行是题目开场）。联动组的 lineq 加括号 k：天平袋子 ↔ 式子 k(ax + b) ↔ 线段图几组 ↔ 数轴几组，步子表多“去括号”“只乘 x（漏乘）”“两边 ÷ k”；新题 ef4-bracket-14。怎么玩、看图演示（线段图第 7 张、数轴第 9 张）补了。
 
-**测试**：tests/ui-tail-forms.js（真实鼠标，50 条）；tests/run.js 末尾 6 条；参考解 tests/solutions-forms.js 的 ef4-bracket-14。tests/ui-forms.js、tests/ui-daoli.js 的 1024 × 768 缩放下限改成“一屏放下时按把手 14 像素算”；tests/run.js 里 3 处旧断言（天平、式子台带括号的 toState、线段图把手列表）跟着新行为改了。
+**测试**：tests/ui-tail-forms.js（真实鼠标，50 条）；tests/run.js 末尾 4 条；参考解 tests/solutions-forms.js 的 ef4-bracket-14。tests/ui-forms.js、tests/ui-daoli.js 的 1024 × 768 缩放下限改成“一屏放下时按把手 14 像素算”；tests/run.js 里 3 处旧断言（天平、式子台带括号的 toState、线段图把手列表）跟着新行为改了。
 
 **没做到**：1024 × 768 一屏放下时卡片上的字很小（约 0.51 倍）；括号只认 k(ax + b) = cx + d 一种（外面有别的项、右边有括号、括号里有减号都不进联动组）。
