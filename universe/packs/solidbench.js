@@ -66,7 +66,9 @@
   const resize = (m, R, C) => ser(parse(ser(m.g), R, C));
 
   function draw(c) {
-    const p = c.props, m = model(p), take = on(p.take), a = sizeA(m), BC = cellOf(m.R, m.C), VC = Math.min(14, 88 / Math.max(m.C, m.R, m.hmax, 1)); let s = '';
+    const p = c.props, m = model(p), take = on(p.take), a = sizeA(m);
+    // 低年级（c.young，2026-11-29）：底板 2 排 3 列以内每格 46 像素（点击区够 44），按钮一排隔 44；再大和高年级一样
+    const yg = !!c.young && m.R <= 2 && m.C <= 3, BC = yg ? 46 : cellOf(m.R, m.C), DY = yg ? 44 : 30, VC = Math.min(14, 88 / Math.max(m.C, m.R, m.hmax, 1)); let s = '';
     // 前面、上面、右边都挨着别的方块：这一块整个被挡住，不画（10 × 10 × 10 时少画七百多块）
     const at = (r, cc) => (r >= 0 && r < m.R && cc >= 0 && cc < m.C ? m.g[r][cc] : 0);
     for (let r = m.R - 1; r >= 0; r--) for (let z = 0; z < HMAX; z++) for (let cc = 0; cc < m.C; cc++) if (m.g[r][cc] > z && !(at(r - 1, cc) > z && m.g[r][cc] > z + 1 && at(r, cc + 1) > z)) s += cube(a, cc, r, z);
@@ -81,9 +83,9 @@
     s += K.text(BX + m.C * BC / 2, BY + m.R * BC + 12, '前', { size: 11, weight: 700, fill: '#5a6478' });
     const bx2 = BX + Math.max(m.C * BC, 104) + 14, full = ser(m.g.map((row) => row.map((h) => Math.min(HMAX, h + 1))));
     s += btn(bx2, BY, 50, '放', { take: false }, !take, true, '点格子是放一块') + btn(bx2 + 56, BY, 56, '拿走', { take: true }, take, true, '点格子是拿走一块');
-    s += btn(bx2, BY + 30, 106, '铺满一层', { h: full }, false, m.g.some((row) => row.some((h) => h < HMAX)), '整块底板上每格各放一块');
-    const wide = bx2 + 182 > VX[0] - 6, yl = wide ? BY + 90 : BY + 60;   // 底板宽了：“全拿走”挪到下一行（免得盖住右边的字），长、宽的 − + 再往下
-    s += btn(wide ? bx2 : bx2 + 112, wide ? BY + 60 : BY + 30, 70, '全拿走', { h: ser(m.g.map((row) => row.map(() => 0))) }, false, m.total > 0, '把积木都拿走');
+    s += btn(bx2, BY + DY, 106, '铺满一层', { h: full }, false, m.g.some((row) => row.some((h) => h < HMAX)), '整块底板上每格各放一块');
+    const wide = bx2 + 182 > VX[0] - 6, yl = wide ? BY + 3 * DY : BY + 2 * DY;   // 底板宽了：“全拿走”挪到下一行（免得盖住右边的字），长、宽的 − + 再往下
+    s += btn(wide ? bx2 : bx2 + 112, wide ? BY + 2 * DY : BY + DY, 70,'全拿走', { h: ser(m.g.map((row) => row.map(() => 0))) }, false, m.total > 0, '把积木都拿走');
     s += K.text(bx2, yl + 16, '长', { size: 12, anchor: 'start' }) + btn(bx2 + 16, yl, 26, '−', { cols: m.C - 1, h: resize(m, m.R, m.C - 1) }, false, m.C > 1, '底板少一列') + btn(bx2 + 46, yl, 26, '+', { cols: m.C + 1, h: resize(m, m.R, m.C + 1) }, false, m.C < NMAX, '底板多一列');
     s += K.text(bx2 + 86, yl + 16, '宽', { size: 12, anchor: 'start' }) + btn(bx2 + 102, yl, 26, '−', { rows: m.R - 1, h: resize(m, m.R - 1, m.C) }, false, m.R > 1, '底板少一排') + btn(bx2 + 132, yl, 26, '+', { rows: m.R + 1, h: resize(m, m.R + 1, m.C) }, false, m.R < NMAX, '底板多一排');
     // 三个视图

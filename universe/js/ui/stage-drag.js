@@ -61,7 +61,7 @@
   // 拖动时用的是按下那一刻的属性（p0）去问器材“拖到这里该是什么值”，所以换算不随预览漂移；预览直接改实体属性，松手先还原再提交
   function gripCtx(e, props) {
     const S = UI.S, g = SG.geom(e), dd = S.D[e.id] || {};
-    return { ent: e, props, d: dd, out: dd.out || {}, state: e.state, w: g.w, h: g.h - HD, scene: S.scene };
+    return { ent: e, props, d: dd, out: dd.out || {}, state: e.state, w: g.w, h: g.h - HD, scene: S.scene, young: !!(UI.YoungAid && UI.YoungAid.isLow(S.problem)) || undefined };   // young：和画卡片时一样（stage-cards.js），把手的摆法一致
   }
   function gripDown(e, el, ev) {
     const svg = el.closest('svg'); if (!svg) return;
@@ -75,7 +75,8 @@
     d.moved = true;
     const def = SG.def(e), c0 = gripCtx(e, d.p0), gr = (def.grips(c0) || []).find((x) => x.id === d.grip); if (!gr || !gr.drag) return;
     const svg = [...document.querySelectorAll('.card[data-id="' + d.id + '"] svg.bdy')][0] || d.svg, r = svg.getBoundingClientRect();
-    const p = UI.Space.screenToCanvas(ev, r, c0.w, c0.h);
+    const p = UI.Space.screenToCanvas(ev, r, c0.w, c0.h), g = SG.geom(e);
+    if (g.ox || g.oy) { p.x -= g.ox; p.y -= g.oy; }   // 拖着时卡片往左上长了（viewBox 从负数开始）：换回器材的画布坐标
     d.q = { x: p.x, y: p.y };   // 鼠标现在在卡片画布的哪里：器材画“正在拖”的样子时要用（见 stage-cards.js 的 c.drag）
     let patch = null; try { patch = gr.drag(c0, p); } catch (x) { patch = null; }
     if (!patch) return;

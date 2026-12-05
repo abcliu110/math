@@ -57,9 +57,11 @@
       // 多于 10 个：每 10 个下面写个数，好数
       if (Math.max(m.na, m.nb) > SN) { for (let i = 9; i < m.na; i += 10) s += K.text(posA(i, m).x, TY - rr - 6, String(i + 1), { size: 9, fill: '#5a6478' }); for (let i = 9; i < m.nb; i += 10) s += K.text(posB(i, m).x, BY + rr + 12, String(i + 1), { size: 9, fill: '#5a6478' }); }
       s += K.text(20, TY + 4, A, { size: 12, anchor: 'start', fill: '#5a6478' }) + K.text(20, BY + 4, B, { size: 12, anchor: 'start', fill: '#5a6478' });
-      s += K.text(20, 62, A + '：', { size: 12, anchor: 'start' }) + btn(64, 46, 26, '−', { na: m.na - 1, pairs: ser(m.ps.filter(([a]) => a < m.na - 1)) }, m.na > 1, '少一个') + btn(94, 46, 26, '+', { na: m.na + 1 }, m.na < NMAX, '多一个');
-      s += K.text(140, 62, B + '：', { size: 12, anchor: 'start' }) + btn(184, 46, 26, '−', { nb: m.nb - 1, pairs: ser(m.ps.filter(([, b]) => b < m.nb - 1)) }, m.nb > 1, '少一个') + btn(214, 46, 26, '+', { nb: m.nb + 1 }, m.nb < NMAX, '多一个');
-      s += btn(260, 46, 110, '一个对一个连好', { pairs: ser(Array.from({ length: Math.min(m.na, m.nb) }, (_, i) => [i, i])) }, !m.full, '从左往右一对一对连') + btn(376, 46, 60, '擦掉', { pairs: '' }, m.ps.length > 0, '擦掉所有的线');
+      // 低年级（c.young，2026-11-29）：− 和 + 隔 46 像素（点击区够 44），第二组往右挪 32，“一个对一个连好”“擦掉”挪 64
+      const PG = c.young ? 46 : 30, PX = c.young ? 32 : 0;
+      s += K.text(20, 62, A + '：', { size: 12, anchor: 'start' }) + btn(64, 46, 26, '−', { na: m.na - 1, pairs: ser(m.ps.filter(([a]) => a < m.na - 1)) }, m.na > 1, '少一个') + btn(64 + PG, 46, 26, '+', { na: m.na + 1 }, m.na < NMAX, '多一个');
+      s += K.text(140 + PX, 62, B + '：', { size: 12, anchor: 'start' }) + btn(184 + PX, 46, 26, '−', { nb: m.nb - 1, pairs: ser(m.ps.filter(([, b]) => b < m.nb - 1)) }, m.nb > 1, '少一个') + btn(184 + PX + PG, 46, 26, '+', { nb: m.nb + 1 }, m.nb < NMAX, '多一个');
+      s += btn(260 + 2 * PX, 46, 110, '一个对一个连好', { pairs: ser(Array.from({ length: Math.min(m.na, m.nb) }, (_, i) => [i, i])) }, !m.full, '从左往右一对一对连') + btn(376 + 2 * PX, 46, 60, '擦掉', { pairs: '' }, m.ps.length > 0, '擦掉所有的线');
       let msg = '从上面拖到下面，连一条线';
       if (m.full) msg = m.leftA === 0 && m.leftB === 0 ? '一个对一个，正好连完：' + A + '和' + B + '一样多' : m.leftA ? A + '多了 ' + m.leftA + ' 个（红色的没有' + B + '）' : B + '多了 ' + m.leftB + ' 个（红色的空着）';
       s += '<g data-msg="1">' + K.text(20, 310, msg, { size: 14, weight: 700, anchor: 'start', fill: m.full ? (m.eq ? 'var(--good)' : 'var(--bad)') : 'var(--ink)' }) + '</g>';

@@ -50,18 +50,19 @@
     if (sm) { const y = g.y(Q.num(m.mean)); s += '<g data-meanline="1">' + K.line(X0 - 8, y, X1 + 6, y, { w: 2, stroke: 'var(--good)', dash: '7 5' }) + K.text(X1 + 4, y - 5, '平均 ' + fmt(m.mean), { size: 11, weight: 700, anchor: 'end', fill: 'var(--good)' }) + '</g>'; }
     if (sr) { const xb = X1 + 2, y1 = g.y(m.max), y2 = g.y(m.min); s += K.line(X0 - 8, y1, xb, y1, { w: 1, dash: '3 3', stroke: 'var(--bad)' }) + K.line(X0 - 8, y2, xb, y2, { w: 1, dash: '3 3', stroke: 'var(--bad)' }) + K.line(xb, y1, xb, y2, { w: 2, stroke: 'var(--bad)' }); }
     // 右边：四个按钮和读出来的量
-    const lines = [];
+    // 低年级（c.young，2026-11-29）：三排按钮隔开一点（一排 44 像素），每个按钮的点击区都能放大到 44 高；下面读出来的话跟着往下挪 10
+    const lines = [], B1 = c.young ? 108 : 98, B2 = c.young ? 152 : 132, LY = c.young ? 196 : 186;
     s += btn(RX, 64, 206, '从小到大排队', { vals: ser(m.v.slice().sort((a, b) => a - b)) }, false, !m.sorted, '把柱子按高矮排好：最矮的在左边');
-    s += btn(RX, 98, 100, '平均数', { smean: !sm }, sm, true, '画出平均线：把柱子摊平以后的高度');
-    s += btn(RX + 106, 98, 100, '中位数', { smed: !on(p.smed) }, sd, m.sorted, m.sorted ? '正中间那一根' : '先排队，才看得出哪一根在正中间');
-    s += btn(RX, 132, 100, '众数', { smode: !so }, so, true, '哪个数出现的次数最多');
-    s += btn(RX + 106, 132, 100, '最多 − 最少', { srange: !sr }, sr, true, '最大的数减最小的数（极差）');
+    s += btn(RX, B1, 100, '平均数', { smean: !sm }, sm, true, '画出平均线：把柱子摊平以后的高度');
+    s += btn(RX + 106, B1, 100, '中位数', { smed: !on(p.smed) }, sd, m.sorted, m.sorted ? '正中间那一根' : '先排队，才看得出哪一根在正中间');
+    s += btn(RX, B2, 100, '众数', { smode: !so }, so, true, '哪个数出现的次数最多');
+    s += btn(RX + 106, B2, 100, '最多 − 最少', { srange: !sr }, sr, true, '最大的数减最小的数（极差）');
     if (sm) lines.push(['平均数 = ' + m.total + ' ÷ ' + m.n + ' = ' + fmt(m.mean), 'var(--good)']);
     if (on(p.smed) && !m.sorted) lines.push(['中位数：先排队', 'var(--bad)']);
     if (sd) lines.push(['中位数 = ' + fmt(m.median) + (m.n % 2 ? '（第 ' + ((m.n + 1) / 2) + ' 个）' : '（中间两个的平均）'), '#1f6a34']);
     if (so) lines.push([m.top > 1 ? '众数 = ' + m.modes.join('、') + '（出现 ' + m.top + ' 次）' : '每个数都只出现 1 次', '#8a4a12']);
     if (sr) lines.push(['最多 − 最少 = ' + m.max + ' − ' + m.min + ' = ' + m.range, 'var(--bad)']);
-    lines.forEach(([t, col], i) => { s += K.text(RX, 186 + i * 24, t, { size: 13, weight: 700, anchor: 'start', fill: col }); });
+    lines.forEach(([t, col], i) => { s += K.text(RX, LY + i * 24, t, { size: 13, weight: 700, anchor: 'start', fill: col }); });
     if (so) { const keys = Object.keys(m.cnt).map(Number).sort((a, b) => a - b); s += K.text(RX, 300, keys.map((k) => k + '：' + m.cnt[k] + ' 次').join('　').slice(0, 60), { size: 11, anchor: 'start', fill: '#5a6478' }); }
     if (on(p.free)) {
       s += btn(20, 326, 96, '加一个数', { vals: ser(m.v.concat([Math.round(m.vmax / 2)])) }, false, m.n < NMAX, '多加一根柱子（再拖它的高度）');

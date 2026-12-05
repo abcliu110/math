@@ -16,6 +16,8 @@
  * 大数（2026-11-28，docs/instrument-design.md 增强 7 第二轮）：每盘最多 20 个盒子、999 个砝码，盒子重量到 200。
  *   砝码多于 30 个（任何一盘）就像计数块那样画：100 一块、10 一条、1 一个；拖一条是两边各拿走 10，拖一块是 100；托盘里多一条“10”。
  *   盒子多于 6 个折叠：画头 4 个、“…”、最后 1 个，上面写一共几个。
+ *   摞不过横梁（2026-11-29）：盘里的东西最高摞到横梁下面 3 像素（ROOM）。计数块摞不下就按比例画小（BIGK：0.85、0.7……，20 个盒子 999 个砝码是 0.7）；
+ *   一个一个画的砝码（30 个以内）摞不下就画成 10 像素一个、不写“1”（以前 6 个盒子 30 个砝码会摞过横梁）。
  * 和旧的“解方程天平”（eqscale）的差别：那一台只能在属性面板里改四个数；这一台直接拖。旧的先保留，题目没搬完。 */
 (function (G) {
   'use strict';
@@ -27,6 +29,7 @@
   const TEN_X = 199;   // 大数时托盘里“10”那一条放在哪
   const W = 640, CX = 220, BEAM_Y = 54, ARM = 120, PAN_DROP = 96, PAN_W = 180, TRAY_Y = 268;
   const BOX = 30, WT = 17, HB = 20, TW = 6, TH = 28, OW = 10;   // 大数时：一百一块 HB × HB，十个一条 TW × TH，一个 OW × OW
+  const ROOM = PAN_DROP - 3, BIGK = [1, 0.85, 0.7, 0.6, 0.5, 0.4];   // 盘里的东西最高摞到横梁下面 3 像素；计数块摞不下时按这几档缩小
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
   // 袋子（括号）和切开的盒子（分数系数），2026-11-28 加（docs/balance.md）：只放在左盘。
   //   bags 个一样的袋子，每袋装 bx 个盒子、bc 个砝码：2(x + 3) 就是 2 袋、每袋 1 个盒子 3 个砝码。袋子封着，里面的东西拿不出来；点袋子“打开”就是去括号（分配律）。
@@ -125,21 +128,36 @@
     F.idx.forEach((k, i) => { if (k === null) out.dots = slot(i); else out.boxes.push(slot(i)); });
     if (F.omitted) out.boxLabel = { x: x0 + (3 * (BOX + 3) - 3) / 2, y: pan.y - 2 * (BOX + 3) - 6, n: nx };
     const wx = x0 + Math.min(F.idx.length, 3) * (BOX + 3) + (nx ? 4 : 0), A = pan.x + PAN_W / 2 - 6 - wx;
+    // 砝码摞起来最高到横梁下面 ROOM 像素以内（2026-11-29：以前 6 个盒子 30 个砝码、20 个盒子 999 个砝码会摞过横梁、摞出卡片）
+    out.ws = WT; out.hb = HB; out.tw = TW; out.th = TH;
     if (!big) {
+      // 一个一个画：放得下还是 17 像素、写着“1”（和以前一样）；摞得比横梁高就画小一点（10 像素一个，不写字），还是一个一个的
       const cols = Math.max(1, Math.floor(A / (WT + 2)));
+      if (nc && WT + (Math.ceil(nc / cols) - 1) * (WT + 2) > ROOM) {
+        const oc = Math.max(1, Math.floor((A + 2) / (OW + 2)));
+        out.ws = OW; out.small = true;
+        for (let i = 0; i < nc; i++) out.weights.push({ x: wx + (i % oc) * (OW + 2), y: pan.y - OW - Math.floor(i / oc) * (OW + 2) });
+        return out;
+      }
       for (let i = 0; i < nc; i++) out.weights.push({ x: wx + (i % cols) * (WT + 2), y: pan.y - WT - Math.floor(i / cols) * (WT + 2) });
       return out;
     }
+    // 计数块：100 一块、10 一条、1 一个，从下往上，每样横着排、一行放不下换行；摞得比横梁高就按比例画小（BIGK 一档一档试），平时和以前一样大
     const h = Math.floor(nc / 100), t = Math.floor(nc / 10) % 10, o = nc % 10;
-    let y = pan.y;
-    const hc = Math.max(1, Math.floor((A + 1) / (HB + 1)));
-    for (let i = 0; i < h; i++) out.hunds.push({ x: wx + (i % hc) * (HB + 1), y: pan.y - HB - Math.floor(i / hc) * (HB + 1) });
-    if (h) y -= Math.ceil(h / hc) * (HB + 1) + 2;
-    const tc = Math.max(1, Math.floor((A + 1) / (TW + 1)));
-    for (let i = 0; i < t; i++) out.tens.push({ x: wx + (i % tc) * (TW + 1), y: y - TH - Math.floor(i / tc) * (TH + 2) });
-    if (t) y -= Math.ceil(t / tc) * (TH + 2) + 2;
-    const oc = Math.max(1, Math.floor((A + 2) / (OW + 2)));
-    for (let i = 0; i < o; i++) out.weights.push({ x: wx + (i % oc) * (OW + 2), y: y - OW - Math.floor(i / oc) * (OW + 2) });
+    for (const k of BIGK) {
+      const hb = Math.round(HB * k), tw = Math.max(3, Math.round(TW * k)), th = Math.round(TH * k), ow = Math.max(5, Math.round(OW * k)), L = { hunds: [], tens: [], weights: [] };
+      let y = pan.y;
+      const hc = Math.max(1, Math.floor((A + 1) / (hb + 1)));
+      for (let i = 0; i < h; i++) L.hunds.push({ x: wx + (i % hc) * (hb + 1), y: pan.y - hb - Math.floor(i / hc) * (hb + 1) });
+      if (h) y -= Math.ceil(h / hc) * (hb + 1) + 2;
+      const tc = Math.max(1, Math.floor((A + 1) / (tw + 1)));
+      for (let i = 0; i < t; i++) L.tens.push({ x: wx + (i % tc) * (tw + 1), y: y - th - Math.floor(i / tc) * (th + 2) });
+      if (t) y -= Math.ceil(t / tc) * (th + 2) + 2;
+      const oc = Math.max(1, Math.floor((A + 2) / (ow + 2)));
+      for (let i = 0; i < o; i++) L.weights.push({ x: wx + (i % oc) * (ow + 2), y: y - ow - Math.floor(i / oc) * (ow + 2) });
+      const top = Math.min(pan.y, ...L.hunds.map((q) => q.y), ...L.tens.map((q) => q.y), ...L.weights.map((q) => q.y));
+      if (pan.y - top <= ROOM || k === BIGK[BIGK.length - 1]) { Object.assign(out, L, { ws: ow, hb, tw, th, k }); return out; }
+    }
     return out;
   }
   // 左盘里的袋子和切开的盒子（2026-11-28）：袋子从左往右排（一行 3 个，多了往上摞），切开的盒子接在后面（一行 4 块）；返回每样的位置和一共占了多宽
@@ -181,16 +199,17 @@
 
   const boxSvg = (x, y, shown, x0) => K.rect(x, y, BOX, BOX, { fill: '#f5c26b', stroke: '#8a5a00', r: 5, w: 1.8 }) + K.text(x + BOX / 2, y + BOX / 2 + 6, shown ? String(x0) : 'x', { size: 16, weight: 700, fill: '#5a3a00' });
   const wtSvg = (x, y) => K.rect(x, y, WT, WT, { fill: '#9fb7d9', stroke: '#2f4a73', r: 3, w: 1.4 }) + K.text(x + WT / 2, y + WT / 2 + 4, '1', { size: 11, weight: 700, fill: '#16284a' });
-  const oneSvg = (x, y) => K.rect(x, y, OW, OW, { fill: '#9fb7d9', stroke: '#2f4a73', r: 2, w: 1.1 });
-  const tenSvg = (x, y) => { let s = K.rect(x, y, TW, TH, { fill: '#9fb7d9', stroke: '#2f4a73', r: 1.5, w: 1.1 }); for (let j = 1; j < 10; j++) s += K.line(x, y + j * TH / 10, x + TW, y + j * TH / 10, { stroke: '#2f4a73', w: 0.4 }); return '<g data-ten="1">' + s + '</g>'; };
-  const hundSvg = (x, y) => { let s = K.rect(x, y, HB, HB, { fill: '#9fb7d9', stroke: '#2f4a73', r: 1.5, w: 1.2 }); for (let j = 1; j < 10; j++) s += K.line(x, y + j * HB / 10, x + HB, y + j * HB / 10, { stroke: '#2f4a73', w: 0.3 }) + K.line(x + j * HB / 10, y, x + j * HB / 10, y + HB, { stroke: '#2f4a73', w: 0.3 }); return '<g data-hund="1">' + s + '</g>'; };
+  // 计数块的大小可以给（摞不下时画小，见 items 的 BIGK），不给就是平时的大小
+  const oneSvg = (x, y, s) => K.rect(x, y, s || OW, s || OW, { fill: '#9fb7d9', stroke: '#2f4a73', r: 2, w: 1.1 });
+  const tenSvg = (x, y, tw, th) => { const W1 = tw || TW, H1 = th || TH; let s = K.rect(x, y, W1, H1, { fill: '#9fb7d9', stroke: '#2f4a73', r: 1.5, w: 1.1 }); for (let j = 1; j < 10; j++) s += K.line(x, y + j * H1 / 10, x + W1, y + j * H1 / 10, { stroke: '#2f4a73', w: 0.4 }); return '<g data-ten="1">' + s + '</g>'; };
+  const hundSvg = (x, y, hb) => { const B1 = hb || HB; let s = K.rect(x, y, B1, B1, { fill: '#9fb7d9', stroke: '#2f4a73', r: 1.5, w: 1.2 }); for (let j = 1; j < 10; j++) s += K.line(x, y + j * B1 / 10, x + B1, y + j * B1 / 10, { stroke: '#2f4a73', w: 0.3 }) + K.line(x + j * B1 / 10, y, x + j * B1 / 10, y + B1, { stroke: '#2f4a73', w: 0.3 }); return '<g data-hund="1">' + s + '</g>'; };
   const itemsSvg = (it, shown, x0) => {
     let h = '';
     it.boxes.forEach((b) => { h += boxSvg(b.x, b.y, shown, x0); });
     if (it.dots) h += K.text(it.dots.x + BOX / 2, it.dots.y + BOX / 2 + 5, '…', { size: 18, weight: 700, fill: '#8a5a00' });
     if (it.boxLabel) h += '<g data-box-fold="' + it.boxLabel.n + '">' + K.text(it.boxLabel.x, it.boxLabel.y, it.boxLabel.n + ' 个盒子', { size: 11, weight: 700, fill: '#8a5a00' }) + '</g>';
-    it.hunds.forEach((w) => { h += hundSvg(w.x, w.y); }); it.tens.forEach((w) => { h += tenSvg(w.x, w.y); });
-    it.weights.forEach((w) => { h += it.big ? oneSvg(w.x, w.y) : wtSvg(w.x, w.y); });
+    it.hunds.forEach((w) => { h += hundSvg(w.x, w.y, it.hb); }); it.tens.forEach((w) => { h += tenSvg(w.x, w.y, it.tw, it.th); });
+    it.weights.forEach((w) => { h += it.big || it.small ? oneSvg(w.x, w.y, it.ws) : wtSvg(w.x, w.y); });
     return h;
   };
   const setBtn = (x, y, w, label, patch, on, tip) => '<g' + (on ? ' data-pick-set="' + encodeURIComponent(JSON.stringify(patch)) + '" style="cursor:pointer"' : ' opacity="0.4"') + '><title>' + K.esc(tip) + '</title>' +
@@ -277,9 +296,9 @@
     for (const [pan, x0, c0, x1, c1] of [[g.L, o.a, o.b, s.lx, s.lc], [g.R, o.c, o.d, s.rx, s.rc]]) {
       const was = items(pan, Math.min(x0, BSHOW), big ? 0 : Math.min(c0, WMAX)), now = items(pan, Math.min(x1, BSHOW), big ? 0 : c1);
       was.boxes.slice(x1).forEach((b) => { h += K.rect(b.x, b.y, BOX, BOX, { stroke: 'var(--blue)', r: 5, w: 2, dash: '4 3' }); });
-      was.weights.slice(c1).forEach((w) => { h += K.rect(w.x, w.y, WT, WT, { stroke: 'var(--blue)', r: 3, w: 1.6, dash: '3 2' }); });
+      was.weights.slice(c1).forEach((w) => { h += K.rect(w.x, w.y, was.ws, was.ws, { stroke: 'var(--blue)', r: 3, w: 1.6, dash: '3 2' }); });
       now.boxes.slice(x0).forEach((b) => { h += K.rect(b.x - 2, b.y - 2, BOX + 4, BOX + 4, { stroke: 'var(--blue)', r: 6, w: 3 }); });
-      now.weights.slice(c0).forEach((w) => { h += K.rect(w.x - 2, w.y - 2, WT + 4, WT + 4, { stroke: 'var(--blue)', r: 4, w: 2.5 }); });
+      now.weights.slice(c0).forEach((w) => { h += K.rect(w.x - 2, w.y - 2, now.ws + 4, now.ws + 4, { stroke: 'var(--blue)', r: 4, w: 2.5 }); });
       const d = [x1 - x0 ? (Math.abs(x1 - x0) === 1 ? sg(x1 - x0).slice(0, 2) : sg(x1 - x0)) + 'x' : '', c1 - c0 ? sg(c1 - c0) : ''].filter(Boolean).join(' ');
       if (d) h += K.text(pan.x, pan.y + 26, d, { size: 15, weight: 700, fill: 'var(--blue)' });
     }
@@ -290,17 +309,17 @@
   function grips(c) {
     const p = c.props, s = st(p), g = geo(s), out = [], big = bigOf(s);
     const li = items(g.L, s.lx, s.lc, big, extras(g.L, s).w), ri = items(g.R, s.rx, s.rc, big);
-    const take = (id, it, kind, from) => {
+    const take = (id, it, kind, from, pan) => {
       if (!it) return;
-      const k = AMT[id[1]], hw = kind === 'x' ? BOX / 2 : k === 100 ? HB / 2 : k === 10 ? TW / 2 : big ? OW / 2 : WT / 2, hh = k === 10 ? TH / 2 : hw;
+      const k = AMT[id[1]], hw = kind === 'x' ? BOX / 2 : k === 100 ? pan.hb / 2 : k === 10 ? pan.tw / 2 : pan.ws / 2, hh = k === 10 ? pan.th / 2 : hw;
       const what = kind === 'x' || k === 1 ? '一个' : ' ' + k + ' 个砝码';
       out.push({ id, x: it.x + hw, y: it.y + hh, r: Math.max(7, Math.min(hw, hh) + 3), ghost: true, cursor: 'grab', tip: synced(p) ? '拖出来：两边各拿走' + what : '拖出来：拿走' + what + '；拖到另一个盘：挪过去',
         drag: (c0, q) => to(c0.props, plan(c0.props, id, q).n),
         say: (c1) => eqText(st(c1.props)) });
     };
-    take('lw', li.weights[li.weights.length - 1], '1', 'L'); take('lb', li.boxes[li.boxes.length - 1], 'x', 'L');
-    take('rw', ri.weights[ri.weights.length - 1], '1', 'R'); take('rb', ri.boxes[ri.boxes.length - 1], 'x', 'R');
-    if (big) { take('lt', li.tens[li.tens.length - 1], '1', 'L'); take('lh', li.hunds[li.hunds.length - 1], '1', 'L'); take('rt', ri.tens[ri.tens.length - 1], '1', 'R'); take('rh', ri.hunds[ri.hunds.length - 1], '1', 'R'); }
+    take('lw', li.weights[li.weights.length - 1], '1', 'L', li); take('lb', li.boxes[li.boxes.length - 1], 'x', 'L', li);
+    take('rw', ri.weights[ri.weights.length - 1], '1', 'R', ri); take('rb', ri.boxes[ri.boxes.length - 1], 'x', 'R', ri);
+    if (big) { take('lt', li.tens[li.tens.length - 1], '1', 'L', li); take('lh', li.hunds[li.hunds.length - 1], '1', 'L', li); take('rt', ri.tens[ri.tens.length - 1], '1', 'R', ri); take('rh', ri.hunds[ri.hunds.length - 1], '1', 'R', ri); }
     const ty = TRAY_Y + 22;
     const give = (id, x, y, r) => out.push({ id, x, y, r: r + 4, ghost: true, cursor: 'grab', tip: synced(p) ? '拖到一个盘里：两边各加一个' : '拖到一个盘里：加一个',
       drag: (c0, q) => to(c0.props, plan(c0.props, id, q).n),

@@ -5,7 +5,8 @@
  * 这一版的边界（如实写）：小棒是 1 到 50 的整数；角是整数度；画出来的三角形是示意（按比例，但不能拖顶点）。
  * 大数（2026-11-28，试验台增强 7 第二轮）：以前小棒最长 20。现在到 50：勾股数 7、24、25，20、21、29，“30 厘米和 50 厘米的木条能不能围”都能摆。
  *   小棒按最长的那根分三档画：20 以内 1 = 16 像素（和以前一样），30 以内 1 = 10.7 像素，再长 1 = 6.4 像素；拖的时候用按下那一刻的比例，
- *   可以拖过刻度尺的头（右边是空的），松手后才换档。每根小棒在自己那一行，把手不会叠在一起。 */
+ *   可以拖过刻度尺的头（右边是空的），松手后才换档。每根小棒在自己那一行，把手不会叠在一起。
+ *   一次拖动可以一直拖到 50（2026-11-29，U.kit.big.frozen / grow）：以前最多拖到卡片右边（1 = 16 像素时 36），要松手再拖；现在拖长了卡片跟着往右长，松手按新的档画，卡片回到 680 宽。 */
 (function (G) {
   'use strict';
   const U = G.U, Q = U.Q, K = U.kit;
@@ -13,7 +14,7 @@
   const W = 680, LMAX = 50, SX = 60, SY = [78, 128, 178];
   // 小棒按最长的那根分档：刻度尺一共 320 像素
   const rangeOf = (v) => (v <= 20 ? 20 : v <= 30 ? 30 : 50), suOf = (p) => { const m = model(p); return m.mode === 0 ? 320 / rangeOf(m.o[2]) : 16; };
-  const suNow = (c) => suOf(c && c.drag && c.drag.p0 ? c.drag.p0 : c.props);   // 拖的时候用按下那一刻的比例
+  const suNow = (c) => suOf(K.big.frozen(c) || c.props);   // 拖的时候用按下那一刻的比例
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, Number.isFinite(+v) ? +v : lo));
   const COL = ['#d9782f', '#3b7cc4', '#3aa66b'];
   function model(p) {
@@ -33,7 +34,8 @@
       if (RG > 20) s += K.big.unitNote(SX + 320, 52, '小棒长了，缩小画');
       s += K.text(20, 28, '三根小棒：' + m.s.join('、'), { size: 16, weight: 700, anchor: 'start' });
       m.s.forEach((L, i) => { s += K.text(SX - 14, SY[i] + 5, nm[i], { size: 13, weight: 700, anchor: 'end', fill: COL[i] }) + K.rect(SX, SY[i] - 5, L * SU, 10, { fill: COL[i], stroke: 'var(--ink)', r: 4, w: 1 }) + K.text(SX + L * SU + 18, SY[i] + 5, String(L), { size: 13, weight: 700, anchor: 'start' }); });
-      for (let k = 0; k <= RG; k += RG > 20 ? 10 : 5) s += K.text(SX + k * SU, 204, String(k), { size: 10, fill: '#5a6478' });
+      const TS = RG > 20 ? 10 : 5, TE = Math.max(RG, Math.ceil(m.o[2] / TS) * TS);   // 拖着拖过了刻度尺的头：刻度跟着往右写
+      for (let k = 0; k <= TE; k += TS) s +=K.text(SX + k * SU, 204, String(k), { size: 10, fill: '#5a6478' });
       // 右下：围一围
       const [x, y, z] = m.o, bx = 60, by = 352, px0 = (x * x - y * y + z * z) / (2 * z), py0 = m.ok ? Math.sqrt(Math.max(0, x * x - px0 * px0)) : z * 0.3, u = Math.min(30, 300 / z, 118 / Math.max(1, py0));   // 三角形画在小棒下面：宽不超过 300，高不超过 118
       if (m.ok) {
@@ -75,7 +77,7 @@
   function grips(c) {
     const m = model(c.props), SU = suNow(c);
     if (m.mode === 0) return ['a', 'b', 'c'].map((k, i) => ({ id: k, x: SX + m.s[i] * SU, y: SY[i], r: 9, shape: 'bar-v', cursor: 'ew-resize', tip: '拖我：改这根小棒的长短',
-      drag: (c0, q) => { const su = suOf(c0.props); return { [k]: clamp(Math.round((q.x - SX) / su), 1, Math.min(LMAX, Math.floor((W - SX - 44) / su))) }; }, say: (c1) => { const m1 = model(c1.props); return m1.s.join('、') + (m1.ok ? '：能围成' : '：围不成'); } }));
+      drag: (c0, q) => { const su = suOf(c0.props); return { [k]: clamp(Math.round((q.x - SX) / su), 1, LMAX) }; }, say: (c1) => { const m1 = model(c1.props); return m1.s.join('、') + (m1.ok ? '：能围成' : '：围不成'); } }));
     const pos = (v, max) => 440 + v / max * 200;
     return [
       { id: 'A', x: pos(m.A, 178), y: 120, r: 9, shape: 'bar-v', cursor: 'ew-resize', tip: '拖我：改角 A', drag: (c0, q) => ({ A: clamp(Math.round((q.x - 440) / 200 * 178), 1, 178 - model(c0.props).B) }), say: (c1) => { const m1 = model(c1.props); return 'C = ' + m1.C + '°'; } },
@@ -101,7 +103,8 @@
           C: { dim: null, kind: 'num', label: '角 C（角的看法）' },
         },
         icon: () => '<polygon points="10,40 54,40 22,10" fill="#eef3fb" stroke="var(--ink)" stroke-width="1.6"/>' + K.line(10, 46, 54, 46, { w: 2, stroke: COL[0] }),
-        size: () => [W, 400],
+        // 拖着小棒（opt.drag）：按按下那一刻的比例，最长的那根画到哪卡片就长到哪（右边写着长度）；不在拖总是 680 × 400
+        size: (e, opt) => { const p0 = K.big.frozen(opt), m = model((e && e.props) || {}); if (!p0 || m.mode !== 0) return [W, 400]; return K.big.grow([W, 400], { x0: SX, y0: SY[0], x1: SX + m.o[2] * suOf(p0) + 40, y1: SY[2] }, 16); },
         grips,
         compute: (c) => {
           const m = model(c.props);

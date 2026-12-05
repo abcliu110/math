@@ -276,7 +276,7 @@
     };
     def.size = function (e, opt) {
       const sz = B.size(e, opt), p = (e && e.props) || {}, cfg = cfgOf(def, p.rcfg);
-      return cfg ? [Math.max(sz[0], MINW), sz[1] + panelH(cfg, p)] : sz;
+      return cfg ? [Math.max(sz[0], MINW), sz[1] + panelH(cfg, p)].concat(sz.slice(2, 4)) : sz;   // 第 3、4 个数：拖着时往左、往上长多少（U.kit.big.grow）
     };
     if (B.grips) def.grips = function (c) { const st = state(def, B, c.props, false); if (st && st.hidden && !hideSelf) return []; return B.grips(st ? Object.assign({}, c, { rec: st, recHidden: st.hidden }) : c); };
     if (B.badge) def.badge = function (c) { const st = state(def, B, c.props, false); return st && st.hidden ? '' : B.badge(c); };

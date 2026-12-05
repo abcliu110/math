@@ -22,7 +22,9 @@
   const geom = (e) => {
     const bo = UI.isBench && UI.isBench(e.id) ? BENCH_OPT : undefined, gd = SG.drag && SG.drag.kind === 'grip' && SG.drag.id === e.id && SG.drag.moved ? SG.drag : null;
     const sz = def(e).size(e, gd ? Object.assign({}, bo, { drag: { p0: gd.p0, grip: gd.grip } }) : bo);
-    return { x: e.x, y: e.y, w: e.w > 0 ? e.w : sz[0], h: e.h > 0 ? e.h : sz[1] };
+    // 拖着的时候器材可以往左、往上长（size 的第 3、4 个数，U.kit.big.grow 给出）：卡片往左上挪这么多，画布原点跟着挪（viewBox 从负数开始），画的东西在屏幕上不动
+    const [, , gx, gy] = sz, ox = gd && !(e.w > 0) ? +gx || 0 : 0, oy = gd && !(e.h > 0) ? +gy || 0 : 0;
+    return { x: e.x - ox, y: e.y - oy, w: e.w > 0 ? e.w : sz[0], h: e.h > 0 ? e.h : sz[1], ox, oy };
   };
   // 同一个东西 400 毫秒内按两次：返回 true，并忘掉这一次，免得第三下又算一次
   function dbl(key) { const now = Date.now(); if (SG.dblKey === key && now - SG.dblT < 400) { SG.dblKey = null; return true; } SG.dblKey = key; SG.dblT = now; return false; }

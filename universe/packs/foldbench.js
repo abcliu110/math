@@ -43,10 +43,11 @@
   const circlePts = (r) => { const o = []; for (let i = 0; i < 72; i++) o.push([r * Math.cos(i * Math.PI / 36), r * Math.sin(i * Math.PI / 36)]); return o; };
   const btn = (x, y, w, label, patch, enabled, tip) => '<g' + (enabled ? ' data-pick-set="' + encodeURIComponent(JSON.stringify(patch)) + '" style="cursor:pointer"' : ' data-off="1"') + '><title>' + K.esc(tip) + '</title>' +
     K.rect(x, y, w, 26, { fill: enabled ? '#fff' : '#f1f3f6', stroke: enabled ? 'var(--blue)' : '#b8c0cc', r: 7, w: 1.4 }) + K.text(x + w / 2, y + 17, label, { size: 12, weight: 700, fill: enabled ? 'var(--ink)' : '#5f6773' }) + '</g>';
-  const L = 3.8;   // 折痕画多长（格）
+  // 折痕画多长（格）。低年级（c.young，2026-11-29）短一点：竖着的时候，头上的圆点离上面那排“换成……”按钮远一点，两边的点击区都能放大到 44
+  const Lof = (c) => (c && c.young ? 3.2 : 3.8);
   function grips(c) {
     const m = model(c.props); if (m.folded) return [];
-    const end = [m.q[0] + L * m.u[0], m.q[1] + L * m.u[1]];
+    const L = Lof(c), end = [m.q[0] + L * m.u[0], m.q[1] + L * m.u[1]];
     return [
       { id: 'rot', x: X(end[0]), y: Y(end[1]), r: 10, cursor: 'grab', tip: '拖：转折痕', drag: (c0, q) => { const ang = Math.atan2(CY - q.y, q.x - CX) * 180 / Math.PI; return { angle: ((Math.round(ang / 15) * 15) % 180 + 180) % 180, folded: false }; }, say: (c1) => '折痕 ' + model(c1.props).angle + '°' },
       { id: 'off', x: X(m.q[0]), y: Y(m.q[1]), r: 10, cursor: 'move', tip: '拖：把折痕往旁边挪', drag: (c0, q) => { const m0 = model(c0.props), dx = (q.x - CX) / S, dy = (CY - q.y) / S; return { off: Math.max(-3, Math.min(3, Math.round((dx * m0.n[0] + dy * m0.n[1]) * 2) / 2)), folded: false }; }, say: (c1) => '离中心 ' + model(c1.props).off + ' 格' },
@@ -62,7 +63,7 @@
       const keep = clip(pts, m, -1), flip = clip(pts, m, 1).map(m.refl);
       s += poly(pts, { fill: '#fdf0c4', op: 0.25, stroke: '#c9b88a', w: 1, dash: '3 3' }) + (keep.length > 2 ? poly(keep, { fill: '#fdf0c4', stroke: '#8a6d1a' }) : '') + (flip.length > 2 ? poly(flip, { fill: m.same ? '#9fd5ad' : '#f4a6a0', op: 0.6, stroke: m.same ? '#1f6a34' : '#a12a1f', dash: '5 3', w: 2 }) : '');
     }
-    const a = [m.q[0] - L * m.u[0], m.q[1] - L * m.u[1]], b = [m.q[0] + L * m.u[0], m.q[1] + L * m.u[1]];
+    const L = Lof(c), a = [m.q[0] - L * m.u[0], m.q[1] - L * m.u[1]], b =[m.q[0] + L * m.u[0], m.q[1] + L * m.u[1]];
     s += K.line(X(a[0]), Y(a[1]), X(b[0]), Y(b[1]), { stroke: 'var(--blue)', w: 2, dash: '7 5' }) + K.circle(CX, CY, 3, { fill: '#5a6478' });
     const R0 = 470;
     s += K.text(R0, 100, '折痕：' + m.angle + '°，离中心 ' + m.off + ' 格', { size: 13, anchor: 'start' });

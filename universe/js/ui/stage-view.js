@@ -49,6 +49,8 @@
   // 只看“变高”，不看“挪位置”：孩子自己把卡片拖到下面，台面不跟着缩（不然手里正拖的东西会跳）。手动动过视图也不管。返回 true 表示视图变了
   let lastH = {};
   function keepFit() {
+    // 正在拖器材的把手：卡片可能跟着长（拖过档，U.kit.big.grow），这时不重新适应（不然缩放一变，手里的把手就从鼠标下面跑开）；也不记高度，松手以后和拖以前比
+    if (SG.drag && SG.drag.kind === 'grip' && SG.drag.moved) return false;
     if (UI.benchGroup()) return SG.keepGroup();   // 联动组：卡片尺寸变了就按 stage-forms.js 的规则再排一次
     const S = UI.S, E = S.scene.entities, ids = Object.keys(E).filter((id) => !SG.inWs(E[id]));
     const hs = {}; for (const id of ids) hs[id] = SG.geom(E[id]).h;
