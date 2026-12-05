@@ -5,7 +5,7 @@
  *     点“两条都剪掉一段 x” → 式子 2x + 2 = 10；关掉“两条一起剪”只剪一条 → 两条对不齐、式子写 ≠。
  *  3. ef-x5-12（数轴 + 式子）：拖 g 到 7 → 两个落点重合，式子不写新的一行（改 g 不算一步），里程碑完成；
  *     拖上面的落点往左 5 格 → 两个落点一起走，式子写 x = 7；撤销一次两台一起退回；关掉“两边一起动”只拖下面的落点 → 落点分开、式子写 ≠。
- *  4. 联动组的台面（第 3 批 A）：两台连成一组也是操作台模式（没有口、没有药丸，标题栏有“显示口”）；卡片自动排好，缩放不低于 0.75（UI.LAYOUT.GROUP.minZ，
+ *  4. 联动组的台面（第 3 批 A）：两台连成一组也是操作台模式（没有口、没有药丸，标题栏有“显示口”）；卡片自动排好，缩放不低于 0.75（UI.LAYOUT.GROUP.minZ；1024×768 到 0.75 放不下时挨紧一点一屏放下，下限是把手还有 14 像素，
  *     1440×900 和 1024×768 都量）；共用步骤栏写“第 n 步：……（在哪一台上做的）”，只动一边的标红；做一步以后另一台有闪动的元素、做这一步的那台没有；
  *     式子台点一项选中不进撤销（撤销一次就退回上一步）；数轴在组里“换一种”锁住，点了说为什么、用法不变。
  *  5. 全程没有打开属性面板；控制台 0 报错。SHOT_DIR 有值时存截图。
@@ -155,8 +155,8 @@ const ok = (c, m) => { if (c) { pass++; console.log('  ok   ' + m); } else { fai
   await p.setViewportSize({ width: 1024, height: 768 }); await p.waitForTimeout(300);
   for (const id of ['ef-2x3-11', 'ef-3x2-x10', 'ef-x5-12']) {
     await open(id);
-    const z = await scales(), mz = await minZ();
-    ok(z.length === 2 && z.every((v) => v >= mz - 1e-6) && await ports() === 0, id + '：1024×768 卡片缩放 ' + z.map((v) => v.toFixed(2)).join('、') + ' ≥ ' + mz + '，没有口');
+    const z = await scales(), mz = await p.evaluate(() => { const L = UI.LAYOUT, G = L.GROUP, gl = UI.StageCtx.groupLayout; return gl && gl.fits && gl.z < G.minZ ? Math.max(G.lowMinZ, G.gripPx / (2 * (L.GRIP.r + L.GRIP.pad))) : G.minZ; });
+    ok(z.length === 2 && z.every((v) => v >= mz - 1e-6) && await ports() === 0, id + '：1024×768 卡片缩放 ' + z.map((v) => v.toFixed(2)).join('、') + ' ≥ ' + mz.toFixed(2) + '，没有口');
     await shot('forms-b3-' + id + '-1024.png');
   }
   ok(await p.evaluate(() => !UI.S.inspOpen), '全程没有打开属性面板');

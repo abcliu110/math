@@ -3761,7 +3761,7 @@ console.log('联动组：一个道理，几种样子（js/core/forms.js）');
     eq(A.can(S3), null); eq(A.can({ a: 9, b: 0, c: 0, d: 36, x0: 4 }), null, '9 段画得了'); eq(A.can({ a: 1, b: 61, c: 0, d: 65, x0: 4 }), null, '一截 61 画得了');
     truthy(/12 段/.test(A.can({ a: 13, b: 0, c: 0, d: 52, x0: 4 })), '13 段画不了'); truthy(/9999/.test(A.can({ a: 1, b: 10000, c: 0, d: 10004, x0: 4 })), '一截 10000 画不了');
     const svg = U.types.tapebench.draw({ props: p }); truthy(!/一共要|相差要/.test(svg) && />x</.test(svg) && !/>4</.test(svg), '段上写 x 不写数，没有目标那一行');
-    eq(U.types.tapebench.grips({ props: p }).map((g) => g.id), ['cb', 'cd'], '没有“一段多长”的把手，两条右端各一个');
+    eq(U.types.tapebench.grips({ props: p }).map((g) => g.id), ['cb', 'cd', 'lb', 'ld'], '没有“一段多长”的把手，两条右端、左端各一个（2026-11-29 起左端也能剪）');
     const p0 = U.defaultProps(U.types.tapebench); eq(U.types.tapebench.grips({ props: p0 }).map((g) => g.id), ['u'], '不在组里：和原来一样');
   });
   t('数轴的适配器：用法换成“两边各走”，g 从 0 开始、不进状态；范围只由 a、b、c、d 定；画不了就说原因', () => {
@@ -4606,13 +4606,13 @@ console.log('平衡这张网（docs/balance.md，2026-11-28）：括号、分数
     return { out: o, svg: d.draw(c), grips: d.grips ? d.grips(c) : [], c, sz }; };
   const picks = (svg) => [...svg.matchAll(/data-pick-set="([^"]+)"[^>]*><title>([^<]*)/g)].map((m) => ({ tip: m[2], patch: JSON.parse(decodeURIComponent(m[1])) }));
   const pk = (svg, re) => { const x = picks(svg).find((q) => re.test(q.tip)); if (!x) throw new Error('找不到按钮 ' + re); return x.patch; };
-  t('天平：两个袋子 2(x + 3) = 14：点袋子打开（2x + 6），先平分只留一袋；写成括号；联动组按打开以后算', () => {
+  t('天平：两个袋子 2(x + 3) = 14：点袋子打开（2x + 6），先平分只留一袋；写成括号；联动组认括号（k = 2）', () => {
     const p0 = { lx: 0, lc: 0, rx: 0, rc: 14, x0: 4, bags: 2, bx: 1, bc: 3 }, r = one('balancebench', p0);
     eq(r.out.okn, '1'); eq(r.out.bagn, '2'); truthy(r.svg.includes('2(x + 3) = 14'), '式子写成括号'); eq(r.out.solved, undefined);
     truthy(r.svg.includes('data-bag="1"'), '画了袋子'); eq(r.grips.filter((g) => g.id === 'lw').length, 0, '袋子里的砝码拿不出来');
     const op = pk(r.svg, /^每袋里的盒子/); eq([op.lx, op.lc, op.bags], [2, 6, 0]);
     const sp = pk(r.svg, /^两边同时除以/); eq([sp.bags, sp.rc], [1, 7]);
-    eq(U.Forms.adapterOf('lineq', 'balancebench').toState(p0), { a: 2, b: 6, c: 0, d: 14 });
+    eq(U.Forms.adapterOf('lineq', 'balancebench').toState(p0), { k: 2, a: 1, b: 3, c: 0, d: 14 });   // 2026-11-29 起联动组认括号（以前按打开以后算）
   });
   t('天平：切开的盒子 x/2 + 1 = 4：“两边都 × 2”两块拼回一个盒子，步骤栏写“两边×2”', () => {
     const p0 = { lx: 0, lc: 1, rx: 0, rc: 4, x0: 6, cut: 2, lp: 1 }, r = one('balancebench', p0);
@@ -4626,7 +4626,7 @@ console.log('平衡这张网（docs/balance.md，2026-11-28）：括号、分数
     eq(r.out.brk, '1'); eq(r.out.okn, '1');
     const a = pk(r.svg, /乘括号里的每一项/), b = pk(r.svg, /^只把 x 乘了/), c = pk(r.svg, /括号外面的 2 没了/);
     eq([a.a, a.b, a.k], [2, 6, 1]); eq(one('eqstepbench', Object.assign({}, p0, b)).out.okn, '0'); eq([c.c, c.d, c.k], [0, 7, 1]);
-    eq(U.Forms.adapterOf('lineq', 'eqstepbench').toState(p0), { a: 2, b: 6, c: 0, d: 14 });
+    eq(U.Forms.adapterOf('lineq', 'eqstepbench').toState(p0), { k: 2, a: 1, b: 3, c: 0, d: 14 });   // 2026-11-29 起联动组认括号（以前按打开以后算）
   });
   t('式子台的移项写法：两边减 5 写成 x = 12 − 5；挪过去不变号写成 x ≠ 12 + 5（标红）', () => {
     const M = U.EqStepBench.mvOf, r0 = { a: 1, b: 5, c: 0, d: 12, k: 1 };
@@ -4840,6 +4840,67 @@ console.log('小尾巴 T1（2026-11-29）：拖过档、天平不过横梁、低
     set('lc', 0); set('rc', 18); set('lx', 1); set('rc', 6); eq(out('solved'), 6); eq(out('chose'), 1); eq(out('cway'), 1);
     truthy(U.types.balancebench.size(s.entities[id])[1] > h0);   // 研究本多了几条
     eq(U.types.balancebench.size({ props: U.defaultProps(U.types.balancebench, {}) })[1], 412);   // 没开比一比：和以前一样
+  });
+}
+console.log('联动组小尾巴（2026-11-29，docs/essence-forms.md 第九节）：两边都能切、天平每一步的开场、括号进联动组');
+{
+  const LF = U.Forms.FORMS.lineq, F = U.Forms;
+  const settleSet = (s, id, o) => { for (const k of Object.keys(o)) { const r = W.act(s, { t: 'set', id, k, v: o[k] }); if (!r.ok) throw new Error(r.why); } return W.act(s, { t: 'settle' }); };
+  const roleId = (s, r) => Object.keys(s.entities).find((id) => s.entities[id].role === r);
+  t('lineq 的括号 k：省略按 1；去括号、只乘 x（漏乘）、两边 ÷ k、只动右边；别的变化说先打开括号', () => {
+    eq(F.norm('lineq', { a: 1, b: 2, c: 0, d: 3 }).k, 1);
+    const s0 = { k: 2, a: 1, b: 3, c: 0, d: 14, x0: 4 };
+    truthy(F.LQ.balanced(s0)); eq(F.LQ.text(s0), '2(x + 3) = 14'); eq(F.LQ.solved(s0), null);
+    const d = (o) => LF.diff(s0, Object.assign({}, s0, o));
+    const ex = d({ k: 1, a: 2, b: 6 }); eq(ex.op, 'expand'); eq(LF.label(ex), '去括号：2 乘括号里的每一项'); eq(LF.rule(ex), 'alg.expand');
+    const bad = d({ k: 1, a: 2 }); eq(bad.op, 'expand-bad'); eq(LF.label(bad), '去括号只乘了 x，漏乘 3'); eq(LF.rule(bad), 'balance.lone');
+    const dv = d({ k: 1, d: 7 }); eq(dv.op, 'div'); eq(LF.label(dv), '两边同时除以 2');
+    eq(d({ d: 13 }).op, 'lone'); eq(LF.label(d({ d: 13 })), '只在右边减 1');
+    truthy(/括号还没打开/.test(d({ b: 2 }).why));
+    eq(LF.check(Object.assign({}, s0, { k: 0 })), '括号外面要乘一个正整数');
+    eq(LF.diff({ a: 2, b: 3, c: 0, d: 11, x0: 4 }, { a: 2, b: 0, c: 0, d: 8, x0: 4, k: 1 }).op, 'sub', '老状态没有 k 也照常认步子');
+  });
+  t('线段图左端、数轴起点也能剪：往右拖 k 格就是两边同时减 k（两条一起剪关着只剪一条）', () => {
+    const tp = Object.assign(U.defaultProps(U.types.tapebench), F.adapterOf('lineq', 'tapebench').fromState({ a: 3, b: 2, c: 1, d: 10, x0: 4 }));
+    const sc = U.TapeBench.scaleOf(U.TapeBench.model(tp)), pl = U.TapeBench.plan(tp, 'lb', { x: 84 + 2 * sc, y: 0 });
+    eq(pl.patch, { ea: 0, eb: 8 }); truthy(pl.left && pl.both);
+    eq(U.TapeBench.plan(Object.assign({}, tp, { cut2: false }), 'ld', { x: 84 + 3 * sc, y: 0 }).patch, { eb: 7 });
+    eq(U.TapeBench.plan(tp, 'lb', { x: 84 + 9 * sc, y: 0 }).patch, { ea: 0, eb: 8 }, '剪不过那一截数');
+    const np = Object.assign(U.defaultProps(U.types.numlinebench), F.adapterOf('lineq', 'numlinebench').fromState({ a: 1, b: 5, c: 0, d: 12, x0: 7 }, {}, null));
+    const m = U.NumLineBench.eqModel(np), dr = U.NumLineBench.eqDrag(np, 'L0', { x: m.X(0) + 5 * m.u, y: 0 });
+    eq(dr.patch, { qb: 0, qd: 7 }); truthy(dr.left);
+    eq(U.types.numlinebench.grips({ props: np }).map((g) => g.id), ['g', 'L0', 'R0', 'L', 'R']);
+    // 四块的组里：线段图左端剪掉 2，另外三台跟着两边同时减 2
+    const s = U.problems.find((x) => x.id === 'ef4-3x2-x10').build(), r = settleSet(s, roleId(s, 't'), { ea: 0, eb: 8 });
+    truthy(r.ok); eq(s.groups[0].log[0].label, '两边同时减 2'); eq([s.entities[roleId(s, 'e')].props.b, s.entities[roleId(s, 'n')].props.qd, s.entities[roleId(s, 'b')].props.rc], [0, 8, 8]);
+  });
+  t('天平的“每一步”从题目的开场记起：所有带天平的联动题建好后步骤记录是空的，做一步以后第一行是开场', () => {
+    const ps = U.problems.filter((p) => /^(ef|bn)/.test(p.id)).map((p) => ({ p, s: p.build() })).filter((x) => x.s.groups && roleId(x.s, 'b') && x.s.entities[roleId(x.s, 'b')].type === 'balancebench');
+    truthy(ps.length >= 5, '带天平的联动题 ' + ps.length + ' 道');
+    for (const { p, s } of ps) eq(s.entities[roleId(s, 'b')].props.steps, '', p.id);
+    const s = U.problems.find((x) => x.id === 'ef4-x5-12').build(), b = roleId(s, 'b');
+    truthy(settleSet(s, b, U.BalanceBench.to(s.entities[b].props, { lc: 4, rc: 11 })).ok);   // 天平上拿砝码走的是 to()（记步骤）
+    eq(U.BalanceBench.parseLog(s.entities[b].props.steps).map((r) => [r.lx, r.lc, r.rx, r.rc].join(',')), ['1,5,0,12', '1,4,0,11']);
+  });
+  t('括号进联动组：天平开袋子 ↔ 式子去括号 ↔ 线段图、数轴几组排在一起；只乘 x 四块一起不平；两边 ÷ 2 天平留一袋', () => {
+    const P = U.problems.find((x) => x.id === 'ef4-bracket-14'), s = P.build(), b = roleId(s, 'b'), e = roleId(s, 'e'), tp = roleId(s, 't'), n = roleId(s, 'n'), E = s.entities;
+    eq([E[b].props.bags, E[b].props.bx, E[b].props.bc, E[e].props.k, E[tp].props.kq, E[n].props.qk], [2, 1, 3, 2, 2, 2]);
+    eq(U.types.tapebench.grips({ props: E[tp].props }), [], '括号没打开：线段图没有剪的把手');
+    const s1 = JSON.parse(JSON.stringify(s));
+    truthy(settleSet(s1, b, { bags: 0, lx: 2, lc: 6 }).ok);
+    eq([s1.entities[e].props.k, s1.entities[e].props.a, s1.entities[e].props.b, s1.entities[tp].props.kq, s1.entities[tp].props.ka, s1.entities[tp].props.ea, s1.entities[n].props.qk, s1.entities[n].props.qa, s1.entities[n].props.qb], [1, 2, 6, 1, 2, 6, 1, 2, 6]);
+    eq(s1.groups[0].log[0].rule, 'alg.expand');
+    const s2 = JSON.parse(JSON.stringify(s));
+    truthy(settleSet(s2, e, { k: 1, a: 2 }).ok); eq(s2.groups[0].log[0].rule, 'balance.lone');
+    const D2 = W.evaluate(s2); eq([b, e, tp].map((id) => U.Q.show(D2[id].out[id === tp ? 'hit' : 'okn'] ? D2[id].out[id === tp ? 'hit' : 'okn'].data : null)).slice(0, 2), ['0', '0']);
+    const s3 = JSON.parse(JSON.stringify(s));
+    truthy(settleSet(s3, tp, { kq: 1, kb: 0, eb: 7 }).ok); eq(s3.groups[0].log[0].label, '两边同时除以 2');
+    eq([s3.entities[b].props.bags, s3.entities[b].props.lx, s3.entities[b].props.lc, s3.entities[b].props.rc], [0, 1, 3, 7]);
+    // 天平袋子封着又往左盘加砝码：认不出这一步，整步不做
+    const s4 = JSON.parse(JSON.stringify(s)); truthy(!settleSet(s4, b, { lc: 1 }).ok);
+    // 画不了就说原因
+    truthy(/线段图最多画 6 组/.test(F.adapterOf('lineq', 'tapebench').can({ k: 7, a: 1, b: 1, c: 0, d: 14, x0: 1 })));
+    truthy(/天平最多 6 个袋子/.test(F.adapterOf('lineq', 'balancebench').can({ k: 2, a: 4, b: 1, c: 0, d: 18, x0: 1 })));
   });
 }
 console.log('\n' + pass + ' 通过，' + fail + ' 失败');

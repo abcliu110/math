@@ -10,7 +10,7 @@
     const s = W.blank(), bal = W.add(s, 'balancebench', 40, 40, { sync: false }), eq = W.add(s, 'eqstepbench', 720, 40, {});
     s.entities[bal].role = 'b'; s.entities[eq].role = 'e';
     U.Forms.join(s, 'lineq', [bal, eq], { a, b, c, d, x0 });
-    s.entities[eq].props.mv = true; s.entities[bal].props.steps = '';   // 步骤栏从这道题的式子开始（不留默认台面那一行）
+    s.entities[eq].props.mv = true;   // 天平的“每一步”从这道题的式子开始：建组时适配器就清掉了（packs/balancebench.js）
     return s;
   };
   const P = [];

@@ -12,7 +12,7 @@
  *   袋子：2(x + 3) 是两个一样的袋子，每袋 1 个盒子 3 个砝码；袋子封着，里面的拿不出来。点袋子或“打开袋子（去括号）”：东西都倒进盘里，2(x + 3) → 2x + 6（分配律）。
  *     也可以先“两边都平分成 2 份”：两袋只留一袋，x + 3 = 7（两条路都对）。
  *   切开的盒子：x/2 是一个盒子的一半。“两边都 × 2”：两块拼回一个整盒子，x/2 + 1 = 4 → x + 2 = 8。
- *   联动组（lineq）不认袋子和切开的盒子：带袋子的天平进组时按打开以后算，题目不把它们放进联动组（括号的联动留到以后）。
+ *   联动组（lineq）不认切开的盒子；袋子（2026-11-29 起）：左盘只有 k 个袋子时就是 k(ax + b)，打开袋子 = 别的台去括号（见文件末尾的适配器）。
  * 大数（2026-11-28，docs/instrument-design.md 增强 7 第二轮）：每盘最多 20 个盒子、999 个砝码，盒子重量到 200。
  *   砝码多于 30 个（任何一盘）就像计数块那样画：100 一块、10 一条、1 一个；拖一条是两边各拿走 10，拖一块是 100；托盘里多一条“10”。
  *   盒子多于 6 个折叠：画头 4 个、“…”、最后 1 个，上面写一共几个。
@@ -413,10 +413,24 @@
     },
   });
   // 联动组（docs/essence-forms.md）：天平是等式 a·x + b = c·x + d 的一种样子。左盘 lx 个盒子 lc 个砝码 = a、b；右盘 = c、d
+  // 括号（lineq 的 k，2026-11-29）：左盘只有 k 个袋子、袋子外面没有东西时是 k(ax + b)（k ≥ 2；只剩 1 个袋子就和打开一样，按 x + 3 算）；
+  //   袋子外面还有东西（袋子封着又往左盘加了砝码）按打开以后算，联动组认不出这一步，整步不做。
+  // 进组时（step 为空）“每一步”从这道题的开场记起：清掉步骤记录（不然第一行是默认台面 2x + 3 = 11）
   if (U.Forms) U.Forms.adapt('lineq', 'balancebench', {
-    toState: (p) => ({ a: p.lx + (+p.bags || 0) * (+p.bx || 0), b: p.lc + (+p.bags || 0) * (+p.bc || 0), c: p.rx, d: p.rc }),   // 袋子按打开以后算；切开的盒子联动组画不了（题目里不把它们放进联动组）
-    fromState: (s, p) => Object.assign({ x0: s.x0 }, to(p, { lx: s.a, lc: s.b, rx: s.c, rc: s.d, bags: 0, lp: 0 })),
-    can: (s) => (s.a <= BMAX && s.c <= BMAX && s.b <= WMAX && s.d <= WMAX && s.x0 <= XMAX ? null : '天平每盘最多放 ' + BMAX + ' 个盒子、' + WMAX + ' 个砝码'),
+    toState: (p) => {
+      const bags = +p.bags || 0, bx = +p.bx || 0, bc = +p.bc || 0;
+      if (bags > 1 && !p.lx && !p.lc) return { k: bags, a: bx, b: bc, c: p.rx, d: p.rc };
+      return { k: 1, a: p.lx + bags * bx, b: p.lc + bags * bc, c: p.rx, d: p.rc };   // 切开的盒子联动组画不了（题目里不把它们放进联动组）
+    },
+    fromState: (s, p, step) => {
+      const k = s.k || 1, n = k > 1 ? { lx: 0, lc: 0, rx: s.c, rc: s.d, bags: k, lp: 0 } : { lx: s.a, lc: s.b, rx: s.c, rc: s.d, bags: 0, lp: 0 };
+      const q = step ? p : Object.assign({}, p, { steps: '' }), o = Object.assign({ x0: s.x0 }, to(q, n));
+      if (k > 1) Object.assign(o, { bx: s.a, bc: s.b, bags: k });
+      if (!step) o.steps = '';
+      return o;
+    },
+    can: (s) => ((s.k || 1) > 1 && (s.k > BAGMAX || s.a > 3 || s.b > 30) ? '天平最多 ' + BAGMAX + ' 个袋子，每袋最多 3 个盒子、30 个砝码'
+      : s.a <= BMAX && s.c <= BMAX && s.b <= WMAX && s.d <= WMAX && s.x0 <= XMAX ? null : '天平每盘最多放 ' + BMAX + ' 个盒子、' + WMAX + ' 个砝码'),
   });
   U.BalanceBench = { st, balanced, solvedOf, stageOf, eqText, to, parseLog, plan, opOf, items, bigOf, splitOf, BMAX, WMAX, XMAX };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

@@ -20,7 +20,9 @@
   const defineForm = (id, def) => { FORMS[id] = Object.assign({ id }, def); return FORMS[id]; };
   const adapt = (form, type, a) => { (ADAPT[form] = ADAPT[form] || {})[type] = a; };
   const adapterOf = (form, type) => (ADAPT[form] && ADAPT[form][type]) || null;
-  const same = (form, a, b) => FORMS[form].keys.every((k) => a[k] === b[k]);
+  // norm：补上省略的键（lineq 的括号 k 省略就是 1），老存档、老题目、只认一部分键的器材读出来的状态都先过一遍
+  const norm = (form, s) => (FORMS[form].norm ? FORMS[form].norm(s) : s);
+  const same = (form, a, b) => { const A = norm(form, a), B = norm(form, b); return FORMS[form].keys.every((k) => A[k] === B[k]); };
   const groupOf = (scene, id) => ((scene && scene.groups) || []).find((g) => g.members.includes(id)) || null;
   const pick = (form, s) => { const o = {}; for (const k of FORMS[form].keys) o[k] = s[k]; return o; };
 
@@ -28,7 +30,7 @@
   function join(scene, form, ids, state) {
     const F = FORMS[form]; if (!F) throw new Error('没有这种样子：' + form);
     if (!ids || ids.length < 2) throw new Error('联动组至少要两台器材');
-    const st = Object.assign({}, state), bad = F.check ? F.check(st) : null;
+    const st = norm(form, Object.assign({}, state)), bad = F.check ? F.check(st) : null;
     if (bad) throw new Error(bad);
     for (const id of ids) {
       const e = scene.entities[id];
@@ -49,18 +51,18 @@
   function plan(scene, g) {
     const F = FORMS[g.form], E = scene.entities, members = g.members.filter((id) => E[id]);
     if (members.length < 2) return null;
-    const changed = [];
+    const changed = [], s0 = norm(g.form, Object.assign({}, g.state));
     for (const id of members) {
       const e = E[id], A = adapterOf(g.form, e.type); if (!A) continue;
-      const s = A.toState(e.props, g.state);
-      if (!same(g.form, s, g.state)) changed.push({ id, s });
+      const s = norm(g.form, A.toState(e.props, s0));
+      if (!same(g.form, s, s0)) changed.push({ id, s });
     }
     if (!changed.length) return null;
     const s1 = changed[0].s;
     if (changed.some((c) => !same(g.form, c.s, s1))) return { why: '一次只在一块上做一步' };
-    const st = Object.assign({}, g.state, pick(g.form, s1));
+    const st = Object.assign({}, s0, pick(g.form, s1));
     const bad = F.check ? F.check(st) : null; if (bad) return { why: bad };
-    const step = F.diff(g.state, st);
+    const step = F.diff(s0, st);
     if (!step) return null;
     if (step.why) return { why: step.why };
     const by = changed.map((c) => c.id), patches = [];
@@ -91,24 +93,46 @@
     return { ok: true, steps: done };
   }
 
-  // ---------- 第一种样子：一元一次等式 a·x + b = c·x + d（x0 是藏着的真实值）----------
+  // ---------- 第一种样子：一元一次等式 k·(a·x + b) = c·x + d（x0 是藏着的真实值）----------
+  // 括号 k（2026-11-29 加）：k = 1 就是没有括号（老题目、老存档没有 k，按 1 算）。括号只在左边、括号外面没有别的项：
+  //   天平上是 k 个一样的袋子（每袋 a 个盒子 b 个砝码），式子台写 k(ax + b)，线段图上面一条是 k 组一样的“a 段 x 和一截 b”，数轴上面一条跳 k 组。
+  //   括号还没打开时能做的步子：打开括号（去括号，k 乘进去）、只乘了 x（漏乘，两边不再相等）、两边同时除以 k 的因数、只动右边。
   const isN = (v) => Number.isInteger(v) && v >= 0;
+  const kOf = (s) => (s.k === undefined || s.k === null ? 1 : s.k);
   const sideText = (x, c) => { const a = []; if (x) a.push((x === 1 ? '' : x) + 'x'); if (c || !x) a.push(String(c)); return a.join(' + '); };
   const LQ = {
-    balanced: (s) => s.a * s.x0 + s.b === s.c * s.x0 + s.d,
-    // 解出来了：一边只剩一个 x，另一边只剩数，而且平
-    solved: (s) => (!LQ.balanced(s) ? null : s.a === 1 && s.b === 0 && s.c === 0 ? s.d : s.c === 1 && s.d === 0 && s.a === 0 ? s.b : null),
-    text: (s) => sideText(s.a, s.b) + (LQ.balanced(s) ? ' = ' : ' ≠ ') + sideText(s.c, s.d),
+    balanced: (s) => kOf(s) * (s.a * s.x0 + s.b) === s.c * s.x0 + s.d,
+    // 解出来了：一边只剩一个 x，另一边只剩数，而且平（括号还没打开不算）
+    solved: (s) => (kOf(s) !== 1 || !LQ.balanced(s) ? null : s.a === 1 && s.b === 0 && s.c === 0 ? s.d : s.c === 1 && s.d === 0 && s.a === 0 ? s.b : null),
+    left: (s) => (kOf(s) > 1 ? kOf(s) + '(' + sideText(s.a, s.b) + ')' : sideText(s.a, s.b)),
+    text: (s) => LQ.left(s) + (LQ.balanced(s) ? ' = ' : ' ≠ ') + sideText(s.c, s.d),
     side: sideText,
   };
   const xs = (k) => (k === 1 ? 'x' : k + 'x');
   const what = (dx, dc) => { const a = []; if (dx) a.push((dx < 0 ? '减 ' : '加 ') + xs(Math.abs(dx))); if (dc) a.push((dc < 0 ? '减 ' : '加 ') + Math.abs(dc)); return a.join('、'); };
+  // 括号还没打开（前后有一个 k > 1）时认步子
+  function diffK(s0, s1) {
+    const k0 = s0.k, k1 = s1.k, inSame = s1.a === s0.a && s1.b === s0.b, rSame = s1.c === s0.c && s1.d === s0.d;
+    if (k0 === k1) {
+      if (inSame) return { op: 'lone', side: 'R', dx: s1.c - s0.c, dc: s1.d - s0.d };
+      return { why: '括号还没打开：先打开括号（去括号），或者两边同时除以 ' + k0 };
+    }
+    if (k1 < k0 && k0 % k1 === 0) {
+      const n = k0 / k1;
+      if (inSame && s1.c * n === s0.c && s1.d * n === s0.d) return { op: 'div', n };
+      if (k1 === 1 && rSame && s1.a === s0.a * k0 && s1.b === s0.b * k0) return { op: 'expand', k: k0 };
+      if (k1 === 1 && rSame && s1.a === s0.a * k0 && s1.b === s0.b && s0.b) return { op: 'expand-bad', k: k0, b: s0.b };
+    }
+    return { why: '一次做一步：先打开括号，或者两边同时除以 ' + k0 };
+  }
   defineForm('lineq', {
-    keys: ['a', 'b', 'c', 'd'],
-    check: (s) => (['a', 'b', 'c', 'd', 'x0'].every((k) => isN(s[k])) ? null : '这里只用 0 和正整数：不够减了'),
+    keys: ['a', 'b', 'c', 'd', 'k'],
+    norm: (s) => (s.k === undefined || s.k === null ? Object.assign({}, s, { k: 1 }) : s),
+    check: (s) => (['a', 'b', 'c', 'd', 'x0'].every((k) => isN(s[k])) ? (Number.isInteger(kOf(s)) && kOf(s) >= 1 ? null : '括号外面要乘一个正整数') : '这里只用 0 和正整数：不够减了'),
     diff(s0, s1) {
       const da = s1.a - s0.a, db = s1.b - s0.b, dc = s1.c - s0.c, dd = s1.d - s0.d;
-      if (!da && !db && !dc && !dd) return null;
+      if (!da && !db && !dc && !dd && kOf(s0) === kOf(s1)) return null;
+      if (kOf(s0) > 1 || kOf(s1) > 1) return diffK(Object.assign({}, s0, { k: kOf(s0) }), Object.assign({}, s1, { k: kOf(s1) }));
       const K = ['a', 'b', 'c', 'd'];
       for (let n = 2; n <= 60; n++) {
         if (K.every((k) => s1[k] * n === s0[k])) return { op: 'div', n };
@@ -132,10 +156,12 @@
       if (st.op === 'sub' || st.op === 'add') return '两边同时' + (st.op === 'sub' ? '减 ' : '加 ') + (st.what === 'x' ? xs(st.k) : st.k);
       if (st.op === 'lone') return '只在' + (st.side === 'L' ? '左边' : '右边') + what(st.dx, st.dc);
       if (st.op === 'move') return '把 ' + (st.what === 'x' ? xs(st.k) : st.k) + ' 从' + (st.from === 'L' ? '左边挪到右边' : '右边挪到左边');
+      if (st.op === 'expand') return '去括号：' + st.k + ' 乘括号里的每一项';
+      if (st.op === 'expand-bad') return '去括号只乘了 x，漏乘 ' + st.b;
       return '';
     },
-    rule: (st) => (st.op === 'lone' ? 'balance.lone' : st.op === 'move' ? 'balance.move' : 'eq.both-sides'),
+    rule: (st) => (st.op === 'lone' || st.op === 'expand-bad' ? 'balance.lone' : st.op === 'move' ? 'balance.move' : st.op === 'expand' ? 'alg.expand' : 'eq.both-sides'),
   });
 
-  U.Forms = { FORMS, defineForm, adapt, adapterOf, groupOf, join, settle, LQ };
+  U.Forms = { FORMS, defineForm, adapt, adapterOf, groupOf, join, settle, LQ, norm };
 })(typeof globalThis !== 'undefined' ? globalThis : window);
