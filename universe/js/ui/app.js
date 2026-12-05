@@ -98,12 +98,15 @@
     say('接着做「' + p.title + '」', 'good', 3000);
   }
 
+  let reportDue = null;   // 做完了、报告还没弹出来（测试用 UI.App.reportPending() 等它弹完再点）
   function finish() {
     const rep = J.report(S.problem, S.run, S.scene, S.D);
     Ev.push('finish', rep); S.scene.clock.running = false; clearSession();
     // 题目在 700 毫秒后才弹报告：先把题目记下来，免得这段时间里换了题（S.problem 变成 null）就读空
-    const done = S.problem;
-    setTimeout(() => { UI.Panels.dialog(UI.Panels.reportHtml(rep, done, 'practice')); UI.Panels.renderLeft(); }, 700);
+    // 这 700 毫秒里换了题（S.run 换了），就不弹了：免得上一题的报告盖住刚打开的题，报告上“再做一次”“下一题”也会对着新题
+    const done = S.problem, run = S.run;
+    clearTimeout(reportDue);
+    reportDue = setTimeout(() => { reportDue = null; if (S.run === run) UI.Panels.dialog(UI.Panels.reportHtml(rep, done, 'practice')); UI.Panels.renderLeft(); }, 700);
   }
 
   // ---------- 改动入口 ----------
@@ -734,6 +737,6 @@
     setInterval(saveSession, 2000); G.addEventListener('pagehide', saveSession);
     offerResume();
   }
-  UI.App = { tx, act, actMany, build, preview, snapshot, frames, loadKeepView, afterMove, removeEntity, askDelete, askDeps, askClear, clockAct, openProblem, openQuiz, openFree, openExample, setMode, say, undo, redo, stepOnce, refresh, persistView, givenIds };
+  UI.App = { tx, act, actMany, build, preview, snapshot, frames, loadKeepView, afterMove, removeEntity, askDelete, askDeps, askClear, clockAct, openProblem, openQuiz, openFree, openExample, setMode, say, undo, redo, stepOnce, refresh, persistView, givenIds, reportPending: () => !!reportDue };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })(window);

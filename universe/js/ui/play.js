@@ -53,7 +53,12 @@
       h += '<div class="pg-row"><span class="pg-lab">看哪个读数：</span>' + outs.map((o) => '<button class="btn pg-chip' + (pick.port === o.port ? ' pri' : '') + '" data-pg-port="' + o.port + '">' + esc(o.label) + '<small>（现在 ' + esc(fmt(now(o.port))) + '）</small></button>').join('') + '</div>';
       if (pick.port) {
         h += '<div class="pg-row"><span class="pg-lab">让它等于：</span>' + [-10, -1].map((d) => '<button class="btn pg-num" data-pg-num="' + d + '">' + (d > 0 ? '+' : '−') + Math.abs(d) + '</button>').join('') + '<b class="pg-val" data-pg-value="' + pick.value + '">' + esc(fmt(pick.value)) + '</b>' + [1, 10].map((d) => '<button class="btn pg-num" data-pg-num="' + d + '">+' + d + '</button>').join('') + '</div>';
-        if (pick.kind === 'all') h += '<div class="pg-row"><span class="pg-lab">找几种办法：</span><button class="btn pg-num" data-pg-k="-1">−1</button><b class="pg-val" data-pg-kv="' + pick.k + '">' + pick.k + ' 种</b><button class="btn pg-num" data-pg-k="1">+1</button></div>';
+        if (pick.kind === 'all') {
+          h += '<div class="pg-row"><span class="pg-lab">找几种办法：</span><button class="btn pg-num" data-pg-k="-1">−1</button><b class="pg-val" data-pg-kv="' + pick.k + '">' + pick.k + ' 种</b><button class="btn pg-num" data-pg-k="1">+1</button></div>';
+          // 一共有几种：真算出来告诉孩子（找全的时候才知道是不是全了）
+          const A = P.allWays(specOf());
+          h += '<div class="pg-lead" data-pg-total="' + (A ? A.n : '') + '">' + (!A ? '这一台能改的数太多，数不过来一共有几种。' : !A.n ? '在这个范围里一种也凑不出来：换一个数。' : '在这台上（' + esc(A.range) + '）一共有 ' + A.n + ' 种。' + (A.n < pick.k ? '找不到 ' + pick.k + ' 种：把“找几种”调小一点。' : '')) + '</div>';
+        }
       }
     } else if (pick.kind === 'rule') {
       const ps = pairs(pick.type);
@@ -76,14 +81,21 @@
     UI.App.say('🛝 ' + p.title, 'good', 4000);
     return p;
   }
-  function go() {
-    if (!pick || !pick.kind || !pick.port) return;
+  // 照现在定的目标写成 spec（开场的台面接着台上的样子）
+  function specOf() {
     const goal = { kind: pick.kind, port: pick.port };
     if (pick.kind === 'rule') goal.x = pick.x; else goal.value = pick.value;
     if (pick.kind === 'all') goal.k = pick.k;
     const props = bench() && bench().type === pick.type ? Object.assign({}, bench().props) : P.defaults(pick.type);
-    const spec = { v: 1, type: pick.type, props, goal };
-    const why = P.valid(spec); if (why) { const m = doc.getElementById('pg-gmsg'); if (m) m.textContent = why; return; }
+    return { v: 1, type: pick.type, props, goal };
+  }
+  function go() {
+    if (!pick || !pick.kind || !pick.port) return;
+    const spec = specOf(), m = doc.getElementById('pg-gmsg');
+    const why = P.valid(spec); if (why) { if (m) m.textContent = why; return; }
+    // 找出所有：一共只有几种，就不能要求找更多种
+    const A = pick.kind === 'all' ? P.allWays(spec) : null;
+    if (A && A.n < pick.k) { if (m) m.textContent = A.n ? '这台在范围里一共只有 ' + A.n + ' 种，找不到 ' + pick.k + ' 种：把“找几种”调小一点。' : '在这个范围里一种也凑不出来：换一个数。'; return; }
     start(spec, true);
   }
 
@@ -100,8 +112,19 @@
       h += '<div class="pg-blocks">' + U.Blocks.rows('n').map((row) => '<div>' + row.map(([label, b]) => '<button class="btn pg-blk" data-pg-blk="' + esc(b) + '"' + ((b === '⌫' || b === '∅') && !mine ? ' disabled' : '') + '>' + esc(label) + '</button>').join('') + '</div>').join('') + '</div>';
       if (c && !c.fn) h += '<div class="pg-check bad">' + esc(c.why) + '</div>';
       else if (chk) h += '<div class="pg-check ' + (chk.ok ? 'good' : 'bad') + '" data-pg-ok="' + (chk.ok ? 1 : 0) + '">' + esc(chk.ok ? '✓ 「' + xl + '」从 ' + chk.from + ' 到 ' + chk.to + '，' + chk.n + ' 个都对上了' : '✗ 反例：' + chk.why) + '</div>';
-    }
+    } else if (g.kind === 'all') h += allBox(spec, run);
     return h + '<div class="btnrow"><button class="btn" data-pg-regoal="1">🎯 换个目标</button><button class="btn" data-play-open="1">🛝 回操场</button></div></div>';
+  }
+  // 找出所有：找到几种、一共几种、还差几种（一共几种由 U.Play.allWays 真算出来；数不过来就如实说）
+  function allBox(spec, run) {
+    const F = P.allFound(spec, run.playSeen), A = F.A, y = P.outLabel(spec.type, spec.goal.port);
+    if (!A) return '<div class="pg-allc" data-pg-all="?">找到 ' + F.all + ' 种。这一台能改的数太多，数不过来一共有几种。</div>';
+    let h;
+    if (!A.n) h = '<div class="pg-check bad" data-pg-all="none">在下面这个范围里，「' + esc(y) + '」一种也凑不到 ' + esc(String(spec.goal.value)) + '：换一个数试试。</div>';
+    else if (F.got >= A.n) h = '<div class="pg-check good" data-pg-all="done" data-pg-total="' + A.n + '">✓ 找全了！一共 ' + A.n + ' 种，你都找到了。</div>';
+    else h = '<div class="pg-allc" data-pg-all="left" data-pg-total="' + A.n + '" data-pg-left="' + (A.n - F.got) + '">找到 ' + F.got + ' 种，一共 ' + A.n + ' 种，还差 ' + (A.n - F.got) + ' 种</div>';
+    if (F.all > F.got) h += '<div class="pg-dim">另外还有 ' + (F.all - F.got) + ' 种在范围外面（也对，只是不算在“一共”里）。</div>';
+    return h + '<div class="pg-dim">范围：' + esc(A.range) + '。开场的那一种不算。</div>';
   }
   function block(b) {
     const run = UI.S.run; if (!run || !UI.S.problem || !UI.S.problem.play) return;

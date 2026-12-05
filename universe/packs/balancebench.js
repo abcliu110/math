@@ -18,6 +18,8 @@
  *   盒子多于 6 个折叠：画头 4 个、“…”、最后 1 个，上面写一共几个。
  *   摞不过横梁（2026-11-29）：盘里的东西最高摞到横梁下面 3 像素（ROOM）。计数块摞不下就按比例画小（BIGK：0.85、0.7……，20 个盒子 999 个砝码是 0.7）；
  *   一个一个画的砝码（30 个以内）摞不下就画成 10 像素一个、不写“1”（以前 6 个盒子 30 个砝码会摞过横梁）。
+ * 比一比（cmp，2026-11-29，解法图鉴第三页的追问“三个人，哪种做法最容易接着用”）：卡片下面接一块，解出来以后“我选”点一种做法、“因为”点一个理由，
+ *   没有标准答案，两个都选了就记进研究本（卡片上的📒）。台面不认孩子用的是哪种做法。属性 cmp、cways、cwhys、cway、cwhy（都藏着），输出 chose。
  * 和旧的“解方程天平”（eqscale）的差别：那一台只能在属性面板里改四个数；这一台直接拖。旧的先保留，题目没搬完。 */
 (function (G) {
   'use strict';
@@ -215,6 +217,33 @@
   const setBtn = (x, y, w, label, patch, on, tip) => '<g' + (on ? ' data-pick-set="' + encodeURIComponent(JSON.stringify(patch)) + '" style="cursor:pointer"' : ' opacity="0.4"') + '><title>' + K.esc(tip) + '</title>' +
     K.rect(x, y, w, 26, { fill: '#fff', stroke: on ? 'var(--blue)' : '#8a94a8', r: 8, w: 1.6 }) + K.text(x + w / 2, y + 17, label, { size: 12, weight: 700 }) + '</g>';
 
+  // ---- 比一比（cmp）：解出来以后选一种做法、一个理由，记进研究本（没有标准答案）----
+  const RS = K.research, CARD_H = 412, CMP_Y = CARD_H - 28;   // 卡片 412 高，里面画图的地方少一个 28 高的标题栏：比一比画在原来的图下面
+  const CWAYS = '线段图|方程（天平）|两架天平|分步算式', CWHYS = '只设一个 x，几个人都一样写|画得出来，看得见|步数最少|不用先想谁多谁少';
+  function cmpOf(p) {
+    if (!p.cmp) return null;
+    const s = st(p), sol = solvedOf(s), ways = String(p.cways || CWAYS).split('|').slice(0, 5), whys = String(p.cwhys || CWHYS).split('|').slice(0, 5), can = sol !== null;
+    const way = can ? clamp(+p.cway || 0, 0, ways.length) : 0, why = can ? clamp(+p.cwhy || 0, 0, whys.length) : 0, chose = way > 0 && why > 0;
+    const book = (can ? [{ say: '解出来了：x = ' + sol }] : []).concat(chose ? [{ say: '我选“' + ways[way - 1] + '”，因为' + whys[why - 1] }] : []);
+    return { sol, ways, whys, can, way, why, chose, book, q: String(p.cq || '哪种做法最容易接着用？') };
+  }
+  // 一排按钮放不下就换行：返回 [[选项, x, 第几行], …] 和行数
+  const lay = (opts) => { let x = 0, r = 0; const out = opts.map((o) => { const w = RS.tw(o) + 22; if (x && 48 + x + w > W - 10) { x = 0; r++; } const it = [o, 48 + x, r, w]; x += w + 6; return it; }); return { out, rows: r + 1 }; };
+  const cmpH = (C) => 44 + (lay(C.ways).rows + lay(C.whys).rows) * 32 + RS.bookH(C.book) + 8;
+  function drawCmp(C, y) {
+    let h = K.line(10, y + 2, W - 10, y + 2, { w: 1, stroke: '#c9d3e3' }) + K.text(16, y + 20, '⚖️ 比一比：' + C.q, { size: 13, weight: 700, anchor: 'start' });
+    const say = !C.can ? '先在天平上解出来，再选：你觉得哪种做法最容易接着用？' : C.chose ? '记进研究本了。选哪种都行，换一个也可以。' : '你选哪种？为什么？选哪种都行，说出理由。';
+    h += '<g data-cmp-say="1">' + K.text(16, y + 38, say, { size: 12, anchor: 'start', fill: 'var(--blue)', weight: 700 }) + '</g>';
+    let yy = y + 48;
+    [['我选', C.ways, 'cway', C.way], ['因为', C.whys, 'cwhy', C.why]].forEach(([lab, opts, key, cur]) => {
+      const L = lay(opts);
+      h += K.text(16, yy + 17, lab, { size: 12, weight: 700, anchor: 'start' });
+      L.out.forEach(([o, x, r, w], i) => { h += '<g data-cmp="' + key + (i + 1) + '">' + RS.btn(x, yy + r * 32, w, o, { [key]: i + 1 }, C.can, C.can ? o : '先在天平上解出来才能选', cur === i + 1) + '</g>'; });
+      yy += L.rows * 32;
+    });
+    return h + RS.drawBook(yy + 6, C.book, '研究本（解出来、选了做法和理由，就记一条）');
+  }
+
   function draw(c) {
     const p = c.props, s = st(p), g = geo(s), ok = balanced(s), sol = solvedOf(s);
     let h = '';
@@ -285,6 +314,7 @@
       h += K.text(W - 140, 52 + i * 22, eqText(rs), { size: eqText(rs).length > 18 ? 9 : eqText(rs).length > 15 ? 10 : 12, weight: i === Math.min(log.length, 8) - 1 ? 700 : 400, fill: good ? 'var(--ink)' : 'var(--bad)' }) +
         K.text(W - 82, 52 + i * 22, good ? '✓' : '✗', { size: 12, weight: 700, fill: good ? 'var(--good)' : 'var(--bad)' });
     });
+    const C = cmpOf(p); if (C) h += drawCmp(C, CMP_Y);
     return h;
   }
 
@@ -348,6 +378,11 @@
           // 袋子（括号）和切开的盒子（分数系数）：出题人摆，孩子在卡片上点袋子打开、点“两边都 × 几”
           bags: I(0, BAGMAX, 0, '左盘：几个袋子（括号）', { hidden: true }), bx: I(0, 3, 1, '每袋里几个盒子', { hidden: true }), bc: I(0, 30, 0, '每袋里几个砝码', { hidden: true }),
           cut: I(1, CUTMAX, 1, '切开的盒子：一个盒子切成几块', { hidden: true }), lp: I(0, PMAX, 0, '左盘：几块切开的盒子', { hidden: true }),
+          // 比一比（解法图鉴的追问）：出题人打开；孩子在卡片上点“我选”“因为”
+          cmp: { type: 'bool', label: '比一比：解出来以后选一种做法、说理由（记进研究本）', default: false, write: true, hidden: true },
+          cq: { type: 'text', label: '比一比：问的是什么', default: '', write: true, hidden: true },
+          cways: { type: 'text', label: '比一比：能选的做法（|隔开，空着用默认）', default: '', write: true, hidden: true }, cwhys: { type: 'text', label: '比一比：能选的理由（|隔开，空着用默认）', default: '', write: true, hidden: true },
+          cway: I(0, 5, 0, '比一比：选了第几种做法', { hidden: true }), cwhy: I(0, 5, 0, '比一比：选了第几个理由', { hidden: true }),
         },
         outputs: {
           solved: { dim: null, kind: 'num', label: '盒子的重量（解出来以后才有）' },
@@ -358,15 +393,17 @@
           eq: { dim: null, kind: 'eqn', label: '方程（左 = 右）' },
           bagn: { dim: null, kind: 'num', label: '左盘还有几个袋子（括号）' },
           pcs: { dim: null, kind: 'num', label: '左盘还有几块切开的盒子' },
+          chose: { dim: null, kind: 'num', label: '比一比：选了做法和理由（1 是，0 否）' }, cway: { dim: null, kind: 'num', label: '比一比：选了第几种做法' },
         },
         icon: () => K.line(10, 14, 54, 14, { w: 2.5 }) + K.line(32, 14, 32, 36, { w: 2 }) + K.rect(12, 16, 12, 10, { fill: '#f5c26b', stroke: 'var(--ink)', w: 1.5 }) + K.rect(42, 18, 8, 8, { fill: '#9fb7d9', stroke: 'var(--ink)', w: 1.2 }) + K.line(16, 36, 48, 36, { w: 3 }),
-        size: () => [W, 412],
+        size: (e) => { const C = e && e.props ? cmpOf(Object.assign(U.defaultProps(U.types.balancebench, {}), e.props)) : null; return [W, CARD_H + (C ? cmpH(C) : 0)]; },
         grips,
         compute: (c) => {
           const s = st(c.props), sol = solvedOf(s), X = U.Poly.variable('x'), C = (n) => U.Poly.const(Q(n));
           const o = { stage: num(stageOf(s)), okn: num(balanced(s) ? 1 : 0), lbal: num(balanced(s) ? s.lx : 0), moves: num(Math.max(0, parseLog(c.props.steps).length - 1)),
             eq: U.val('eqn', U.Eqn.make(U.Poly.add(U.Poly.mul(U.Poly.const(Q.add(Q(s.lx + s.bags * s.bx), Q(s.lp, s.cut))), X), C(s.lc + s.bags * s.bc)), U.Poly.add(U.Poly.mul(C(s.rx), X), C(s.rc)), '=')),
             bagn: num(s.bags), pcs: num(s.lp) };
+          const cm = cmpOf(c.props); if (cm) { o.chose = num(cm.chose ? 1 : 0); o.cway = num(cm.way); }
           if (sol !== null) o.solved = num(sol);
           return o;
         },

@@ -75,6 +75,28 @@ const path = require('path');
   await p.locator('#left [data-bridge][data-pid="gal-hc-br-eq"]').click(); await quiet();
   H.ok(await pid() === 'gal-hc-br-eq', '点桥：进的是“左盘的 6 是线段图上的什么”');
 
+  console.log('4b. 第三页的追问：三个人，哪种做法最容易接着用？');
+  await galOpen('sum-diff');
+  H.ok(await p.locator('#left .lock[data-galask]').count() === 1 && /三个人/.test(await p.locator('#left .lock[data-galask]').textContent()), '第三页有追问，点亮 2 格时锁着');
+  await p.locator('#left .lock[data-galask]').click(); await p.waitForTimeout(150);
+  H.ok(/先点亮 3 种做法（现在 2 种）/.test(await p.locator('body').textContent()), '点锁着的追问：说要先点亮 3 种做法（现在 2 种）');
+  await fin('gal-hc-fill');
+  H.ok(await p.locator('#left .lock[data-galask]').count() === 0 && await p.locator('#left [data-galask][data-pid="gal-hc-3"]').count() === 1, '点亮 3 格：追问打开了');
+  await p.locator('#left [data-galask][data-pid="gal-hc-3"]').click(); await quiet();
+  H.ok(await pid() === 'gal-hc-3', '打开的是追问题（三个人）');
+  const cmpBtn = (k) => p.locator('.card svg.bdy [data-cmp="' + k + '"] > g');
+  H.ok(/先在天平上解出来/.test(await H.text()) && await cmpBtn('cway1').getAttribute('data-off') === '1', '卡片最下面“比一比”：先解出来才能选（按钮是灰的）');
+  await btn('两边各拿走 1 个砝码', 12); await btn('两边都平分成 3 份');
+  H.ok(await outOf('balancebench', 'solved') === '6' && await H.done('solve'), '拿走 12 个砝码、平分成 3 份：x = 6（丙 6、乙 9、甲 15）');
+  H.ok(/研究本/.test(await H.text()) && /解出来了：x = 6/.test(await H.text()), '研究本记一条：解出来了 x = 6');
+  await H.click(p.locator('.card svg.bdy [data-cmp="cway2"] [data-pick-set]')); await p.waitForTimeout(150);
+  H.ok(await outOf('balancebench', 'chose') === '0', '只选了做法，还没说理由');
+  await H.click(p.locator('.card svg.bdy [data-cmp="cwhy1"] [data-pick-set]')); await p.waitForTimeout(200);
+  H.ok(await outOf('balancebench', 'chose') === '1' && await H.done('pick') && /我选“方程（天平）”，因为只设一个 x，几个人都一样写/.test(await H.text()), '选做法、选理由：记进研究本（里程碑）');
+  await H.click(p.locator('.card svg.bdy [data-cmp="cway1"] [data-pick-set]')); await H.click(p.locator('.card svg.bdy [data-cmp="cwhy2"] [data-pick-set]')); await p.waitForTimeout(200);
+  H.ok(/我选“线段图”，因为画得出来，看得见/.test(await H.text()), '换一个做法、理由也可以：研究本跟着改（没有标准答案）');
+  await p.locator('.card').first().scrollIntoViewIfNeeded(); await shot('ask-three');
+
   console.log('5. 6.14 春游：分几组、哪天去');
   await H.open('pr-trip-group');
   H.ok(await p.locator('.card').count() >= 2 && await p.evaluate(() => new Set(Object.values(UI.S.scene.entities).map((e) => e.type)).size) === 2, '台面上两台操作台');

@@ -747,6 +747,7 @@ html[data-lowgrade="on"] #leftbody .step .hint.now { font-size: 15px; }
 .pg-check { margin: 6px 0; font-weight: 700; padding: 4px 8px; border-radius: 8px; }
 .pg-check.good { color: var(--msg-good-ink); background: var(--msg-good-bg); }
 .pg-check.bad { color: var(--msg-bad-ink); background: var(--msg-bad-bg); }
+.pg-allc { margin: 6px 0; padding: 4px 8px; border-radius: 8px; border: 1px solid var(--line); font-weight: 700; }
 .ask-chips { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0; }
 .ask-saved { color: var(--ok-ink); align-self: center; }
 .mt-grp { display: flex; align-items: center; justify-content: space-between; }

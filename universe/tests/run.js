@@ -4536,7 +4536,7 @@ console.log('解法图鉴第三页、第一页追问、6.14 春游（problems/zz
     const lit = (ids) => (pid) => (ids.includes(pid) ? 1 : 0);
     eq(U.Gallery.status('chick-rabbit', lit(['sw-8-26', 'gal-cr-eq'])).asks[0].open, false);
     const st = U.Gallery.status('chick-rabbit', lit(['sw-8-26', 'gal-cr-eq', 'gal-cr-area'])); eq(st.lit, 3); eq(st.asks.map((a) => [a.pid, a.open]), [['gal-cr-100', true]]);
-    eq(U.Gallery.status('sum-diff', lit([])).asks, []);
+    eq(U.Gallery.status('sum-diff', lit([])).asks.map((a) => [a.pid, a.open]), [['gal-hc-3', false]]);   // 2026-11-29 起第三页也有追问题（gal-hc-3），点亮 3 格才打开
   });
   t('换一换“比一比”：每换一下算一步，凑到记一次；凑到前一次之后再换不重复记；从头再来清零；走两架天平的加上天平上的步数', () => {
     const s = W.blank(), id = W.add(s, 'swapbench', 0, 0, { n: 100, k: 0, target: 316, la: 2, lb: 4, adj: 'R', cmp: true }), SB = U.SwapBench;
@@ -4815,6 +4815,31 @@ console.log('小尾巴 T1（2026-11-29）：拖过档、天平不过横梁、低
     eq(['t', 'gap', 'sa', 'sb'].map((k) => Q.show(D[id].out[k].data)), ['5/2', '0', '50', '40']);
     eq(U.types.travelbench.props.t.type, 'int'); truthy(U.types.travelbench.props.half.hidden);
     const s2 = W.blank(), id2 = W.add(s2, 'travelbench', 0, 0, Object.assign({}, p, { t: 3 })); eq(Q.show(W.evaluate(s2)[id2].out.t.data), '3');
+  });
+}
+{
+  console.log('小尾巴（2026-11-29，T3）：操场“找出所有”数出一共几种、天平的“比一比”');
+  t('操场·找出所有：一共几种是真算出来的（和随机题找全同一套）；开场那一种不算；找到的和范围对得上', () => {
+    const P = U.Play, props = P.defaults('groupbench');
+    const A = P.allWays({ v: 1, type: 'groupbench', props, goal: { kind: 'all', port: 'r', value: 3, k: 2 } });   // 17 个每份几个，余 3：每份 7 个、14 个
+    eq(A.n, 2); truthy(/每份几个」1 到 20/.test(A.range));
+    const keys = Object.keys(A.keys).map((k) => JSON.parse(k).g).sort((a, b) => a - b); eq(keys, [7, 14]);
+    eq(P.allFound({ v: 1, type: 'groupbench', props, goal: { kind: 'all', port: 'r', value: 3, k: 2 } }, { [P.wayKey('groupbench', Object.assign({}, U.defaultProps(U.types.groupbench, props), { g: 7 }))]: 1 }).got, 1);
+    // 开场就等于目标：开场那一种不算进一共
+    const B = P.allWays({ v: 1, type: 'groupbench', props: Object.assign({}, props, { g: 7 }), goal: { kind: 'all', port: 'r', value: 3, k: 2 } }); eq(B.n, 1);
+    // 线段图：一段的长不封顶，只在开场的数附近数（范围写清楚）
+    const T = P.allWays({ v: 1, type: 'tapebench', props: P.defaults('tapebench'), goal: { kind: 'all', port: 'sum', value: 25, k: 2 } }); truthy(T && T.n >= 2 && /一段有多长」1 到 35/.test(T.range));
+    // 数不过来的（台上没有能改的整数）：null，界面如实说数不过来
+    eq(U.Quiz.findAll('chancebench', P.defaults('chancebench'), 'n', 1), null);
+  });
+  t('天平“比一比”：解出来以前不能选；解出来以后选做法和理由，chose 才是 1，研究本记一条；卡片跟着变高', () => {
+    const s = W.blank(), id = W.add(s, 'balancebench', 0, 0, { lx: 3, lc: 12, rx: 0, rc: 30, x0: 6, cmp: true }), out = (k) => { const v = W.evaluate(s)[id].out[k]; return v ? Q.num(v.data) : null; };
+    const set = (k, v) => W.act(s, { t: 'set', id, k, v });
+    const h0 = U.types.balancebench.size(s.entities[id])[1]; truthy(h0 > 412);
+    set('cway', 1); set('cwhy', 1); eq(out('chose'), 0);   // 还没解出来：选了也不算
+    set('lc', 0); set('rc', 18); set('lx', 1); set('rc', 6); eq(out('solved'), 6); eq(out('chose'), 1); eq(out('cway'), 1);
+    truthy(U.types.balancebench.size(s.entities[id])[1] > h0);   // 研究本多了几条
+    eq(U.types.balancebench.size({ props: U.defaultProps(U.types.balancebench, {}) })[1], 412);   // 没开比一比：和以前一样
   });
 }
 console.log('\n' + pass + ' 通过，' + fail + ' 失败');
