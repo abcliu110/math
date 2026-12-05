@@ -250,7 +250,7 @@
     Ev.ctx = { pid: p.id, mode: S.mode }; Ev.push('start', {});
     S.D = W.evaluate(S.scene); UI.Stage.fit(); S.glow = glowOf();
     refresh(); UI.Panels.renderShelf();
-    say(S.mode === 'exam' ? '考试：没有提示，搭好后点「交卷」' : '练习：跟着左边的步骤做，下一步要的器材会发光', '', 4200);
+    say(S.mode === 'exam' ? '考试：没有提示，搭好后点「交卷」' : (G.document.body.classList.contains('rail-l') ? '练习：点左边的「› 步骤」看每一步，下一步要的器材会发光' : '练习：跟着左边的步骤做，下一步要的器材会发光'), '', 4200);
   }
   // 随机出题：在这个操作台上现出一道（种子每次不一样）
   function openQuiz(type, level) {

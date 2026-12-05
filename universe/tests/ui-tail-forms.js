@@ -124,6 +124,17 @@ const ok = (c, m) => { if (c) { pass++; console.log('  ok   ' + m); } else { fai
       ok(await same4('1,3,0,1,8'), '1024×768：线段图左端往右拖 2 格（把手小了也拖得到），另外三块跟着变');
     }
     if (id === 'ef4-bracket-14') await shot('t2-1024-bracket.png');
+    // 2026-12：1024 宽时左栏也自动收成窄条（写「› 步骤」），台面宽了，缩放从约 0.51 到约 0.6
+    const lr = await p.evaluate(() => ({ on: document.body.classList.contains('rail-l'), t: document.getElementById('lrail').textContent }));
+    ok(lr.on && /步骤/.test(lr.t) && r.z >= 0.58, id + '：左栏自动收成窄条「' + lr.t + '」，缩放 ' + r.z.toFixed(2) + ' ≥ 0.58');
+  }
+  {
+    // 点窄条能展开步骤（记下偏好，之后不再自动收），再点收回去；这里清掉偏好，不影响后面
+    await p.click('#lrail'); await p.waitForTimeout(300);
+    const st = await p.evaluate(() => ({ on: document.body.classList.contains('rail-l'), steps: getComputedStyle(document.querySelector('#left')).width }));
+    ok(!st.on && parseFloat(st.steps) > 200, '1024×768：点「› 步骤」窄条，左栏展开（宽 ' + st.steps + '）');
+    await p.evaluate(() => { try { localStorage.removeItem('universe.chrome'); } catch (e) { /* */ } });
+    await p.reload(); await p.waitForTimeout(500);
   }
   console.log('   更矮的窗口：放不下就上下滚，做的那台和步骤栏同时看得见');
   await p.setViewportSize({ width: 1024, height: 560 }); await p.waitForTimeout(300);
