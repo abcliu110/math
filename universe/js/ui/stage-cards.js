@@ -58,7 +58,9 @@
     try { body = SG.isWsDef(e.type) ? SG.wsBody(e, g.w, cH) : fitBody(d.draw(c), g.w) + gripsSvg(d, c); } catch (x) { body = K.text(g.w / 2, cH / 2, '画不出来', { fill: 'var(--bad)' }); }
     // 工作区的标题步数只数学生做的步骤（和下面的步骤清单是同一批）
     try { badge = SG.isWsDef(e.type) ? (SG.wsSteps(e).length ? SG.wsSteps(e).length + ' 步' : '') : d.badge ? d.badge(c) : ''; } catch (x) { badge = ''; }
-    let h = '<div class="card' + (S.sel === e.id ? ' sel' : '') + '" data-id="' + e.id + '" style="left:' + g.x + 'px;top:' + g.y + 'px;width:' + g.w + 'px;height:' + g.h + 'px">';
+    // 联动组“放大一台”时的小图（stage-forms.js 的 thumbOf）：CSS 缩小，只能看，点一下换它放大
+    const th = SG.thumbOf ? SG.thumbOf(e.id) : 0;
+    let h = '<div class="card' + (S.sel === e.id ? ' sel' : '') + (th ? ' thumb' : '') + '" data-id="' + e.id + '"' + (th ? ' title="点一下放大这一台"' : '') + ' style="left:' + g.x + 'px;top:' + g.y + 'px;width:' + g.w + 'px;height:' + g.h + 'px' + (th ? ';transform:scale(' + th + ');transform-origin:0 0' : '') + '">';
     // 器材自己画交互、又有要填的属性（先猜、写例子）时，标题栏放一个入口，点一下打开属性面板（不用靠双击发现）
     const fillable = d.compactPorts && !d.grips && Object.keys(d.props).some((k) => d.props[k].write && !d.props[k].hidden && !(D[e.id] && D[e.id].driven[k]));
     const chip = fillable ? '<span class="gchip' + (c.masked ? ' ask' : '') + '" data-card-insp="' + e.id + '">' + (c.masked ? '✎ 先猜' : '✎ 填写') + '</span>' : '';

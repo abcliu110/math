@@ -105,28 +105,37 @@ const ok = (c, m) => { if (c) { pass++; console.log('  ok   ' + m); } else { fai
   await press('b', '两边各拿走 1 个砝码');
   { const rows = await balRows(); ok(rows.length === 2 && rows[0] === '3x + 2 = x + 8' && rows[1] === '3x + 1 = x + 7', 'bn-move-x 做一步：第一行还是开场，第二行是 3x + 1 = x + 7'); }
 
-  console.log('3. 1024×768：四种样子一屏放下');
+  console.log('3. 1024×768：四种样子一屏放下，放大一台');
   await p.setViewportSize({ width: 1024, height: 768 }); await p.waitForTimeout(300);
   for (const id of ['ef4-2x3-11', 'ef4-x5-12', 'ef4-3x2-x10', 'ef4-bracket-14']) {
     await open(id);
     const r = await p.evaluate(() => {
       const gl = UI.StageCtx.groupLayout, sr = UI.StageCtx.stageEl.getBoundingClientRect();
       const cards = [...document.querySelectorAll('.card')].map((c) => c.getBoundingClientRect());
-      const grips = [...document.querySelectorAll('.card svg.bdy [data-grip]')].map((g) => { const r = g.getBoundingClientRect(); return Math.min(r.width, r.height); });
-      return { fits: !!(gl && gl.fits), scroll: !!UI.StageCtx.groupScroll, n: cards.length, inside: cards.every((c) => c.left >= sr.left - 1 && c.right <= sr.right + 1 && c.top >= sr.top - 1 && c.bottom <= sr.bottom + 1), minGrip: Math.min.apply(null, grips), z: gl ? gl.z : 0 };
+      // 把手只量放大的那台（小图只能看，点一下换它放大）
+      const grips = [...document.querySelectorAll('.card:not(.thumb) svg.bdy [data-grip]')].map((g) => { const r = g.getBoundingClientRect(); return Math.min(r.width, r.height); });
+      return { fits: !!(gl && gl.fits), scroll: !!UI.StageCtx.groupScroll, n: cards.length, thumbs: document.querySelectorAll('.card.thumb').length, big: gl && gl.big, inside: cards.every((c) => c.left >= sr.left - 1 && c.right <= sr.right + 1 && c.top >= sr.top - 1 && c.bottom <= sr.bottom + 1), minGrip: grips.length ? Math.min.apply(null, grips) : 99, z: gl ? gl.z : 0 };
     });
-    ok(r.fits && !r.scroll && r.n === 4 && r.inside, id + '：四台一屏放下，不用滚（缩放 ' + r.z.toFixed(2) + '）');
-    ok(r.minGrip >= 14 - 0.5, id + '：最小的把手 ' + r.minGrip.toFixed(1) + ' 像素 ≥ 14');
+    ok(r.fits && !r.scroll && r.n === 4 && r.inside, id + '：四台一屏放下，不用滚');
+    // 2026-12：放大一台（约 0.9 倍），另外三台缩成小图排在右边
+    ok(r.big && r.thumbs === 3 && r.z >= 0.75, id + '：放大一台（缩放 ' + r.z.toFixed(2) + ' ≥ 0.75），另外 ' + r.thumbs + ' 台是小图');
+    ok(r.minGrip >= 14 - 0.5, id + '：放大那台最小的把手 ' + r.minGrip.toFixed(1) + ' 像素 ≥ 14');
     ok(await barClear(), id + '：步骤栏不挡卡片');
     if (id === 'ef4-3x2-x10') {
+      // 点线段图的小图：换它放大，台面上什么都没变
+      const n0 = await p.evaluate(() => UI.S.scene.groups[0].log.length), tid = await idOf('t');
+      const c = await p.evaluate((id) => { const r = document.querySelector('.card[data-id="' + id + '"]').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }, tid);
+      await p.mouse.click(c.x, c.y); await p.waitForTimeout(300);
+      const s = await p.evaluate((id) => ({ big: UI.StageCtx.groupLayout.big, thumb: document.querySelector('.card[data-id="' + id + '"]').classList.contains('thumb'), n: UI.S.scene.groups[0].log.length, z: UI.StageCtx.groupLayout.z }), tid);
+      ok(s.big === tid && !s.thumb && s.n === n0 && s.z >= 0.75, '点线段图的小图：线段图放大（缩放 ' + s.z.toFixed(2) + '），没有多出步子');
       await shot('t2-1024-ef4-3x2-x10.png');
       await dragGrip('t', 'lb', 2 * (await tapeSc()));
-      ok(await same4('1,3,0,1,8'), '1024×768：线段图左端往右拖 2 格（把手小了也拖得到），另外三块跟着变');
+      ok(await same4('1,3,0,1,8'), '1024×768：在放大的线段图上左端往右拖 2 格，另外三块（小图）跟着变');
     }
     if (id === 'ef4-bracket-14') await shot('t2-1024-bracket.png');
-    // 2026-12：1024 宽时左栏也自动收成窄条（写「› 步骤」），台面宽了，缩放从约 0.51 到约 0.6
+    // 1024 宽时左栏也自动收成窄条（写「› 步骤」），台面宽了才放得下“放大一台”
     const lr = await p.evaluate(() => ({ on: document.body.classList.contains('rail-l'), t: document.getElementById('lrail').textContent }));
-    ok(lr.on && /步骤/.test(lr.t) && r.z >= 0.58, id + '：左栏自动收成窄条「' + lr.t + '」，缩放 ' + r.z.toFixed(2) + ' ≥ 0.58');
+    ok(lr.on && /步骤/.test(lr.t), id + '：左栏自动收成窄条「' + lr.t + '」');
   }
   {
     // 点窄条能展开步骤（记下偏好，之后不再自动收），再点收回去；这里清掉偏好，不影响后面

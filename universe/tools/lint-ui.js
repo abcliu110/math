@@ -51,6 +51,7 @@ const COORD_B = /[\/*]\s*\(?\s*(?:[\w$]+\.)*(?:z|zoom|span|unit)\b|(?:^|[^\w$.])
 // 允许的例外：[文件, 原文子串, 原因]。子串命中的那一行不查 U6。
 const COORD_ALLOW = [
   ['js/ui/stage-cards.js', 'Math.round(S.view.z * 100)', '缩放百分比的显示（乘 100），不是坐标换算'],
+  ['js/ui/stage-forms.js', 'bl.za >= pick.z * GL.bigGain', '联动组“放大一台”：比较两种排法的缩放（倍数），不是坐标换算'],
 ];
 
 // 去掉字符串字面量再查 U6（HTML 片段里的 </span> 不是换算）

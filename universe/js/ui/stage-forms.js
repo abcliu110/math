@@ -6,6 +6,9 @@
  *   3. 第一个 z ≥ minZ（LAYOUT.GROUP，最低可读的缩放）的排法就用它，整个放进台面、居中。
  *   3b.（2026-11-29）都不到 minZ：卡片挨紧一点（GROUP.lowGap、左右只留 lowPadX）再试每种排法，取缩放最大的；
  *      只要把手在屏幕上还有 GROUP.gripPx（14）像素（lowZ()），就一屏放下（1024 × 768 的四种样子约 0.51 倍，不用滚）。
+ *   3c.（2026-12）3b 挨紧了缩放还不到 GROUP.bigBelow（0.66），或者 3b 也放不下：改用“放大一台”（bigLayout）：正在做的那台（bigId：孩子点过的，没点过是第一台）按台面能放下的缩放画，
+ *      另外几台缩成小图（屏幕上 GROUP.thumbZ 倍，CSS 缩放），竖着排在右边一列，照样跟着变、照样闪；小图只能看，点一下就换它放大（pickBig）。
+ *      放大的那台缩放 ≥ GROUP.bigMinZ（0.65）、而且是挨紧排法的 bigGain（1.2）倍以上才用；台面窄（左栏展开）时小图缩到 thumbMin（0.25）给它让地方，否则还是 3b（或 4）。1024 × 768 的四种样子：放大的那台约 0.9 倍（以前四台都约 0.6 倍）。
  *   4. 还放不下：不再缩小，改成“一屏放不下，上下滚”：选列数最多、只按宽算也 ≥ minZ 的排法（都不行就上下排），
  *      缩放就用 minZ（反正要滚，一屏看到的最多；窗口窄到连 minZ 都放不下一列时按宽算），卡片从顶上排下去；滚轮上下滚台面（Ctrl + 滚轮照旧缩放）。
  *      做完一步，做的那台（log 最后一步的 by）有一部分滚出了可用区域，就滚到它整个看得见（revealCard）：做的那台和步骤栏同时看得见。
@@ -65,6 +68,32 @@
   const sigOf = (es, R) => es.map((e) => { const g = SG.geom(e); return e.id + ':' + g.w + 'x' + g.h; }).join(',') + '|' + Math.round(R.r.width) + 'x' + Math.round(R.r.height);
   // 挨紧一点也一屏放下时，缩放最低到几：把手（L.GRIP：半径 + 四周可点的范围）在屏幕上还有 GROUP.gripPx 像素
   const lowZ = () => Math.max(GL.lowMinZ, GL.gripPx / (2 * (L.GRIP.r + L.GRIP.pad)));
+  // 放大哪一台：孩子点过的小图（记在 SG.groupBig = { gid, pid, id }，会话里的界面状态，换题、换组就失效），没点过是组里第一台
+  function bigId(g) { const b = SG.groupBig, pid = UI.S.problem && UI.S.problem.id; return b && b.gid === g.id && b.pid === pid && g.members.includes(b.id) ? b.id : g.members[0]; }
+  // “放大一台”的排法（3c）：返回 { pos: 每台的屏幕位置, za: 放大那台的缩放, t: 小图的屏幕倍数 }，放不下（za < GROUP.bigMinZ）返回 null
+  function bigLayout(es, act, R) {
+    const big = es.find((e) => e.id === act), rest = es.filter((e) => e !== big); if (!big || !rest.length) return null;
+    const gb = SG.geom(big), gs = rest.map((e) => SG.geom(e)), sumH = gs.reduce((a, g) => a + g.h, 0), maxW = Math.max.apply(null, gs.map((g) => g.w));
+    // 小图最大 thumbZ 倍；台面窄（左栏展开着）时缩小到放大那台能有 minZ，但不小于 thumbMin
+    const t = Math.max(GL.thumbMin, Math.min(GL.thumbZ, (R.h - GL.thumbGap * (rest.length - 1)) / sumH, (R.w - GL.gap - GL.minZ * gb.w) / maxW)), colW = maxW * t, colH = sumH * t + GL.thumbGap * (rest.length - 1);
+    const za = Math.min(GL.maxZ, (R.w - colW - GL.gap) / gb.w, R.h / gb.h);
+    if (za < GL.bigMinZ || colH > R.h + 1) return null;
+    const total = gb.w * za + GL.gap + colW, left = (R.r.width - total) / 2, pos = {};
+    pos[big.id] = { x: left, y: R.top + (R.h - gb.h * za) / 2 };
+    let y = R.top + (R.h - colH) / 2;
+    rest.forEach((e, i) => { pos[e.id] = { x: left + gb.w * za + GL.gap + (colW - gs[i].w * t) / 2, y }; y += gs[i].h * t + GL.thumbGap; });
+    return { pos, za, t };
+  }
+  // 小图：组里不是放大的那台，CSS 缩放多少（相对台面缩放）；不是小图返回 0（stage-cards.js 画卡片时用）
+  function thumbOf(id) {
+    const gl = SG.groupLayout; if (!gl || !gl.big || id === gl.big) return 0;
+    const g = UI.benchGroup(); return g && g.members.includes(id) ? UI.Space.stageDelta(gl.t, UI.S.view.z) : 0;
+  }
+  // 点小图：换它放大，重新排
+  function pickBig(id) {
+    const g = UI.benchGroup(); if (!g || !g.members.includes(id)) return;
+    SG.groupBig = { gid: g.id, pid: UI.S.problem && UI.S.problem.id, id }; UI.S.viewAuto = true; fitGroup({}); SG.render();
+  }
   // o.keep：保留“上下滚”时滚到的位置（卡片尺寸变了再排一次时用）
   function fitGroup(o) {
     const S = UI.S, g = UI.benchGroup(); if (!g) return false;
@@ -76,6 +105,7 @@
       if (pick) break;
       if (zw >= GL.minZ && (!over || (over.a.cols === cols && a.W < over.a.W))) over = { a, z: GL.minZ };   // 反正要滚：用最低可读的缩放，一屏看到的最多
     }
+    const first = !!pick;
     // 第二轮（2026-11-29）：到 minZ 放不下（1024 × 768 的四种样子），卡片挨紧一点（lowGap、左右只留 lowPadX）再试每种排法，
     //   缩放最大的那种只要不低于 lowZ()（把手还有 gripPx 像素）就一屏放下，不用滚
     if (!pick) {
@@ -83,6 +113,17 @@
       for (const [cols, order] of candidates(es)) {
         const a = arrange(order, cols, GL.lowGap), z = Math.min(GL.maxZ, w / a.W, R.h / a.H);
         if (z >= zl && (!pick || z > pick.z)) pick = { a, z };
+      }
+    }
+    // 放大一台（3c，2026-12）：挨紧了也只有不到 GROUP.bigBelow 倍（字看不清），就放大正在做的那台，其余缩成小图
+    if (!first && (!pick || pick.z < GL.bigBelow)) {
+      const bl = bigLayout(es, bigId(g), R);
+      // 放大的那台要比四台一样大时明显大（bigGain 倍）才值得；本来要上下滚（pick 为空）时，要不小于上下滚的缩放 minZ
+      if (bl && (pick ? bl.za >= pick.z * GL.bigGain : bl.za >= GL.minZ)) {
+        for (const e of es) { e.x = bl.pos[e.id].x / bl.za; e.y = bl.pos[e.id].y / bl.za; }
+        S.view = { x: 0, y: 0, z: bl.za }; SG.groupScroll = null;
+        SG.groupLayout = { cols: 0, fits: true, z: bl.za, big: bigId(g), t: bl.t }; SG.groupSig = sigOf(es, R); SG.groupLogN = g.log.length;
+        return true;
       }
     }
     const fits = !!pick;
@@ -130,7 +171,7 @@
   // 一屏放不下、要上下滚时（窗口窄），步骤栏浮在卡片上会挡住正在看的那张：收成一行，只写最近一步
   function stepBarHtml(S, g) {
     const mini = !!(SG.groupLayout && !SG.groupLayout.fits), log = g.log || [], from = Math.max(0, log.length - (mini ? 1 : GL.steps));
-    let h = '<div class="stepbar' + (mini ? ' mini' : '') + '" data-stepbar="' + K.esc(g.id) + '"' + (mini ? '' : ' style="height:' + GL.barH + 'px"') + '><div class="sbh">步骤：' + g.members.length + ' 台说的是同一个等式，在哪一台做一步，其他台跟着做同一步</div>';
+    let h = '<div class="stepbar' + (mini ? ' mini' : '') + '" data-stepbar="' + K.esc(g.id) + '"' + (mini ? '' : ' style="height:' + GL.barH + 'px"') + '><div class="sbh">步骤：' + g.members.length + ' 台说的是同一个等式，在哪一台做一步，其他台跟着做同一步' + (SG.groupLayout && SG.groupLayout.big ? '；点右边的小图，换那一台放大' : '') + '</div>';
     if (!log.length) h += '<div class="sbr">还没做步子：在任意一台上做一步试试。</div>';
     for (let i = from; i < log.length; i++) {
       const s = log[i], bad = s.rule === 'balance.lone' || s.rule === 'balance.move';
@@ -149,5 +190,5 @@
     if (html) el.style.bottom = UI.Layout.bottomReserve(SG.stageEl, GL.barGap) + 'px';
   }
 
-  Object.assign(SG, { flashOf, fitGroup, keepGroup, scrollGroup, renderStepBars, groupScroll: null });
+  Object.assign(SG, { flashOf, fitGroup, keepGroup, scrollGroup, renderStepBars, thumbOf, pickBig, groupScroll: null, groupBig: null });
 })(window);

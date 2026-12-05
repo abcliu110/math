@@ -58,7 +58,9 @@ const ok = (c, m) => { if (c) { pass++; console.log('  ok   ' + m); } else { fai
   const cardText = async (role) => p.evaluate((id) => document.querySelector('.card[data-id="' + id + '"] svg.bdy').textContent, await idOf(role));
   // 联动组的台面：口的 DOM、卡片在屏幕上的缩放（svg 屏幕宽 / 画布宽）、步骤栏每一行、闪动的元素
   const ports = () => p.evaluate(() => document.querySelectorAll('.card .port, .card .pl, .pill').length);
-  const scales = () => p.evaluate(() => [...document.querySelectorAll('.card svg.bdy')].map((sv) => sv.getBoundingClientRect().width / +sv.getAttribute('width')));
+  const scales = () => p.evaluate(() => [...document.querySelectorAll('.card:not(.thumb) svg.bdy')].map((sv) => sv.getBoundingClientRect().width / +sv.getAttribute('width')));
+  // 放大一台时（2026-12）的小图：屏幕上相对原尺寸的倍数
+  const thumbs = () => p.evaluate(() => [...document.querySelectorAll('.card.thumb svg.bdy')].map((sv) => sv.getBoundingClientRect().width / +sv.getAttribute('width')));
   const minZ = () => p.evaluate(() => UI.LAYOUT.GROUP.minZ);
   const barRows = () => p.evaluate(() => [...document.querySelectorAll('.stepbar .sbr')].map((x) => (x.classList.contains('lone') ? '!' : '') + x.textContent));
   const flashIn = async (role) => p.evaluate((id) => document.querySelectorAll('.card[data-id="' + id + '"] [data-flash]').length, await idOf(role));
@@ -155,8 +157,9 @@ const ok = (c, m) => { if (c) { pass++; console.log('  ok   ' + m); } else { fai
   await p.setViewportSize({ width: 1024, height: 768 }); await p.waitForTimeout(300);
   for (const id of ['ef-2x3-11', 'ef-3x2-x10', 'ef-x5-12']) {
     await open(id);
-    const z = await scales(), mz = await p.evaluate(() => { const L = UI.LAYOUT, G = L.GROUP, gl = UI.StageCtx.groupLayout; return gl && gl.fits && gl.z < G.minZ ? Math.max(G.lowMinZ, G.gripPx / (2 * (L.GRIP.r + L.GRIP.pad))) : G.minZ; });
-    ok(z.length === 2 && z.every((v) => v >= mz - 1e-6) && await ports() === 0, id + '：1024×768 卡片缩放 ' + z.map((v) => v.toFixed(2)).join('、') + ' ≥ ' + mz.toFixed(2) + '，没有口');
+    const z = await scales(), mz = await p.evaluate(() => { const L = UI.LAYOUT, G = L.GROUP, gl = UI.StageCtx.groupLayout; return gl && gl.big ? G.bigMinZ : gl && gl.fits && gl.z < G.minZ ? Math.max(G.lowMinZ, G.gripPx / (2 * (L.GRIP.r + L.GRIP.pad))) : G.minZ; });
+    const th = await thumbs();
+    ok(z.length + th.length === 2 && z.every((v) => v >= mz - 1e-6) && await ports() === 0, id + '：1024×768 卡片缩放 ' + z.map((v) => v.toFixed(2)).join('、') + ' ≥ ' + mz.toFixed(2) + '，没有口');
     await shot('forms-b3-' + id + '-1024.png');
   }
   ok(await p.evaluate(() => !UI.S.inspOpen), '全程没有打开属性面板');

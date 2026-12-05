@@ -57,7 +57,9 @@ const ok = (c, m) => { if (c) { pass++; console.log('  ok   ' + m); } else { fai
     await p.mouse.move(g.x, g.y); await p.mouse.down(); await p.mouse.move((g.x + x1) / 2, (g.y + y1) / 2, { steps: 6 }); await p.mouse.move(x1, y1, { steps: 6 });
     await p.mouse.up(); await p.waitForTimeout(300);
   };
-  const scales = () => p.evaluate(() => [...document.querySelectorAll('.card svg.bdy')].map((sv) => sv.getBoundingClientRect().width / +sv.getAttribute('width')));
+  const scales = () => p.evaluate(() => [...document.querySelectorAll('.card:not(.thumb) svg.bdy')].map((sv) => sv.getBoundingClientRect().width / +sv.getAttribute('width')));
+  // 放大一台时（2026-12）的小图：屏幕上相对原尺寸的倍数
+  const thumbs = () => p.evaluate(() => [...document.querySelectorAll('.card.thumb svg.bdy')].map((sv) => sv.getBoundingClientRect().width / +sv.getAttribute('width')));
   const minZ = () => p.evaluate(() => UI.LAYOUT.GROUP.minZ);
   // 步骤栏和每张卡片（在屏幕上能看到的部分）不重叠
   const barClear = () => p.evaluate(() => {
@@ -154,7 +156,7 @@ const ok = (c, m) => { if (c) { pass++; console.log('  ok   ' + m); } else { fai
   await p.locator('#dlg .it[data-pid="ef4-2x3-11"]').click(); await p.waitForTimeout(400);
   await settleIntro();
   // 2026-11-29：1024 宽到 minZ 放不下时挨紧一点一屏放下，缩放下限是把手还有 14 像素（stage-forms.js 的第二轮）
-  { const z = await scales(), m = await p.evaluate(() => { const L = UI.LAYOUT, G = L.GROUP, gl = UI.StageCtx.groupLayout; return gl && gl.fits && gl.z < G.minZ ? Math.max(G.lowMinZ, G.gripPx / (2 * (L.GRIP.r + L.GRIP.pad))) : G.minZ; }); ok(await p.evaluate(() => UI.S.problem.id) === 'ef4-2x3-11' && z.length === 4 && z.every((v) => v >= m - 1e-6), '1024×768 四块题：卡片缩放 ' + z.map((v) => v.toFixed(2)).join('、') + ' ≥ ' + m.toFixed(2)); }
+  { const z = await scales(), m = await p.evaluate(() => { const L = UI.LAYOUT, G = L.GROUP, gl = UI.StageCtx.groupLayout; return gl && gl.big ? G.bigMinZ : gl && gl.fits && gl.z < G.minZ ? Math.max(G.lowMinZ, G.gripPx / (2 * (L.GRIP.r + L.GRIP.pad))) : G.minZ; }); const th = await thumbs(); ok(await p.evaluate(() => UI.S.problem.id) === 'ef4-2x3-11' && z.length + th.length === 4 && z.every((v) => v >= m - 1e-6) && th.every((v) => v >= 0.25 - 0.01 && v <= 0.42 + 0.01), '1024×768 四块题：放大的卡片缩放 ' + z.map((v) => v.toFixed(2)).join('、') + ' ≥ ' + m.toFixed(2) + '，小图 ' + th.map((v) => v.toFixed(2)).join('、')); }
   await dragGrip('b', 'lw', 0, -200);
   ok(await same4('2,2,0,10'), '1024×768：天平上拖走一个砝码，另外三块跟着变');
   await shot('daoli-1024-page.png');

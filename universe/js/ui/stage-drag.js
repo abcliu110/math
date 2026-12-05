@@ -102,6 +102,9 @@
       t = SG.touchPick(ev) || t;
       SG.lpStart(ev, t);
     }
+    // 联动组的小图（放大一台时）：只能看，点一下换它放大（stage-forms.js 的 pickBig）
+    const thc = t.closest('.card.thumb');
+    if (thc) { ev.preventDefault(); ev.stopPropagation(); SG.pickBig(thc.dataset.id); return; }
     if (t.closest('.tool') || t.closest('.wsx') || t.closest('.wsx-float') || t.closest('.fbar') || t.closest('.wsmini')) return;   // 工作区底下的面板和浮动工具条（.fbar，也带 .wsmini）：让浏览器照常处理按钮和输入框
     // 超出范围的图形的箭头：点一下，范围调到它
     const arr = t.closest('[data-fit-key]');
