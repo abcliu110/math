@@ -100,7 +100,7 @@ const ok = (c, m) => { if (c) { pass++; console.log('  ok   ' + m); } else { fai
   console.log('8. 面积推导：底拖到 40');
   await place('areabench', { shape: 0, b: 12, h: 8, s: 4 });
   await dragTo('b', await toScreen(696, 290));
-  ok((await props('areabench')).b === 25, '拖到卡片边上：底 25（图不跟着缩）');
+  ok((await props('areabench')).b === 30, '拖到卡片边上：底 30（图不跟着缩；2026-11-29 起不停在 25，卡片跟着长）');
   ok(/格子画小了/.test(await text()), '松手：格子画小了');
   await dragTo('b', await toScreen(40 + 40 * 11, 290));
   ok((await props('areabench')).b === 40, '接着拖：底 40');

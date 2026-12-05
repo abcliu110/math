@@ -36,7 +36,7 @@
   const has = (p, who, val, v) => { const m = model(p), r = m.people.indexOf(who), c = m.cols.findIndex((x) => x.v === val); return r >= 0 && c >= 0 && m.at(r, c) === v; };
   function draw(c) {
     const p = c.props, m = model(p); let s = '';
-    const X0 = 20, Y0 = 70, NW = 70, CW = 46, RH = 40;
+    const X0 = 20, Y0 = 70, NW = 70, CW = 46, RH = c.young ? 46 : 40;   // 低年级（c.young，2026-11-29）：一行高 46，格子的点击区能有 44 高
     s += K.text(20, 26, '谁是谁？点格子：✗ 不是，✓ 是', { size: 16, weight: 700, anchor: 'start' });
     m.groups.forEach((g, gi) => { const cs = m.cols.map((x, i) => i).filter((i) => m.cols[i].g === gi); s += K.text(X0 + NW + (cs[0] + cs.length / 2) * CW, Y0 - 30, g.name, { size: 12, weight: 700, fill: '#5a6478' }); });
     m.cols.forEach((col, i) => { s += K.text(X0 + NW + i * CW + CW / 2, Y0 - 8, col.v, { size: 13, weight: 700, fill: m.bad.includes('col' + i) ? 'var(--bad)' : 'var(--ink)' }); });

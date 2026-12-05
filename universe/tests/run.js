@@ -4406,10 +4406,10 @@ console.log('补旧上限的台（2026-11-28：换一换、盈亏、集合圈、
     truthy(!/格子画小了/.test(r.svg), '没写格子画小了');
     r = drawOf('areabench', { shape: 2, b: 12, t: 10, s: 6, h: 8 }); eq(r.grips.find((g) => g.id === 'b').x, 40 + 12 * 22, '梯形 28 格宽：一格 22');
     r = drawOf('areabench', { shape: 0, b: 12, h: 8, s: 4 }); const gb = r.grips.find((g) => g.id === 'b');
-    eq(gb.drag(r.c, { x: 700, y: 290 }).b, 25, '拖到卡片边上：底 25（29 格）');
+    eq(gb.drag(r.c, { x: 700, y: 290 }).b, 30, '拖到卡片边上：底 30（2026-11-29 起不停在卡片边上，卡片跟着长）');
     r = drawOf('areabench', { shape: 0, b: 25, h: 8, s: 4 }); truthy(/格子画小了/.test(r.svg) && r.grips.find((g) => g.id === 'b').x === 40 + 25 * 11, '松手后一格 11 像素');
     eq(r.grips.find((g) => g.id === 'b').drag(r.c, { x: 700, y: 290 }).b, 40, '再拖：底到 40');
-    eq(r.grips.find((g) => g.id === 'h').drag(r.c, { x: 100, y: 0 }).h, 20, '高最多拖到卡片边上（230 ÷ 11）');
+    eq(r.grips.find((g) => g.id === 'h').drag(r.c, { x: 100, y: 0 }).h, 24, '高一直拖到上限 24（2026-11-29 起不停在卡片边上）');
     // 拖的时候（c.drag.p0 是按下那一刻）图按原来的格子画
     const dr = drawOf('areabench', { shape: 0, b: 29, h: 8, s: 0 }, { p0: { shape: 0, b: 12, h: 8, s: 0 }, grip: 'b', x: 0, y: 0 }); truthy(dr.grips.find((g) => g.id === 'b').x === 40 + 29 * 22, '拖的时候一格还是 22');
     r = drawOf('areabench', { shape: 2, b: 40, t: 30, s: 10, h: 24, step: 2 }); eq(r.out.area, '840'); eq(r.out.base, '70');
@@ -4730,6 +4730,91 @@ console.log('孩子创作和操场（2026-11-28：积木公式、打包器材存
     const run = U.Judge.start(all, 'practice'); run.armed = true; const sc = all.build(), id = Object.keys(sc.entities)[0];
     U.Judge.check(all, run, sc, W.evaluate(sc)); sc.entities[id].props.ka = 4; U.Judge.check(all, run, sc, W.evaluate(sc)); truthy(run.ms.w1.done && !run.ms.w2.done);
     sc.entities[id].props.ka = 3; sc.entities[id].props.kb = 2; U.Judge.check(all, run, sc, W.evaluate(sc)); truthy(run.ms.w2.done);
+  });
+}
+console.log('小尾巴 T1（2026-11-29）：拖过档、天平不过横梁、低年级把手、盈亏拖人数、行程半小时');
+{
+  const K = U.kit;
+  const defP = (type) => { const o = {}; for (const [k, v] of Object.entries(U.types[type].props)) o[k] = v.default; return o; };
+  const C = (type, props, extra) => { const p = Object.assign(defP(type), props); return Object.assign({ ent: { props: p }, props: p, d: {}, out: {}, w: 700, h: 400 }, extra || {}); };
+  const grip = (type, c, id) => U.types[type].grips(c).find((g) => g.id === id);
+  t('U.kit.big.frozen / grow：拖着时取按下那一刻的属性；画出界的部分让卡片长，往左上超出的给 ox、oy', () => {
+    eq(K.big.frozen(null), null); eq(K.big.frozen({ props: { r: 1 } }), null); eq(K.big.frozen({ drag: { p0: { r: 2 } } }), { r: 2 });
+    eq(K.big.grow([700, 440], { x0: 100, y0: 100, x1: 600, y1: 300 }, 16), [700, 440, 0, 0]);
+    eq(K.big.grow([700, 440], { x0: -50, y0: -20, x1: 900, y1: 500 }, 10), [910 + 60, 538 + 30, 60, 30]);
+  });
+  t('size 的第 3、4 个数（往左、往上长）穿过 fitCard 和记录仪的包装', () => {
+    const sz = U.types.circlebench.size({ props: Object.assign(defP('circlebench'), { r: 30 }) }, { drag: { p0: Object.assign(defP('circlebench'), { r: 8 }), grip: 'r' } });
+    truthy(sz.length === 4 && sz[2] > 0 && sz[3] > 0 && sz[0] > 700, JSON.stringify(sz));
+    eq(U.types.circlebench.size({ props: defP('circlebench') }).slice(0, 2), [700, 440]);
+    const ab = U.types.areabench.size({ props: Object.assign(defP('areabench'), { h: 20 }) }, { drag: { p0: Object.assign(defP('areabench'), { h: 6 }), grip: 'h' } });
+    truthy(ab[3] > 0 && ab[2] === 0, '面积推导往上长：' + JSON.stringify(ab));
+  });
+  t('圆、三角形、面积推导：拖着按按下那一刻的比例，一次能拖到上限（不再停在卡片边上）', () => {
+    const c0 = C('tribench', { mode: 0, a: 3, b: 4, c: 18 });
+    eq(grip('tribench', c0, 'c').drag(c0, { x: 60 + 50 * 16, y: 178 }).c, 50);
+    const a0 = C('areabench', { shape: 0, b: 10, h: 6, s: 2 });
+    eq(grip('areabench', a0, 'h').drag(a0, { x: 100, y: 290 - 24 * 22 }).h, 24);
+    eq(grip('areabench', a0, 'b').drag(a0, { x: 40 + 40 * 22, y: 290 }).b, 40);
+    const r0 = C('circlebench', { mode: 0, r: 8 });
+    eq(grip('circlebench', r0, 'r').drag(r0, { x: 220 + 40 * 17, y: 222 }).r, 40);
+    // 拖着画：比例尺用按下那一刻的（把手在 r × 17 的地方），不在拖按新的档
+    const rd = C('circlebench', { mode: 0, r: 30 }, { drag: { grip: 'r', x: 730, y: 222, p0: Object.assign(defP('circlebench'), { r: 8 }) } });
+    eq(grip('circlebench', rd, 'r').x, 220 + 30 * 17);
+    eq(grip('circlebench', C('circlebench', { mode: 0, r: 30 }), 'r').x, 220 + 30 * 3.4);
+  });
+  t('篱笆：拖着的时候圆点上下跟着鼠标，不出右边那条边', () => {
+    const f = C('areabench', { shape: 3, P: 28, w: 4 }, { drag: { grip: 'w', x: 200, y: 250, p0: {} } });
+    eq(grip('areabench', f, 'w').y, 250);
+    const f2 = C('areabench', { shape: 3, P: 28, w: 4 }, { drag: { grip: 'w', x: 200, y: 500, p0: {} } });
+    eq(grip('areabench', f2, 'w').y, 290);
+  });
+  t('天平：任何上限内的盒子、砝码都摞不过横梁、不出盘子；放得下的和以前一样大', () => {
+    const B = U.BalanceBench;
+    for (const lx of [0, 1, 2, 3, 6, 7, 20]) for (const lc of [0, 5, 17, 25, 30, 31, 99, 455, 999]) for (const y of [123, 150, 177]) {
+      const pan = { x: 100, y }, it = B.items(pan, lx, lc, lc > 30);
+      const tops = [].concat(it.boxes, it.weights, it.tens, it.hunds).map((q) => q.y).concat(it.boxLabel ? [it.boxLabel.y - 11] : []);
+      truthy(pan.y - Math.min(pan.y, ...tops) <= 96 - 3, lx + ' 个盒子 ' + lc + ' 个砝码摞过了横梁');
+      const right = Math.max(0, ...it.weights.map((q) => q.x + it.ws), ...it.tens.map((q) => q.x + it.tw), ...it.hunds.map((q) => q.x + it.hb));
+      truthy(right <= pan.x + 90, lx + ' 个盒子 ' + lc + ' 个砝码出了盘子');
+    }
+    const a = B.items({ x: 100, y: 150 }, 0, 999, true); eq([a.k, a.hb, a.ws], [1, 20, 10]);
+    const z = B.items({ x: 100, y: 150 }, 20, 999, true); truthy(z.k < 1 && z.hb < 20, '20 个盒子 999 个砝码要画小');
+    const s = B.items({ x: 100, y: 150 }, 1, 12, false); eq([s.ws, !!s.small], [17, false]);
+    eq(!!B.items({ x: 100, y: 150 }, 6, 30, false).small, true);
+  });
+  t('低年级（c.young）：面积模型长、宽的把手离开长方形；小长方形不放剪刀，大的剪刀挪开；1 × 1 也隔得开；高年级不变', () => {
+    const y = C('areamodel', { mode: 0, w: 1, h: 1, vcuts: '', hcuts: '' }, { young: true }), gs = U.types.areamodel.grips(y);
+    eq(gs.map((g) => g.id), ['w', 'h']);
+    const [w, h] = gs; truthy(Math.abs(w.x - h.x) >= 44 && Math.abs(w.y - h.y) >= 44, JSON.stringify([w.x, w.y, h.x, h.y]));
+    eq(U.types.areamodel.grips(C('areamodel', { mode: 0, w: 1, h: 1, vcuts: '', hcuts: '' })).map((g) => g.id), ['w', 'h', 'vnew', 'hnew']);
+    const gb = U.types.areamodel.grips(C('areamodel', { mode: 0, w: 6, h: 4, vcuts: '', hcuts: '' }, { young: true }));
+    eq(gb.map((g) => g.id), ['w', 'h', 'vnew', 'hnew']);
+    for (let i = 0; i < gb.length; i++) for (let j = 0; j < i; j++) truthy(Math.abs(gb[i].x - gb[j].x) >= 44 || Math.abs(gb[i].y - gb[j].y) >= 44, gb[i].id + ' 和 ' + gb[j].id + ' 挤在一起');
+    // 统计、推理表、折纸、积木、配对：低年级排得开一点，高年级画出来一样
+    for (const [type, props] of [['statbench', {}], ['logicbench', {}], ['foldbench', {}], ['solidbench', { rows: 2, cols: 3 }], ['pairbench', {}]]) {
+      const old = U.types[type].draw(C(type, props)), yg = U.types[type].draw(C(type, props, { young: true }));
+      truthy(old !== yg, type + ' 低年级应排得开一点');
+      eq(U.types[type].draw(C(type, props, { young: false })), old, type + ' 高年级不变');
+    }
+  });
+  t('盈亏：拖最后一人右边的把手改人数（按按下那一刻的列宽，一列一人）', () => {
+    const c0 = C('surplusbench', { a: 5, r1: 3, b: 7, r2: -5, n: 1 }), g = grip('surplusbench', c0, 'n');
+    eq(g.x, 80 + 44 - 2);
+    eq(g.drag(c0, { x: g.x + 3 * 44, y: 120 }).n, 4); eq(g.drag(c0, { x: g.x - 300, y: 120 }).n, 1);
+    const c9 = C('surplusbench', { n: 98 }); eq(grip('surplusbench', c9, 'n').drag(c9, { x: 900, y: 120 }).n, 99);
+    const cd = C('surplusbench', { n: 3 }, { drag: { grip: 'n', x: 333, y: 100, p0: {} } }); eq(grip('surplusbench', cd, 'n').x, 333);
+  });
+  t('行程：小时、时间条 24 以内半小时一格；t 还是整数，多一个 half；输出按分数；单位不是小时或时间条长了不变', () => {
+    const TB = U.TravelBench, p = Object.assign(defP('travelbench'), { len: 90, pa: 0, va: 20, pb: 90, vb: 16, db: 1, tmax: 10 });
+    eq(TB.plan(p, 't', { x: 50 + 2.5 * 29, y: 240 }).patch, { t: 2, half: true });
+    eq(TB.plan(p, 't', { x: 50 + 3 * 29, y: 240 }).patch, { t: 3, half: false });
+    eq(TB.plan(Object.assign({}, p, { tu: '分钟' }), 't', { x: 50 + 2.5 * 29, y: 240 }).patch.half, false);
+    eq(TB.plan(Object.assign({}, p, { tmax: 30 }), 't', { x: 50 + 2.5 * 290 / 30, y: 240 }).patch.half, false);
+    const s = W.blank(), id = W.add(s, 'travelbench', 0, 0, Object.assign({}, p, { t: 2, half: true })), D = W.evaluate(s);
+    eq(['t', 'gap', 'sa', 'sb'].map((k) => Q.show(D[id].out[k].data)), ['5/2', '0', '50', '40']);
+    eq(U.types.travelbench.props.t.type, 'int'); truthy(U.types.travelbench.props.half.hidden);
+    const s2 = W.blank(), id2 = W.add(s2, 'travelbench', 0, 0, Object.assign({}, p, { t: 3 })); eq(Q.show(W.evaluate(s2)[id2].out.t.data), '3');
   });
 }
 console.log('\n' + pass + ' 通过，' + fail + ' 失败');

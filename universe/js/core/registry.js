@@ -47,7 +47,8 @@
     // 卡片至少要容得下所有的口和口旁边的文字（只增不减）：以前只看 size()，口多的器材（比如 6 个输出的方程台）口会掉到卡片外面，标签压住正文
     if (typeof def.size === 'function' && def.workspaceRole === 'none' && !def.sizeFixed) {
       const base = def.size;
-      def.size = function (e, opt) { return U.fitCard(def, base.apply(this, arguments), opt); };   // opt.bench：操作台模式，不留口的位置（见下面 U.benchModeOf）
+      // 第 3、4 个数（拖着的时候往左、往上长多少，U.kit.big.grow）原样带出去
+      def.size = function (e, opt) { const sz = base.apply(this, arguments); return U.fitCard(def, sz, opt).concat(sz.slice(2, 4)); };   // opt.bench：操作台模式，不留口的位置（见下面 U.benchModeOf）
     }
     U.types[id] = def;
     return def;

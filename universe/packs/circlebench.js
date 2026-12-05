@@ -7,7 +7,8 @@
  * 这一版的边界（如实写）：半径、高、距离是 1 到 50 的整数（圆是 0.5 也行）；π 只取 3.14；圆周角的顶点固定在优弧的正中间。
  * 大数（2026-11-28，试验台增强 7 第二轮）：以前半径、高、距离最大 10。现在到 50（圆形花坛半径 20 米、水池直径 50 米、圆柱高 40 厘米这类题）。
  *   图按“最大的那个数”分三档缩放：10 以内 1 = 17 像素（和以前一样），20 以内 1 = 8.5 像素，再大 1 = 3.4 像素，图上写“数大了，图缩小画”。
- *   拖的时候用按下那一刻的比例（把手一直跟着鼠标），松手后才换档；1 = 3.4 像素时一步 2（一步至少 4 像素），10 以内半径还是 0.5 一步。 */
+ *   拖的时候用按下那一刻的比例（把手一直跟着鼠标），松手后才换档；1 = 3.4 像素时一步 2（一步至少 4 像素），10 以内半径还是 0.5 一步。
+ *   一次拖动可以一直拖过档（2026-11-29，U.kit.big.frozen / grow）：拖大了卡片跟着长（往左、往上也长），右边的算式挪到图的右边；松手按新的档画，卡片回到 700 × 440。 */
 (function (G) {
   'use strict';
   const U = G.U, Q = U.Q, K = U.kit;
@@ -33,9 +34,18 @@
   const RT = ['相离', '相切', '相交'];
 
   // 拖的时候用按下那一刻的比例（把手一直跟着鼠标），松手后再换档
-  const unOf = (c, m) => (c && c.drag && c.drag.p0 ? model(c.drag.p0).UN : m.UN);
+  const unOf = (c, m) => { const p0 = K.big.frozen(c); return p0 ? model(p0).UN : m.UN; };
+  // 按比例尺 UN 画出来占多大（卡片画布坐标）；右边一栏算式从 TX 开始（平时 440，拖大了挪到图的右边）
+  function extent(m, UN) {
+    const R = m.rn * UN;
+    let b = { x0: CX - R, y0: CY - R, x1: CX + R, y1: CY + R };
+    if (m.mode === 2) { const ry = R * 0.3, by = CY + 110, ty = by - m.h * UN; b = { x0: CX - R, y0: Math.min(ty - ry, 40), x1: CX + R, y1: by + ry }; }
+    if (m.mode === 3) { const ly = CY + m.d * UN; b = { x0: Math.min(CX - R, CX - 200), y0: CY - R, x1: Math.max(CX + R, CX + 200), y1: Math.max(CY + R, ly) }; }
+    const TX = Math.max(440, Math.ceil(b.x1) + 24);
+    return Object.assign(b, { TX, x1: Math.max(b.x1, TX + 244) });   // 算式一栏宽 260（平时 440 到 700），grow 再留 16
+  }
   function draw(c) {
-    const p = c.props, m = model(p), UN = unOf(c, m), R = m.rn * UN, TX = 440; let s = '', lines = [];
+    const p = c.props, m = model(p), UN = unOf(c, m), R = m.rn * UN, TX = extent(m, UN).TX; let s = '', lines = [];
     if (UN < 17) s += K.big.unitNote(TX - 16, 26, '数大了，图缩小画');
     s += K.text(20, 26, MODES[m.mode] + '：半径 ' + f2(m.r), { size: 16, weight: 700, anchor: 'start' });
     if (m.mode === 0 || m.mode === 1) {
@@ -104,7 +114,8 @@
           vol: { dim: null, kind: 'num', label: '圆柱或圆锥的体积' }, rel: { dim: null, kind: 'num', label: '直线与圆：0 相离，1 相切，2 相交' }, ins: { dim: null, kind: 'num', label: '圆周角（度）' }, r: { dim: null, kind: 'num', label: '半径' },
         },
         icon: () => K.circle(30, 24, 16, { fill: '#eef3fb', stroke: 'var(--ink)', w: 1.6 }) + K.line(30, 24, 46, 24, { w: 2, stroke: '#a12a1f' }) + '<path d="M30 24 L30 8 A16 16 0 0 1 46 24 Z" fill="#f5c26b" fill-opacity="0.8"/>',
-        size: () => [W, 440],
+        // 拖着把手（opt.drag）：按按下那一刻的比例画，画多大卡片就长多大（U.kit.big.grow）；不在拖总是 700 × 440
+        size: (e, opt) => { const p0 = K.big.frozen(opt); if (!p0) return [W, 440]; return K.big.grow([W, 440], extent(model((e && e.props) || {}), model(p0).UN), 16); },
         grips,
         compute: (c) => { const m = model(c.props); return { area: qv(m.area), c: qv(m.c), sector: qv(m.sector), arc: qv(m.arc), vol: qv(m.vol), rel: num(m.rel), ins: num(m.ins), r: qv(m.r) }; },
         badge: () => '',

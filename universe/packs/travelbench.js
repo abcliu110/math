@@ -8,7 +8,9 @@
  * 能做的题：速度 × 时间 = 路程、相遇、追及、背向而行、反过来求速度。
  * 这一版的边界（如实写）：只有两个人、一条直路；速度不变；时间、速度、位置都是整数；走到路的尽头就停下。
  * 大数（2026-11-27）：路最长 5000、速度最大 1000、时间条最多到 60。路长了刻度按 10、20、50、100……一格；速度箭头按真实比例短得点不着时放大几倍画，
- *   图上写“速度箭头放大 10 倍画”；拖出发点、箭头尖时一步至少 4 像素（数大了按 10、50……取整）。时间还是整数（半小时那样的分数时间没做）。 */
+ *   图上写“速度箭头放大 10 倍画”；拖出发点、箭头尖时一步至少 4 像素（数大了按 10、50……取整）。
+ * 半小时（2026-11-29）：时间单位是“小时”、时间条最多到 24 时，拖时间条半小时一格（2.5 小时相遇这类题）。属性 t 还是整数（随机出题、判分照旧），
+ *   多一个藏起来的 half（再过半小时）：现在的时间 = t + 0.5。路程、位置、相距都可能是 .5（输出按分数算）。时间条到 12 以内画半小时的小刻度。 */
 (function (G) {
   'use strict';
   const U = G.U, Q = U.Q, K = U.kit;
@@ -16,8 +18,12 @@
   const W = 690, X0 = 50, X1 = 640, RY = 126, TW = 290, TY = 240, VMAX = 1000, LMAX = 5000, TMAX = 60, ARROW = 30;
   const GB = { x: 400, y: 212, w: 240, h: 120 };
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  const HALF_MAX = 24;   // 时间条到 24 以内（半小时一格至少 6 像素）、单位是小时，才能停在半小时上
+  // 时间 t 可能是 .5：输出按分数算（2.5 → 5/2）
+  const numH = (n) => U.val('num', Q(Math.round(n * 2), 2), { dim: null });
   function model(p) {
-    const L = clamp(p.len, 10, LMAX), tmax = clamp(p.tmax, 1, TMAX), t = clamp(p.t, 0, tmax), solo = p.solo === true || p.solo === 1;
+    const L = clamp(p.len, 10, LMAX), tmax = clamp(p.tmax, 1, TMAX), solo = p.solo === true || p.solo === 1;
+    const halfOk = tmax <= HALF_MAX && (p.tu || '小时') === '小时', t = clamp(clamp(p.t, 0, tmax) + (halfOk && (p.half === true || p.half === 1) ? 0.5 : 0), 0, tmax);
     const A = { p: clamp(p.pa, 0, L), v: clamp(p.va, 0, VMAX), d: p.da === 1 ? -1 : 1 }, B = { p: clamp(p.pb, 0, L), v: clamp(p.vb, 0, VMAX), d: p.db === 1 ? -1 : 1 };
     const at = (m, tt) => clamp(m.p + m.d * m.v * tt, 0, L);
     A.x = at(A, t); B.x = at(B, t);
@@ -25,11 +31,11 @@
     // 大数（2026-11-27）：路长了，速度箭头按真实比例会短得点不着（不到 ARROW 像素），就放大 af 倍画（af 取 2、5、10……），图上写“箭头放大 10 倍画”；
     //   拖出发点、箭头尖时按 gp、gv 取整（一步至少 4 像素）
     const sc = (X1 - X0) / L, top = Math.max(A.v, solo ? 0 : B.v, 1), af = top * sc >= ARROW ? 1 : K.big.nice(ARROW / (top * sc));
-    return { L, tmax, t, solo, A, B, at, gap, rate: gapOne - gapStart, sa: A.v * t, sb: B.v * t, sc, gap1, af, gp: sc >= 1 ? 1 : K.big.grain(sc, 4), gv: sc * af >= 1 ? 1 : K.big.grain(sc * af, 4) };
+    return { L, tmax, t, halfOk, solo, A, B, at, gap, rate: gapOne - gapStart, sa: A.v * t, sb: B.v * t, sc, gap1, af, gp: sc >= 1 ? 1 : K.big.grain(sc, 4), gv: sc * af >= 1 ? 1 : K.big.grain(sc * af, 4) };
   }
   function plan(p0, gid, q) {
     const m = model(p0), px = (v) => X0 + v * m.sc, o = {};
-    if (gid === 't') o.t = clamp(Math.round((q.x - X0) / (TW / m.tmax)), 0, m.tmax);
+    if (gid === 't') { const k = m.halfOk ? 2 : 1, v = clamp(Math.round((q.x - X0) / (TW / m.tmax) * k) / k, 0, m.tmax); o.t = Math.floor(v); o.half = v > o.t; }   // 半小时一格：整数部分写 t，剩下的半小时写 half
     else if (gid === 'sa' || gid === 'sb') o[gid === 'sa' ? 'pa' : 'pb'] = clamp(K.big.snap((q.x - X0) / m.sc, m.gp), 0, m.L);
     else if (gid === 'va' || gid === 'vb') {
       const M = gid === 'va' ? m.A : m.B, dx = (q.x - px(M.p)) / (m.sc * m.af), k = gid === 'va' ? 'a' : 'b';
@@ -66,8 +72,9 @@
     });
     if (af > 1) s += K.big.unitNote(X1, RY - 52, '速度箭头放大 ' + af + ' 倍画');
     // 时间条
-    s += K.text(X0, TY - 16, '时间：' + m.t + ' ' + tu, { size: 14, weight: 700, anchor: 'start' }) + K.line(X0, TY, X0 + TW, TY, { w: 3 });
+    s += K.text(X0, TY - 16, '时间：' + m.t + ' ' + tu + (m.halfOk ? '（半小时一格）' : ''), { size: 14, weight: 700, anchor: 'start' }) + K.line(X0, TY, X0 + TW, TY, { w: 3 });
     for (let k = 0; k <= m.tmax; k++) { const x = X0 + k * TW / m.tmax; s += K.line(x, TY - 4, x, TY + 4, { w: 1 }) + (m.tmax <= 12 || k % tLab(m.tmax) === 0 ? K.text(x, TY + 18, String(k), { size: 10 }) : ''); }
+    if (m.halfOk && m.tmax <= 12) for (let k = 0; k < m.tmax; k++) s += K.line(X0 + (k + 0.5) * TW / m.tmax, TY - 2, X0 + (k + 0.5) * TW / m.tmax, TY + 2, { w: 0.8, stroke: '#5a6478' });   // 半小时的小刻度
     s += K.text(X0, TY + 44, '拖时间条让时间往前走。' + (lock ? '' : '拖箭头尖改速度，拖小圆圈改出发点。'), { size: 12, anchor: 'start' });
     // 位置—时间图
     const gx = (k) => GB.x + k * GB.w / m.tmax, gy = (v) => GB.y + GB.h - v * GB.h / m.L;
@@ -108,6 +115,7 @@
           na: T('甲', '甲叫什么'), nb: T('乙', '乙叫什么'), du: T('千米', '路程的单位'), tu: T('小时', '时间的单位'),
           solo: { type: 'bool', label: '只有甲一个人', default: false, write: true },
           lock: { type: 'bool', label: '速度和出发点已经给好（只能拖时间）', default: false, write: true },
+          half: { type: 'bool', label: '再过半小时（拖时间条停在半小时上时自动设）', default: false, write: true, hidden: true },
         },
         outputs: {
           t: { dim: null, kind: 'num', label: '时间' }, gap: { dim: null, kind: 'num', label: '两人相距多少' }, sa: { dim: null, kind: 'num', label: '甲走了多少' }, sb: { dim: null, kind: 'num', label: '乙走了多少' },
@@ -117,7 +125,7 @@
         icon: () => K.line(8, 26, 56, 26, { w: 2.5 }) + K.circle(18, 18, 6, { fill: COL[0], stroke: 'var(--ink)', w: 1 }) + K.circle(46, 34, 6, { fill: COL[1], stroke: 'var(--ink)', w: 1 }) + K.line(26, 18, 36, 18, { w: 1.5, stroke: COL[0] }) + K.line(38, 34, 28, 34, { w: 1.5, stroke: COL[1] }),
         size: () => [W, 384],
         grips,
-        compute: (c) => { const m = model(c.props); return { t: num(m.t), gap: num(m.gap), sa: num(m.sa), sb: num(m.sb), xa: num(m.A.x), xb: num(m.B.x), va: num(m.A.v), vb: num(m.B.v), near: num(-m.rate) }; },
+        compute: (c) => { const m = model(c.props); return { t: numH(m.t), gap: numH(m.gap), sa: numH(m.sa), sb: numH(m.sb), xa: numH(m.A.x), xb: numH(m.B.x), va: num(m.A.v), vb: num(m.B.v), near: num(-m.rate) }; },
         badge: () => '',
         draw,
       },

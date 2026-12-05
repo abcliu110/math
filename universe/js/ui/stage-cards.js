@@ -48,6 +48,7 @@
     const d = SG.def(e), g = SG.geom(e), dd = D[e.id], cH = g.h - HD;
     const bm = UI.isBench(e.id);   // 操作台模式：只画台面，不画连线用的口（stage-core.js 的 UI.benchMode）
     const c = { ent: e, props: dd.props || e.props, d: dd, out: dd.out, state: e.state, w: g.w, h: cH, t: S.scene.clock.t, n: S.scene.clock.n, scene: S.scene, bench: bm ? SG.BENCH_OPT : undefined };
+    if (UI.YoungAid && UI.YoungAid.isLow(S.problem)) c.young = true;   // 1、2 年级的题（js/ui/young-aid.js 放大点击区）：器材可以把挤在一起的把手、按钮摆开一点
     c.masked = !!(d.guess && !d.guess.answered(c.props));   // 先猜后看：还没填猜测，被 guess.ports 遮住的读数在界面上不显示（内核里值照常流动）
     // 正在拖这张卡片上的把手：告诉器材拖的是哪个把手、鼠标在哪、按下时的属性，器材可以画出“这一下会带来什么”（比如天平两边一起动）
     const gd = SG.drag && SG.drag.kind === 'grip' && SG.drag.id === e.id && SG.drag.moved && SG.drag.q ? SG.drag : null;
@@ -75,7 +76,7 @@
     const pchip = UI.benchModeCan(e.id) ? '<span class="gchip pt" data-ports="1" title="高级：' + (bm ? '显示' : '藏起') + '连线用的口（操作台的题默认藏起）">' + (bm ? '显示口' : '藏起口') + '</span>' : '';
     h += '<div class="hd" data-id="' + e.id + '"><span class="nm">' + K.esc(e.name) + '</span>' + sw + hchip + chip + pchip + '<span class="bd">' + K.esc(badge || '') + '</span></div>';
     const drawing = S.wsDraw && S.wsDraw.ws === e.id;   // 正在画线：指针变成十字（2.5）
-    h += '<svg class="bdy' + (SG.isWsDef(e.type) ? ' wsbody' + (drawing ? ' drawing' : '') + '" data-wsid="' + e.id : '') + '" width="' + g.w + '" height="' + cH + '" viewBox="0 0 ' + g.w + ' ' + cH + '">' + body + '</svg>';
+    h += '<svg class="bdy' + (SG.isWsDef(e.type) ? ' wsbody' + (drawing ? ' drawing' : '') + '" data-wsid="' + e.id : '') + '" width="' + g.w + '" height="' + cH + '" viewBox="' + (g.ox ? -g.ox : 0) + ' ' + (g.oy ? -g.oy : 0) + ' ' + g.w + ' ' + cH + '">' + body + '</svg>';
     if (HT && S.help[e.id]) {
       // 两页：怎么玩（3 步）、原理（为什么这样做，数学上讲清楚）；原理可以随当前属性变（器材在 UI.Why 里给函数）
       const mode = S.help[e.id] === 'why' ? 'why' : 'how', DM = UI.Demo && UI.Demo[e.type], WY = UI.Why && UI.Why[e.type], wl = typeof WY === 'function' ? WY(e.props || {}) : WY;

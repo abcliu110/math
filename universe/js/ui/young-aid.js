@@ -191,6 +191,19 @@
       r.setAttribute('fill', 'transparent');
       el.appendChild(r);
     });
+    unblock(svg);
+  }
+  // 放大出来的一圈被后画的字、框盖住（比如树形图按钮下面的说明、记录仪的图框）：这些只是画出来看的，不接鼠标（pointer-events: none），点下去落到按钮上（2026-11-29）
+  const SHAPES = 'text,rect,line,circle,ellipse,path,polygon,polyline';
+  function unblock(svg) {
+    const hb = [...svg.querySelectorAll('rect.yg-hit')].map((r) => r.getBoundingClientRect());
+    if (!hb.length) return;
+    const ov = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+    svg.querySelectorAll(SHAPES).forEach((x) => {
+      if (x.classList.contains('yg-hit') || x.closest(OBSTACLE)) return;
+      const r = x.getBoundingClientRect();
+      if (hb.some((h) => ov(r, h))) x.style.pointerEvents = 'none';
+    });
   }
   function decorateStage(low) {
     const world = doc.getElementById('world'); if (!world) return;

@@ -188,6 +188,17 @@
       }
       return out.map((w, i) => (fixed[i] ? min : w));
     },
+    // 拖过档（2026-11-29，面积模型、圆、三角形、面积推导共用）：拖把手时比例尺冻结在按下那一刻的属性上，把手一直跟着鼠标，
+    //   一次拖动可以一直拖过档；画出来超出卡片的部分，卡片在拖着的时候跟着长；松手再按新的值换档，卡片回到平时的大小。
+    //   frozen(x)：x 是 draw / grips 的 c（c.drag.p0）或 size 的 opt（opt.drag.p0，js/ui/stage-core.js 的 geom 给）；正在拖返回按下那一刻的属性，不在拖返回 null
+    frozen: (x) => (x && x.drag && x.drag.p0) || null,
+    //   grow(base, box, pad)：卡片平时 base = [宽, 高]，画出来的范围 box = { x0, y0, x1, y1 }（卡片画布坐标），四边留 pad。
+    //   返回 [宽, 高, ox, oy]：往左、往上超出的 ox、oy 让卡片往左上长（geom 把卡片往左上挪、画布原点跟着挪，画的东西在屏幕上不动）；高里算上标题栏 HDR
+    HDR: 28,
+    grow: (base, box, pad) => {
+      const p = pad === undefined ? 12 : pad, ox = Math.max(0, Math.ceil(p - box.x0)), oy = Math.max(0, Math.ceil(p - box.y0));
+      return [Math.max(base[0], Math.ceil(box.x1 + p)) + ox, Math.max(base[1], Math.ceil(box.y1 + p + kit.big.HDR)) + oy, ox, oy];
+    },
     // 图上写“一格 = 10”这类说明（右对齐在 x 处）
     unitNote: (x, y, text, anchor) => '<g data-unit-note="1">' + kit.text(x, y, text, { size: 11, weight: 700, anchor: anchor || 'end', fill: '#7a4fb3' }) + '</g>',
   };
