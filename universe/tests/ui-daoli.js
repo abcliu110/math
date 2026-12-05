@@ -153,7 +153,8 @@ const ok = (c, m) => { if (c) { pass++; console.log('  ok   ' + m); } else { fai
   await p.locator('#dlg [data-dl-node="E4"]').click(); await p.waitForTimeout(250);
   await p.locator('#dlg .it[data-pid="ef4-2x3-11"]').click(); await p.waitForTimeout(400);
   await settleIntro();
-  { const z = await scales(), m = await minZ(); ok(await p.evaluate(() => UI.S.problem.id) === 'ef4-2x3-11' && z.length === 4 && z.every((v) => v >= m - 1e-6), '1024×768 四块题：卡片缩放 ' + z.map((v) => v.toFixed(2)).join('、') + ' ≥ ' + m); }
+  // 2026-11-29：1024 宽到 minZ 放不下时挨紧一点一屏放下，缩放下限是把手还有 14 像素（stage-forms.js 的第二轮）
+  { const z = await scales(), m = await p.evaluate(() => { const L = UI.LAYOUT, G = L.GROUP, gl = UI.StageCtx.groupLayout; return gl && gl.fits && gl.z < G.minZ ? Math.max(G.lowMinZ, G.gripPx / (2 * (L.GRIP.r + L.GRIP.pad))) : G.minZ; }); ok(await p.evaluate(() => UI.S.problem.id) === 'ef4-2x3-11' && z.length === 4 && z.every((v) => v >= m - 1e-6), '1024×768 四块题：卡片缩放 ' + z.map((v) => v.toFixed(2)).join('、') + ' ≥ ' + m.toFixed(2)); }
   await dragGrip('b', 'lw', 0, -200);
   ok(await same4('2,2,0,10'), '1024×768：天平上拖走一个砝码，另外三块跟着变');
   await shot('daoli-1024-page.png');

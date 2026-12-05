@@ -209,6 +209,7 @@ async function checkDist() {
   if (!runScript('tests/ui-deepen.js', 'tests/ui-deepen.js', pwEnv)) bail();   // 题目变厚（收尾一轮 F1，真实鼠标）：陷阱题追问选错给针对性的话、记录仪记 5 个点和全部试一遍、步骤栏和“做完了”里看得见证据 ②③、猜想台反例
   if (!runScript('tests/ui-lever.js', 'tests/ui-lever.js', pwEnv)) bail();   // 平衡这张网（真实鼠标）：杠杆先猜再松手、挪支点、测力计记下来；天平袋子（括号）、切开的盒子；移项变号；乘负数反向、不等式组
   if (!runScript('tests/ui-playground.js', 'tests/ui-playground.js', pwEnv)) bail();   // 孩子创作和操场（试验台增强 8，真实鼠标）：积木拼公式找反例、我还想问存下来、打包器材存下来改名删除、操场三种目标、存进我的发现、分享链接给同学
+  if (!runScript('tests/ui-tail-forms.js', 'tests/ui-tail-forms.js', pwEnv)) bail();   // 联动组小尾巴（真实鼠标）：线段图左端、数轴起点也能剪；四种样子 1024×768 一屏放下、把手 ≥ 14 像素，更矮时做的那台滚进来；天平每一步从开场记；括号 2(x + 3) = 14 四块联动
   if (fs.existsSync(path.join(root, 'tests', 'ui-probes.js'))) {
     if (!runScript('tests/ui-probes.js', 'tests/ui-probes.js', pwEnv)) bail();
   }

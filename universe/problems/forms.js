@@ -71,11 +71,11 @@
   const ASK_Q = '在天平上做的和在式子上做的，是同一件事吗？为什么？';
   const ASK_OPTS = ['*是：都是两边做同样的事', '不是：砝码和数不一样', '是：答案一样就是同一件事'];
   const askOf = (right) => { const o = ASK_OPTS.slice(1); o.splice(right - 1, 0, ASK_OPTS[0]); return ASK_Q + '|' + o.join('|'); };
-  const quad = (a, b, c, d, x0, right) => () => {
+  const quad = (a, b, c, d, x0, right, k) => () => {   // k：括号外面乘几（k(ax + b) = cx + d，省略是没有括号）
     const s = W.blank(), bal = W.add(s, 'balancebench', 40, 40, {}), eq = W.add(s, 'eqstepbench', 780, 40, { ask: askOf(right) });
     const tp = W.add(s, 'tapebench', 40, 520, {}), nl = W.add(s, 'numlinebench', 780, 560, {});
     s.entities[bal].role = 'b'; s.entities[eq].role = 'e'; s.entities[tp].role = 't'; s.entities[nl].role = 'n';
-    U.Forms.join(s, 'lineq', [bal, eq, tp, nl], { a, b, c, d, x0 });
+    U.Forms.join(s, 'lineq', [bal, eq, tp, nl], Object.assign({ a, b, c, d, x0 }, k ? { k } : {}));
     return s;
   };
   const why4 = { id: 'why', say: '说清楚了：天平上做的和式子上做的是同一件事', score: 3 };
@@ -123,6 +123,24 @@
     ],
     traps: [tilt4], goal: ['onex', 'solve', 'why'],
     why: '两边各去掉一个 x：天平两盘各拿走一个盒子，线段图两条各剪掉一段 x，数轴两边各少跳一下，式子写 2x + 2 = 10。四种样子，同一步。再两边同时减 2、除以 2，得 x = 4。',
+  });
+
+  // 括号（2026-11-29，联动组 lineq 的 k）：天平是两个一样的袋子，式子写 2(x + 3)，线段图上面一条是两组“x 和 3”，数轴上面一条跳两组。
+  //   打开袋子 = 去括号 = 两组排在一起；也可以先两边同时除以 2（留一袋、一组）。式子台上“只乘 x”（漏乘）四块一起不平。
+  add4({
+    id: 'ef4-bracket-14', essence: ['E4', 'E2'], title: '四种样子一起做： 2(x + 3) = 14', grade: 7, rung: 3, points: ['7.6', '7.5'],
+    topics: ['去括号', '分配律', '解一元一次方程'], alias: ['两边一样', '四种样子', '括号', '去括号', '分配律', '袋子', '天平', '式子', '线段图', '数轴'],
+    hook: '2(x + 3) = 14 摆成四种样子：天平上是两个一样的袋子，每袋 1 个盒子 3 个砝码；式子写括号；线段图上面一条是两组一样的“x 和 3”；数轴上面一条跳两组。打开袋子就是去括号，也可以先两边都平分。在哪一块上做，另外三块跟着做。',
+    build: quad(1, 3, 0, 14, 4, 1, 2),
+    predict: { q: '把两个袋子都打开，式子会写成什么？', options: [{ v: 'a', label: '2x + 6 = 14' }, { v: 'b', label: '2x + 3 = 14' }, { v: 'c', label: 'x + 3 = 14' }], answer: 'a' },
+    milestones: [
+      ms('nobrk', '括号没了：打开了，或者两边同时除以 2', 3, 'e', 'brk', 0, ['袋子封着，里面的拿不出来：先把括号去掉。', '打开袋子（去括号），或者两边都平分成 2 份。', '天平上点“打开袋子（去括号）”，或者式子上点括号，再点“去括号：2 乘进去”。']),
+      ms('solve', '四块一起解出来了： x = 4', 5, 'e', 'solved', 4, ['括号去掉以后，让 x 单独留在一边。', '两边同时减去那些数，再两边同时除以 x 前面的数。', '2x + 6 = 14：两边减 6，再两边 ÷ 2；或者 x + 3 = 7：两边减 3。']),
+      Object.assign({}, why4, { when: { role: 'e', port: 'q1', op: '=', value: '1' }, hints: ['想一想：天平上打开袋子，式子上是哪一步？', '两边做同样的事，或者只是换个样子（长度、重量不变）：都还一样。', '选“是：都是两边做同样的事”。'] }),
+    ],
+    traps: [{ id: 'tilt', wrong: '四块一起“不平”了：只动了一边，或者去括号时只乘了 x、漏乘了 3。撤销回来，括号里的每一项都要乘 2。', when: { role: 'e', port: 'okn', op: '=', value: '0' } }],
+    goal: ['nobrk', 'solve', 'why'],
+    why: '天平上打开两个袋子、式子上去括号 2(x + 3) = 2x + 6、线段图上把两组排在一起（x 段放前面，数并成一截 6）、数轴上先跳完两下 x 再跳 6，是同一件事：长度、重量都没变（分配律）。也可以先两边同时除以 2，留一袋：x + 3 = 7。只乘 x 漏乘 3，四块一起不平。',
   });
 
   U.problems.push.apply(U.problems, P);

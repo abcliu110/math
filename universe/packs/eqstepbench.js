@@ -7,7 +7,7 @@
  * 题目可带追问（ask / pick，和研究台同一套：U.kit.research）：写在最下面，做过一步才能答，选了第几个从 q1 输出。
  * 这一版的边界（如实写）：只有 0 和正整数（没有负数、没有分数系数）；不能“两边同时加”（用不上：没有负数就不用移回来）。
  * 括号（2026-11-28，docs/balance.md）：出题人设 k > 1，左边写成 k(ax + b)。点括号那一项：“去括号”（k 乘进去，乘括号里的每一项）、
- *   “去括号：只乘 x”（常见的错，漏乘：这一行写成 ≠，标红）、“两边 ÷ k”（右边能被 k 整除时）。括号只在一个人用时有；联动组（lineq）不认括号，留到以后。
+ *   “去括号：只乘 x”（常见的错，漏乘：这一行写成 ≠，标红）、“两边 ÷ k”（右边能被 k 整除时）。联动组（lineq）2026-11-29 起也认括号：这三步别的台跟着做（天平开袋子、线段图和数轴把几组排在一起）。
  * 移项写法（2026-11-28，属性 mv，出题人开）：两边同时减去一项、正好把它从一边消掉时，这一行写成移项的样子“x = 12 − 5”（+5 移过去变成 −5）；
  *   天平上把砝码从一个盘挪到另一个盘（不变号），这一行写成“x ≠ 12 + 5”，标红。点一项时多一个按钮“移到右边（变号）”，做的就是两边都减。 */
 (function (G) {
@@ -183,10 +183,11 @@
       },
     },
   });
+  // 括号（2026-11-29）：联动组的 lineq 也认 k 了，k(ax + b) 原样进组；在这一台上点括号做的三步（去括号、只乘 x、两边 ÷ k）别的台跟着做
   U.Forms.adapt('lineq', 'eqstepbench', {
-    toState: (p) => { const k = Math.max(1, +p.k || 1); return { a: p.a * k, b: p.b * k, c: p.c, d: p.d }; },   // 括号按去掉以后算（联动组不认括号，题目不把带括号的式子台放进组）
-    fromState: (s, p, step) => (step ? { a: s.a, b: s.b, c: s.c, d: s.d, x0: s.x0, k: 1, rows: append(p, s, FORM().label(step)), sel: '' } : { a: s.a, b: s.b, c: s.c, d: s.d, x0: s.x0, k: 1, rows: '', sel: '' }),
-    can: (s) => ([s.a, s.b, s.c, s.d].every((v) => v <= NMAX) && !(s.x0 > XMAX) ? null : '式子台里的数最多到 ' + NMAX),
+    toState: (p) => ({ k: Math.max(1, +p.k || 1), a: p.a, b: p.b, c: p.c, d: p.d }),
+    fromState: (s, p, step) => { const k = s.k || 1; return step ? { a: s.a, b: s.b, c: s.c, d: s.d, x0: s.x0, k, rows: append(p, Object.assign({}, s, { k }), FORM().label(step)), sel: '' } : { a: s.a, b: s.b, c: s.c, d: s.d, x0: s.x0, k, rows: '', sel: '' }; },
+    can: (s) => ((s.k || 1) > KMAX ? '式子台括号外面最多乘 ' + KMAX : [s.a, s.b, s.c, s.d].every((v) => v <= NMAX) && !(s.x0 > XMAX) ? null : '式子台里的数最多到 ' + NMAX),
   });
   U.EqStepBench = { st, rowsOf, append, stepTo, terms, mvOf, bal, txt };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

@@ -52,4 +52,15 @@ module.exports = {
     if (h.props(t).ka !== 1 || h.props(t).eb !== 4) throw new Error('线段图没跟着变');
     h.set(e, 'pick', '3');
   },
+  // 括号：天平上打开两个袋子（去括号）→ 另外三块跟着去括号；数轴两边少跳 6；式子两边 ÷ 2
+  'ef4-bracket-14'(h) {
+    const b = h.role('b'), e = h.role('e'), t = h.role('t'), n = h.role('n');
+    if (h.props(e).k !== 2 || h.props(t).kq !== 2 || h.props(n).qk !== 2) throw new Error('开场三块没摆成括号');
+    h.set(b, 'bags', 0); h.set(b, 'lx', 2); h.set(b, 'lc', 6); h.act({ t: 'settle' });   // 天平：打开两个袋子
+    if (h.props(e).k !== 1 || h.props(e).a !== 2 || h.props(e).b !== 6 || h.props(t).kq !== 1 || h.props(t).ka !== 2 || h.props(n).qb !== 6) throw new Error('另外三块没跟着去括号');
+    h.set(n, 'qb', 0); h.set(n, 'qd', 8); h.act({ t: 'settle' });   // 数轴：两边都少跳 6
+    h.set(e, 'a', 1); h.set(e, 'd', 4); h.act({ t: 'settle' });   // 式子：两边 ÷ 2
+    if (h.props(b).lx !== 1 || h.props(b).rc !== 4 || h.props(t).eb !== 4) throw new Error('三块没跟着 ÷ 2');
+    h.set(e, 'pick', '1');
+  },
 };
