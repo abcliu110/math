@@ -7,7 +7,9 @@
  * 能做的题：重叠问题（两项都参加的只算一次）、分类（倍数、奇偶、图形的特征）、“两样都不”的有几个。
  * 大数（2026-11-28，docs/instrument-design.md 的“补旧上限的台”）：最多 50 个（一个班 40–50 人）。20 个以内和以前一样；
  *   再多就画小一点（圆片半径 7.5，一格 17 像素，每个区域按格子排满），托盘上面多一叠“10 个一起”：拖它，一次放进 10 个（不够 10 个就放剩下的）。
- * 这一版的边界（如实写）：只有两个圈；每个区域的位置有限（20 个以内：只在一个圈 15 个、重叠 10 个、圈外 15 个；更多时按格子算，重叠的地方 20 多个）。 */
+ * 按块画（2026-12-05）：一个区域放的比位置多（以前重叠的地方最多 24 个，再放就“放不下了”），就把 10 个捆成一块画（一个圆片上写“10”），
+ *   块数 + 散的个数正好装得下；全部 50 个都放进重叠的地方也行。拖一块是从这一块里拿出一个（别的还捆着）。
+ * 这一版的边界（如实写）：只有两个圈。 */
 (function (G) {
   'use strict';
   const U = G.U, Q = U.Q, K = U.kit;
@@ -51,24 +53,33 @@
       checked: ans.length >= n, right, wrong, bad, allright: ans.length >= n && cnt[0] === 0 && wrong === 0 ? 1 : 0 };
   }
   // 每个东西画在哪：同一个区域里按编号顺序排
-  function places(m) { const S = slotsOf(m.n), used = [0, 0, 0, 0, 0]; return m.where.map((r) => S[r][Math.min(used[r]++, S[r].length - 1)]); }
+  // 一个区域放的比位置多：10 个捆成一块。块数 b 取最少的，让 b 块 + 剩下的散的装得下（b + (c − 10b) ≤ 位置数）
+  const bundlesOf = (c, room) => (c <= room ? 0 : Math.min(Math.floor(c / 10), Math.ceil((c - room) / 9)));
+  // 每个东西画在哪：同一个区域里按编号顺序排；捆成块的，前 10 个在第 1 格、再 10 个在第 2 格……（pack[i] 是第几块，散的是 -1）
+  function layout(m) {
+    const S = slotsOf(m.n), b = m.cnt.map((c, r) => bundlesOf(c, S[r].length)), used = [0, 0, 0, 0, 0], pack = [], pos = [];
+    m.where.forEach((r) => { const j = used[r]++, k = j < 10 * b[r] ? Math.floor(j / 10) : -1, slot = k >= 0 ? k : b[r] + j - 10 * b[r]; pack.push(k); pos.push(S[r][Math.min(slot, S[r].length - 1)]); });
+    return { pos, pack, b };
+  }
+  function places(m) { return layout(m).pos; }
   function plan(p0, gid, q) {
     const m = model(p0), r = regionAt(q), S = slotsOf(m.n);
     // “10 个一起”：托盘里编号最小的 10 个（不够就剩下的）一起放进去，放不下的留在托盘
     if (gid === 'ten') {
       if (r === 0) return { patch: {}, fx: { i: -1, r, ten: 0 } };
-      const w = m.where.slice(), room = S[r].length - m.cnt[r]; let k = 0;
-      for (let j = 0; j < m.n && k < Math.min(10, room); j++) if (w[j] === 0) { w[j] = r; k++; }
+      const w = m.where.slice(); let k = 0;
+      for (let j = 0; j < m.n && k < 10; j++) if (w[j] === 0) { w[j] = r; k++; }
       return k ? { patch: { where: w.join('') }, fx: { i: -1, r, ten: k } } : { patch: {}, fx: { i: -1, r, ten: 0, full: true } };
     }
     const i = +gid.slice(1);
     if (r === m.where[i]) return { patch: {}, fx: { i, r } };
-    if (m.cnt[r] >= S[r].length) return { patch: {}, fx: { i, r, full: true } };
     const w = m.where.slice(); w[i] = r;
     return { patch: { where: w.join('') }, fx: { i, r } };
   }
   const dot = (x, y, tx, bad, small, big) => (big ? K.circle(x, y, DR, { fill: '#fde9a8', stroke: bad ? 'var(--bad)' : 'var(--ink)', w: bad ? 2.2 : 1 }) + K.text(x, y + 3, tx, { size: tx.length > 2 ? 6 : 8, weight: 700 })
     : K.circle(x, y, 12, { fill: '#fde9a8', stroke: bad ? 'var(--bad)' : 'var(--ink)', w: bad ? 2.6 : 1.3 }) + K.text(x, y + 4, tx, { size: tx.length > 2 ? 9 : small ? 10 : 12, weight: 700 }));
+  // 捆成一块的 10 个：一个大一点的圆片、下面垫两层，写“10”
+  const bundle = (x, y, k, bad, big) => { const r = big ? DR : 12; return '<g data-bundle="' + k + '">' + K.circle(x + 2, y + 2, r, { fill: '#f3d27a', stroke: 'var(--ink)', w: 0.8 }) + K.circle(x, y, r, { fill: '#f7c948', stroke: bad ? 'var(--bad)' : 'var(--ink)', w: bad ? 2.2 : 1.2 }) + K.text(x, y + (big ? 3 : 4), String(k), { size: big ? 8 : 11, weight: 700 }) + '</g>'; };
   // 托盘上面那一叠“10 个一起”（多于 20 个、托盘里还有的时候）
   const TEN = { x: TR.x + TR.w / 2, y: TR.y + 42 };
   const tenChip = (x, y, k) => '<g data-ten="' + k + '">' + K.rect(x - 40, y - 11, 80, 22, { fill: '#fff6d6', stroke: 'var(--ink)', r: 6, w: 1.2 }) + [0, 1, 2].map((j) => K.circle(x - 31 + j * 4, y, 5, { fill: '#fde9a8', stroke: 'var(--ink)', w: 0.8 })).join('') + K.text(x + 9, y + 4, k + ' 个一起', { size: 10, weight: 700 }) + '</g>';
@@ -89,7 +100,15 @@
     s += K.text(FR.x + 10, FR.y + FR.h - 38, '两个圈外面', { size: 11, anchor: 'start', fill: '#5a6478' });
     s += K.rect(TR.x, TR.y, TR.w, TR.h, { fill: fx && fx.r === 0 ? '#f3f6fb' : 'none', stroke: '#8a94a8', r: 10, w: 1.2 }) + K.text(TR.x + TR.w / 2, TR.y + 20, '还没放的：' + m.cnt[0], { size: 12, weight: 700 });
     const big = m.n > SMALL, tenK = Math.min(10, m.cnt[0]);
-    m.where.forEach((r, i) => { if (c.drag && c.drag.grip === 'i' + i) return; s += dot(pl[i].x, pl[i].y, m.labs[i], m.bad.includes(i), false, big); });
+    const Lo = layout(m), seen = {};
+    m.where.forEach((r, i) => {
+      if (c.drag && c.drag.grip === 'i' + i) return;
+      if (Lo.pack[i] < 0) { s += dot(pl[i].x, pl[i].y, m.labs[i], m.bad.includes(i), false, big); return; }
+      const key = r + ':' + Lo.pack[i]; if (seen[key]) return; seen[key] = 1;
+      const mem = m.where.map((rr, j) => j).filter((j) => m.where[j] === r && Lo.pack[j] === Lo.pack[i]);
+      s += bundle(pl[i].x, pl[i].y, mem.length, mem.some((j) => m.bad.includes(j)), big);
+    });
+    if (Lo.b.some((x) => x)) s += K.text(FR.x + FR.w - 8, FR.y + 14, '写“10”的一块是 10 个', { size: 10, anchor: 'end', fill: '#5a6478' });
     if (big && tenK > 1 && !(c.drag && c.drag.grip === 'ten')) s += tenChip(TEN.x, TEN.y, tenK);
     if (c.drag && c.drag.grip === 'ten') { const k0 = Math.min(10, model(c.drag.p0).cnt[0]); s += '<g data-carry="1">' + tenChip(c.drag.x, c.drag.y, k0) + '</g>'; }
     else if (c.drag) { const i = +c.drag.grip.slice(1); s += '<g data-carry="1">' + dot(c.drag.x, c.drag.y, m.labs[i] || '', false, false, big) + '</g>'; }
@@ -97,9 +116,11 @@
   }
   function grips(c) {
     const m = model(c.props), pl = places(m), names = RNAME(c.props);
+    const Lo = layout(m), last = {}; m.where.forEach((r, i) => { if (Lo.pack[i] >= 0) last[r + ':' + Lo.pack[i]] = i; });
+    const keep = (i) => Lo.pack[i] < 0 || last[m.where[i] + ':' + Lo.pack[i]] === i;   // 一块只露一个把手（拖出来的是这一块里的一个）
     const big = m.n > SMALL, out = m.where.map((r, i) => ({ id: 'i' + i, x: pl[i].x, y: pl[i].y, r: big ? DR : 12, ghost: true, cursor: 'grab', tip: '拖到一个圈里、中间，或者圈外面',
       drag: (c0, q) => plan(c0.props, 'i' + i, q).patch,
-      say: (c1) => names[model(c1.props).where[i]] }));
+      say: (c1) => names[model(c1.props).where[i]] })).filter((g, i) => keep(i)).map((g) => (Lo.pack[+g.id.slice(1)] >= 0 ? Object.assign(g, { tip: '这一块是 10 个：拖出来一个' }) : g));
     // 多于 20 个：托盘上那一叠，一次拖 10 个
     if (big && m.cnt[0] > 1) out.push({ id: 'ten', x: TEN.x, y: TEN.y, r: 13, ghost: true, cursor: 'grab', tip: '拖这一叠：一次放进 ' + Math.min(10, m.cnt[0]) + ' 个',
       drag: (c0, q) => plan(c0.props, 'ten', q).patch, say: () => '一次放 ' + Math.min(10, m.cnt[0]) + ' 个' });
@@ -133,5 +154,5 @@
       },
     },
   });
-  U.VennBench = { model, plan, regionAt, SLOTS, SLOTS_BIG, slotsOf, places };
+  U.VennBench = { model, plan, regionAt, SLOTS, SLOTS_BIG, slotsOf, places, layout };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

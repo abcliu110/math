@@ -25,7 +25,10 @@
  *   再多就十个一条（一排 20 条），点一条“换到这里”，把手拖着按 5 取整。多于 40 个时卡片上有“−10 −1 +1 +10”，一次换 10 个或 1 个。
  *   “还差的”段数多了中间折成“……”；头数多于 40 不在图上先猜，图的横轴跨度超过 1200 不画图（写一句）。
  * 比一比（cmp = 1，2026-11-28，解法图鉴第一页的追问“哪种做法最省事”）：每换一下算一步，每次凑到研究本记“第几次凑到：用了几步”；
- *   凑到两次以后卡片最下面“我选”一种做法、“因为”一个理由（没有标准答案），两个都选了记进研究本。台面不认孩子实际用的是哪种做法。
+ *   凑到两次以后卡片最下面“我选”一种做法、“因为”一个理由（没有标准答案），两个都选了记进研究本。
+ *   认出实际做法（2026-12-05）：这一次的每一下记在 trail（1 一只、t 十只、j 一下好几只、L 每个都少算、s 两架天平），凑到时交给
+ *   U.Process.METHOD.swap 认出是哪种做法，记在这一次后面（研究本写“台上看：十只十只”这样的短话）；选了做法以后，和认出来的对不上就温和地说“你说用了……，台上看起来是……”。
+ * 十个一条（2026-12-05）：点一条是“换这一条”——这一条里还有甲就把这一条的甲都换成乙，全是乙就整条换回甲（以前是“换到这里为止”）。
  * 这一版的边界（如实写）：两种东西。图只有“总数 → 乙的个数”这一种（头数不变）。 */
 (function (G) {
   'use strict';
@@ -59,10 +62,13 @@
   const CWAYS = '一只一只换|十只十只换|先算差几只，一下换到|写成两架天平', CWHYS = '步数最少|不用先算，跟着点就行|数再大也一样快|最不容易错';
   function cmpOf(p) {
     if (!p.cmp) return null;
-    const runs = String(p.runs || '').split(';').filter((e) => /^\d+,[sk]$/.test(e)).slice(-8).map((e) => ({ n: +e.split(',')[0], s: e.endsWith(',s') }));
+    const runs = String(p.runs || '').split(';').filter((e) => /^\d+,[sk](,[1-4])?$/.test(e)).slice(-8).map((e) => { const a = e.split(','); return { n: +a[0], s: a[1] === 's', w: +a[2] || 0 }; });
     const ways = String(p.cways || CWAYS).split('|').slice(0, 5), whys = String(p.cwhys || CWHYS).split('|').slice(0, 5), steps = runs.map((r) => r.n);
     const can = runs.length >= 2, way = can ? clamp(+p.cway || 0, 0, ways.length) : 0, why = can ? clamp(+p.cwhy || 0, 0, whys.length) : 0;
-    return { runs, ways, whys, can, way, why, chose: way > 0 && why > 0, moves: clamp(+p.moves || 0, 0, 9999), via: !!p.via, rok: !!p.rok, best: steps.length ? Math.min(...steps) : null, most: steps.length ? Math.max(...steps) : null };
+    const own = !p.cways, PM = U.Process && U.Process.METHOD;   // 自己写了做法选项的题不认（认的是默认的四种）
+    const seen = own && PM ? runs.map((r, i) => (r.w ? { way: r.w, name: PM.SWAP_WAYS[r.w - 1], say: '第 ' + (i + 1) + ' 次就是这样凑到的' } : null)).filter(Boolean) : [];
+    const match = own && PM && way > 0 ? PM.say({ way, name: ways[way - 1] }, seen) : null;
+    return { runs, ways, whys, can, way, why, chose: way > 0 && why > 0, own, seen, match, moves: clamp(+p.moves || 0, 0, 9999), via: !!p.via, rok: !!p.rok, best: steps.length ? Math.min(...steps) : null, most: steps.length ? Math.max(...steps) : null };
   }
   // 研究本里同一个“个数、甲、乙”的几条：[{ T, k }]，k 是 null 就是凑不出来；同一个总数只留一个
   const HOLE = 99;
@@ -74,7 +80,9 @@
   const scored = (m, got) => (m.graph && m.guess >= 0 ? { gtry: m.gtry + 1, gok: m.gok + (m.guess === got ? 1 : 0), guess: -1 } : {});
   const addBook = (m, e) => m.book.concat(m.book.includes(e) ? [] : [e]).join(';');
   // 从头：全是甲或全是乙，试过的清空
-  const fresh = (m, n) => Object.assign({ k: m.from ? n : 0, tried: '', claim: false, lift: false }, m.cmp ? { moves: 0, via: false, rok: false, steps: 0 } : {});
+  const fresh = (m, n) => Object.assign({ k: m.from ? n : 0, tried: '', claim: false, lift: false }, m.cmp ? { moves: 0, via: false, rok: false, steps: 0, trail: '' } : {});
+  // 比一比：这一下记进 trail（最多记 200 下，够认做法）
+  const mark = (p, ch) => (String(p.trail || '') + ch).slice(0, 200);
   // 换成 k 个乙，并把它记进“试过的”里
   function to(p, k) {
     const m = model(p), kk = clamp(k, 0, m.n); if (kk === m.k) return {};
@@ -83,8 +91,11 @@
     if (hit) Object.assign(o, { book: addBook(m, m.key + ':' + kk) }, scored(m, kk));
     // 比一比：换一下算一步；这一次第一次凑到，记下一共几步（走过两架天平的，加上天平上做的几步）
     if (m.cmp) {
-      o.moves = m.cmp.moves + 1;
-      if (hit && !m.cmp.rok) { const n = o.moves + (m.cmp.via ? clamp(+p.steps || 0, 0, 99) : 0); o.runs = m.cmp.runs.map((r) => r.n + ',' + (r.s ? 's' : 'k')).concat([n + ',' + (m.cmp.via ? 's' : 'k')]).slice(-8).join(';'); o.rok = true; }
+      o.moves = m.cmp.moves + 1; const d = Math.abs(kk - m.k); o.trail = mark(p, d === 1 ? '1' : d === 10 ? 't' : 'j');
+      if (hit && !m.cmp.rok) {
+        const n = o.moves + (m.cmp.via ? clamp(+p.steps || 0, 0, 99) : 0), PM = U.Process && U.Process.METHOD, w = PM ? PM.swap(o.trail + (m.cmp.via ? 's' : '')) : null;
+        o.runs = m.cmp.runs.map((r) => r.n + ',' + (r.s ? 's' : 'k') + (r.w ? ',' + r.w : '')).concat([n + ',' + (m.cmp.via ? 's' : 'k') + (w ? ',' + w.way : '')]).slice(-8).join(';'); o.rok = true;
+      }
     }
     return o;
   }
@@ -98,10 +109,11 @@
   }
   // 100 个以上：十个一条。一条里 10 小格，上面的是乙、下面的是甲；点一条“换到这里”
   function strip(i, m, p, g) {
-    const c = cellAt(g, i), a = i * 10, b = Math.min(m.n, a + 10), allA = a >= m.k, kk = allA ? b : a;
+    // 换这一条：这一条里还有甲，就把这几只甲都换成乙（乙一直排在前面，所以是乙多了这么几只）；全是乙，就整条换回甲
+    const c = cellAt(g, i), a = i * 10, b = Math.min(m.n, a + 10), nB = Math.max(0, Math.min(b, m.k) - a), nA = b - a - nB, allA = nA > 0, kk = allA ? m.k + nA : m.k - nB;
     let s = K.rect(c.x + 2, c.y + 2, g.cw - 4, g.ch - 4, { fill: '#fff', stroke: '#8a94a8', r: 3, w: 0.8 });
     for (let j = a; j < b; j++) s += K.rect(c.x + 4, c.y + 4 + (j - a) * 2.9, g.cw - 8, 2.2, { fill: j < m.k ? '#f5a25d' : '#9fb7d9', stroke: 'none', r: 1 });
-    return '<g data-strip="' + i + '" data-pick-set="' + encodeURIComponent(JSON.stringify(to(p, kk))) + '" style="cursor:pointer"><title>第 ' + (a + 1) + '–' + b + ' 个。点一下：' + (allA ? '换到这一条为止（' + K.esc(p.nb) + ' ' + kk + ' 个）' : '从这一条起换回' + K.esc(p.na) + '（' + K.esc(p.nb) + ' ' + kk + ' 个）') + '</title>' +
+    return '<g data-strip="' + i + '" data-pick-set="' + encodeURIComponent(JSON.stringify(to(p, kk))) + '" style="cursor:pointer"><title>第 ' + (a + 1) + '–' + b + ' 个。点一下：' + (allA ? '这一条的 ' + nA + ' 个' + K.esc(p.na) + '换成' + K.esc(p.nb) + '（' + K.esc(p.nb) + '一共 ' + kk + ' 个）' : '这一条的 ' + nB + ' 个' + K.esc(p.nb) + '换回' + K.esc(p.na) + '（' + K.esc(p.nb) + '一共 ' + kk + ' 个）') + '</title>' +
       '<rect x="' + c.x + '" y="' + c.y + '" width="' + g.cw + '" height="' + g.ch + '" fill="transparent"/>' + s + '</g>';
   }
   // 一个头：圆圈里写名字的第一个字，下面画腿（不超过 8 条就画线，多了就写数）
@@ -128,9 +140,9 @@
   }
   const bookSay = (e, p) => { const [h, r] = e.split(':'), [n, la, lb, T] = h.split(','); return n + ' 个（' + p.na + ' ' + la + '、' + p.nb + ' ' + lb + '）一共 ' + T + '：' + (r === 'x' ? '凑不出来' : p.nb + ' ' + r + ' 个'); };
   const items = (m, p) => m.book.map((e) => ({ say: bookSay(e, p).replace(/-/g, '−'), no: e.endsWith(':x') }))
-    .concat(m.cmp ? m.cmp.runs.map((r, i) => ({ say: '第 ' + (i + 1) + ' 次凑到：用了 ' + r.n + ' 步' + (r.s ? '（写成两架天平）' : '') })) : [])
+    .concat(m.cmp ? m.cmp.runs.map((r, i) => ({ say: '第 ' + (i + 1) + ' 次凑到：用了 ' + r.n + ' 步' + (r.s ? '（写成两架天平）' : r.w && m.cmp.own ? '（台上看：' + ['一只一只', '十只十只', '一下换到', '两架天平'][r.w - 1] + '）' : '') })) : [])
     .concat(m.cmp && m.cmp.chose ? [{ say: '我选“' + m.cmp.ways[m.cmp.way - 1] + '”，因为' + m.cmp.whys[m.cmp.why - 1] }] : []);
-  const CMPH = 116;
+  const CMPH = 156;   // 2026-12-05：多两行“台上看起来是……”
   const lay = (m, p) => {
     const g = grid(m.n), by = GY + rowsOf(g) * g.ch + 18, yc = by + 48, yf = yc + (m.adj.any ? 34 : 0), yg = yf + (m.adj.any && m.claim ? 24 : 0) + (m.adj.any ? 14 : 0), yb = yg + (m.graph ? GH : 0);
     const ya = yb + RS.bookH(items(m, p)), yk = ya + RS.asksH(m.asks); return { by, yc, yf, yg, yb, ya, yk, end: yk + (m.cmp ? CMPH : 0) };
@@ -142,6 +154,9 @@
       : C.runs.length < 2 ? '凑到 1 次，用了 ' + C.runs[0].n + ' 步。点“从头再来”，换一种做法再凑一次。'
         : '凑到 ' + C.runs.length + ' 次：最少 ' + C.best + ' 步，最多 ' + C.most + ' 步。' + (C.chose ? '记进研究本了。' : '你选哪种？为什么？选哪种都行，说出理由。');
     s += '<g data-cmp-say="1">' + K.text(GX, y + 34, say, { size: 12, anchor: 'start', fill: 'var(--blue)', weight: 700 }) + '</g>';
+    // 选了做法以后：和台上认出来的对得上吗（写在两排按钮下面，最多两行）
+    if (C.match) { const t = C.match.say, cut = t.length > 46 ? Math.max(t.lastIndexOf('，', 46), t.lastIndexOf('。', 46)) + 1 || 46 : t.length;
+      s += '<g data-cmp-seen="' + C.match.same + '">' + K.text(GX, y + 126, t.slice(0, cut), { size: 12, anchor: 'start', weight: 700, fill: C.match.same ? '#2f7d3a' : '#8a5a00' }) + (cut < t.length ? K.text(GX, y + 144, t.slice(cut), { size: 12, anchor: 'start', weight: 700, fill: C.match.same ? '#2f7d3a' : '#8a5a00' }) : '') + '</g>'; }
     [['我选', C.ways, 'cway', C.way], ['因为', C.whys, 'cwhy', C.why]].forEach(([lab, opts, key, cur], r) => {
       const yy = y + 46 + r * 32; let x = GX + 40;
       s += K.text(GX, yy + 17, lab, { size: 12, weight: 700, anchor: 'start' });
@@ -225,12 +240,12 @@
     } else for (let i = 0; i < g.cells; i++) s += strip(i, m, p, g);
     const by = GY + rowsOf(g) * g.ch + 18;
     if (chg) s += K.text(GX, by, '这一下换了 ' + Math.abs(chg) + ' 个：总数' + (chg * m.step >= 0 ? '多 ' : '少 ') + Math.abs(chg * m.step) + ' ' + u + '（' + Math.abs(chg) + ' × ' + Math.abs(m.step) + '）', { size: 12, anchor: 'start', weight: 700, fill: 'var(--blue)' });
-    else s += K.text(GX, by, '把一个' + p.na + '换成' + p.nb + '：' + (m.step >= 0 ? '多 ' : '少 ') + Math.abs(m.step) + ' ' + u + (g.t === 3 ? '。点一条换到那里；拖把手，一次换好几个。' : '。点一个就换一个；拖中间的把手，一次换好几个。'), { size: 12, anchor: 'start' });
+    else s += K.text(GX, by, '把一个' + p.na + '换成' + p.nb + '：' + (m.step >= 0 ? '多 ' : '少 ') + Math.abs(m.step) + ' ' + u + (g.t === 3 ? '。点一条就换这一条（10 个）；拖把手，一次换好几个。' : '。点一个就换一个；拖中间的把手，一次换好几个。'), { size: 12, anchor: 'start' });
     // 每个都少算：天平两边同时减去同样多（甲是负数或 0 时没有）
-    if (m.lo > 0) s += '<g data-pick-set="' + encodeURIComponent(JSON.stringify({ lift: !m.lift })) + '" style="cursor:pointer"><title>' + (m.lift ? '把少算的加回来：两边同时加上 ' + m.n * m.lo : '每个都少算 ' + m.lo + ' ' + K.esc(u) + '：天平两边同时减去 ' + m.n + ' × ' + m.lo) + '</title>' +
+    if (m.lo > 0) s += '<g data-pick-set="' + encodeURIComponent(JSON.stringify(Object.assign({ lift: !m.lift }, m.cmp ? { trail: mark(p, 'L') } : {}))) + '" style="cursor:pointer"><title>' + (m.lift ? '把少算的加回来：两边同时加上 ' + m.n * m.lo : '每个都少算 ' + m.lo + ' ' + K.esc(u) + '：天平两边同时减去 ' + m.n + ' × ' + m.lo) + '</title>' +
       K.rect(GX, by + 10, 250, 26, { fill: m.lift ? 'var(--blue)' : '#fff', stroke: 'var(--blue)', r: 8, w: 1.5 }) + K.text(GX + 125, by + 27, m.lift ? '把少算的加回来（两边同时加）' : '每个都少算 ' + m.lo + '（两边同时减 ' + m.n * m.lo + '）', { size: 12, weight: 700, fill: m.lift ? '#fff' : 'var(--ink)' }) + '</g>';
     // 写成两架天平：同一道题的方程组写法
-    const sx = m.lo > 0 ? GX + 262 : GX, can = sysOk(m), go = Object.assign({ view: 1, e0: '1,1,0,0,0,' + m.n, e1: m.la + ',' + m.lb + ',0,0,0,' + m.T, steps: 0, refused: 0, msg: '' }, m.cmp ? { via: true } : {});
+    const sx = m.lo > 0 ? GX + 262 : GX, can = sysOk(m), go = Object.assign({ view: 1, e0: '1,1,0,0,0,' + m.n, e1: m.la + ',' + m.lb + ',0,0,0,' + m.T, steps: 0, refused: 0, msg: '' }, m.cmp ? { via: true, trail: mark(p, 's') } : {});
     s += '<g' + (can ? ' data-pick-set="' + encodeURIComponent(JSON.stringify(go)) + '" style="cursor:pointer"' : ' opacity="0.4"') + '><title>' + (can ? '同一道题写成两个式子：个数一架，总数一架' : '数太大，天平上摆不下（每个盘最多 30 个砝码、6 个盒子）') + '</title>' +
       K.rect(sx, by + 10, 140, 26, { fill: '#fff', stroke: can ? 'var(--blue)' : '#8a94a8', r: 8, w: 1.5 }) + K.text(sx + 70, by + 27, '写成两架天平', { size: 12, weight: 700 }) + '</g>';
     // 多于 40 个：一次换 10 个、换 1 个（微调）
@@ -322,7 +337,7 @@
           cmp: { type: 'bool', label: '比一比：哪种做法最省事（每次凑到记下几步，凑到两次以后选一种、说理由）', default: false, write: true },
           moves: I(0, 9999, 0, '比一比：这一次换了几下（自动）', { hidden: true }), via: { type: 'bool', label: '比一比：这一次走过两架天平（自动）', default: false, write: true, hidden: true }, rok: { type: 'bool', label: '比一比：这一次记过了（自动）', default: false, write: true, hidden: true },
           runs: T('', '比一比：每次凑到用了几步（步数,做法;…，自动）', { hidden: true }), cways: T('', '比一比：能选的做法（|隔开，空着用默认）', { hidden: true }), cwhys: T('', '比一比：能选的理由（|隔开，空着用默认）', { hidden: true }),
-          cway: I(0, 5, 0, '比一比：选了第几种做法', { hidden: true }), cwhy: I(0, 5, 0, '比一比：选了第几个理由', { hidden: true }),
+          trail: T('', '比一比：这一次的每一下（自动）', { hidden: true }), cway: I(0, 5, 0, '比一比：选了第几种做法', { hidden: true }), cwhy: I(0, 5, 0, '比一比：选了第几个理由', { hidden: true }),
         },
         outputs: {
           b: { dim: null, kind: 'num', label: '乙（兔）有几个' }, a: { dim: null, kind: 'num', label: '甲（鸡）有几个' },
@@ -333,11 +348,12 @@
           cases: { dim: null, kind: 'num', label: '研究本里有几条' }, pts: { dim: null, kind: 'num', label: '图上有几个点（这一组头数、甲、乙的）' }, gok: { dim: null, kind: 'num', label: '先猜再换，猜对几次' }, gtry: { dim: null, kind: 'num', label: '先猜再换，猜了几次' }, all: { dim: null, kind: 'num', label: '全部试一遍了：1 是，0 否' }, q1: { dim: null, kind: 'num', label: '追问 1 选了第几个' }, q2: { dim: null, kind: 'num', label: '追问 2 选了第几个' },
           // 比一比的四个口只给里程碑读，和记录仪的口一样写 rec: true：不画口、不撑大卡片（这台不包记录仪，所以一直不画）
           runs: { dim: null, kind: 'num', label: '比一比：凑到了几次', rec: true }, fewest: { dim: null, kind: 'num', label: '比一比：最少的一次几步', rec: true }, most: { dim: null, kind: 'num', label: '比一比：最多的一次几步', rec: true }, chose: { dim: null, kind: 'num', label: '比一比：选了做法和理由，记进研究本：1 是', rec: true },
+          seen: { dim: null, kind: 'num', label: '比一比：台上认出来最后一次用的做法（1 一只一只、2 十只十只、3 一下换到、4 两架天平）', rec: true }, same: { dim: null, kind: 'num', label: '比一比：选的做法台上看得出来用过：1 是，0 不是', rec: true },
         },
         icon: () => K.circle(20, 16, 9, { fill: '#9fb7d9', stroke: 'var(--ink)' }) + K.line(17, 25, 17, 36, {}) + K.line(23, 25, 23, 36, {}) + K.circle(44, 16, 9, { fill: '#f5a25d', stroke: 'var(--ink)' }) + K.line(38, 25, 38, 36, {}) + K.line(42, 25, 42, 36, {}) + K.line(46, 25, 46, 36, {}) + K.line(50, 25, 50, 36, {}),
         size: (e) => (e && e.props && e.props.view === 1 && U.SystemBench ? [U.SystemBench.W, U.SystemBench.H + SYS_TOP] : [W, Math.max(296 + ((g) => rowsOf(g) * g.ch)(grid(clamp(((e && e.props && e.props.n) || 8), 1, NMAX))), (lay(model((e && e.props) || {}), (e && e.props) || {}).end + 50) || 0)]),
         grips,
-        compute: (c) => { const m = model(c.props), o = { b: num(m.k), a: num(m.n - m.k), total: num(m.total), gap: num(m.diff), lifted: num(m.lift ? 1 : 0), ok: num(m.ok), tries: num(Math.max(1, m.tried.length)), no: num(m.claim && m.ans === null ? 1 : 0), si: num(m.si + 1), cases: num(m.book.length), pts: num(m.pts.length), gok: num(m.gok), gtry: num(m.gtry), all: num(m.all ? 1 : 0) }; m.asks.forEach((a, i) => { if (a.pick) o['q' + (i + 1)] = num(a.pick); }); if (m.cmp) { o.runs = num(m.cmp.runs.length); if (m.cmp.best !== null) { o.fewest = num(m.cmp.best); o.most = num(m.cmp.most); } o.chose = num(m.cmp.chose ? 1 : 0); } o.sys = num(c.props.view === 1 ? 1 : 0); if (c.props.view === 1 && U.SystemBench) { const sm = U.SystemBench.model(c.props); if (sm.x !== null) o.sx = num(sm.x); if (sm.y !== null) o.sy = num(sm.y); } return o; },
+        compute: (c) => { const m = model(c.props), o = { b: num(m.k), a: num(m.n - m.k), total: num(m.total), gap: num(m.diff), lifted: num(m.lift ? 1 : 0), ok: num(m.ok), tries: num(Math.max(1, m.tried.length)), no: num(m.claim && m.ans === null ? 1 : 0), si: num(m.si + 1), cases: num(m.book.length), pts: num(m.pts.length), gok: num(m.gok), gtry: num(m.gtry), all: num(m.all ? 1 : 0) }; m.asks.forEach((a, i) => { if (a.pick) o['q' + (i + 1)] = num(a.pick); }); if (m.cmp) { o.runs = num(m.cmp.runs.length); if (m.cmp.best !== null) { o.fewest = num(m.cmp.best); o.most = num(m.cmp.most); } o.chose = num(m.cmp.chose ? 1 : 0); if (m.cmp.seen.length) o.seen = num(m.cmp.seen[m.cmp.seen.length - 1].way); if (m.cmp.match) o.same = num(m.cmp.match.same); } o.sys = num(c.props.view === 1 ? 1 : 0); if (c.props.view === 1 && U.SystemBench) { const sm = U.SystemBench.model(c.props); if (sm.x !== null) o.sx = num(sm.x); if (sm.y !== null) o.sy = num(sm.y); } return o; },
         badge: () => '',
         draw,
       },

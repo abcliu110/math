@@ -428,5 +428,41 @@ const easy = (n) => n < 10 || n % 10 === 0;
     return parts.slice(0, 2).join('；');
   }
 
-  U.Process = { TALK, FLAG, cleanLabel, nameOf, targetOf, hintNow, readings, why, whyText, history, stepSay, curMilestone };
+  // ---------- 4. 认出实际用的做法（2026-12-05，解法图鉴的“比一比”）----------
+  // 孩子在“比一比”里选“我选哪种做法”，这里从台面自己记下的过程（换一换的每一下 trail、天平的步骤日志 steps）认出他实际是怎么做的，
+  // 和他选的不一样时，台面温和地说一句“你说用了……，台上看起来是……”。都是纯函数，只读不改。
+  // 换一换：trail 一个字是一下：1 换了一只（点一个、±1、拖一格）、t 一次十只（±10、点一条）、j 一下换好几只（拖把手、点一条剩下的）、L 每个都少算、s 写成两架天平。
+  //   做法的编号对着换一换的默认选项：1 一只一只换、2 十只十只换、3 先算差几只，一下换到、4 写成两架天平。
+  const SWAP_WAYS = ['一只一只换', '十只十只换', '先算差几只，一下换到', '写成两架天平'];
+  function swapMethod(trail) {
+    const t = String(trail || ''), n = (c) => t.split(c).length - 1, n1 = n('1'), nt = n('t'), nj = n('j'), moves = n1 + nt + nj;
+    if (t.includes('s')) return { way: 4, name: SWAP_WAYS[3], say: '走过了两架天平' };
+    if (!moves) return null;
+    // 先全当一种再调：一下（或点了“每个都少算”以后）就换到了，后面最多再微调两下
+    if ((nj || nt) && moves <= 3 && (t[0] === 'j' || t.includes('L') || (nt && moves <= 2))) return { way: 3, name: SWAP_WAYS[2], say: '一下换了好几只，' + moves + ' 下就凑到了' };
+    if (nt && 10 * nt >= n1 + nj) return { way: 2, name: SWAP_WAYS[1], say: '多半是十只十只地换（' + nt + ' 下十只，' + (n1 + nj) + ' 下微调）' };
+    return { way: 1, name: SWAP_WAYS[0], say: '一点一点地试（换了 ' + moves + ' 下' + (nj ? '，' + nj + ' 下是拖的' : '') + '）' };
+  }
+  // 天平：步骤日志里第一步是先拿砝码还是先平分。先两边拿走砝码、再平分，就是分步算式 (右边 − 砝码) ÷ 盒子数 的那个顺序
+  function balanceMethod(steps, ways) {
+    const B = U.BalanceBench; if (!B) return null;
+    const log = B.parseLog(steps); if (log.length < 2) return null;
+    // 日志只留最后 12 步，开场那一行可能已经被挤掉：只看先后顺序，平分时看那一刻有几个盒子
+    let first = null, box = 0;
+    for (let i = 1; i < log.length; i++) { const a = log[i - 1], b = log[i]; if (b.lx + b.rx < a.lx + a.rx) { if (!first) first = 'div'; if (!box) box = a.lx + a.rx; } else if (!first && (b.lc < a.lc || b.rc < a.rc)) first = 'take'; }
+    const W = (ways || []).map(String), idx = (re) => W.findIndex((w) => re.test(w)) + 1, eq = idx(/方程/), steps2 = idx(/分步/);
+    const say = first === 'take' ? '先两边拿走砝码，再平分成 ' + (box || '几') + ' 份（也就是分步算式）' : first === 'div' ? '先把两边平分成 ' + (box || '几') + ' 份，再拿走砝码' : '在天平上一步一步做';
+    return { way: eq || 0, also: first === 'take' && steps2 ? [steps2] : [], name: eq ? W[eq - 1] : '方程（天平）', say, moves: log.length - 1 };
+  }
+  // 选的和认出来的对不对得上；对不上时那句温和的话
+  function methodSay(chosen, seen) {
+    if (!chosen || !seen || !seen.length) return null;
+    const ok = seen.some((s) => s.way === chosen.way || (s.also || []).includes(chosen.way));
+    const names = [...new Set(seen.map((s) => '“' + s.name + '”'))].join('和');
+    return ok ? { same: 1, say: '你选的“' + chosen.name + '”，台上也看得出来：' + seen.find((s) => s.way === chosen.way || (s.also || []).includes(chosen.way)).say + '。' }
+      : { same: 0, say: '你说用了“' + chosen.name + '”，台上看起来是' + names + '。选哪种都行；想比一比，就真的用它再做一次。' };
+  }
+  const METHOD = { SWAP_WAYS, swap: swapMethod, balance: balanceMethod, say: methodSay };
+
+  U.Process = { TALK, FLAG, cleanLabel, nameOf, targetOf, hintNow, readings, why, whyText, history, stepSay, curMilestone, METHOD };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

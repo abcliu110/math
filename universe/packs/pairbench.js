@@ -7,7 +7,9 @@
  * 大数（2026-11-28，docs/instrument-design.md 的“补旧上限的台”）：每排最多 30 个、握手最多 20 人（“20 个同学每两人握一次手”）。
  *   10 个、8 人以内和以前一样；再多就排密一点、画小一点（圆不小于半径 8，点得着）；握手多于 8 人写编号，多了一个“下一个人握完”：
  *   还没握完的编号最小的那个人，和后面每个人都握一次（一下连 19 条、18 条……，正好看出 19 + 18 + … + 1）。
- * 这一版的边界（如实写）：只能一对一连（没有“一个对两个”）；每排的个数只能一个一个加减。 */
+ * 拖着改个数（2026-12-05）：一一对应的卡片下面两条滑条（上面一排、下面一排），拖圆点一次改到 1–30 个（以前只能点 + − 一个一个加减）；
+ *   个数变少时，连到被拿走那几个的线一起擦掉。+ − 还在，用来微调。
+ * 这一版的边界（如实写）：只能一对一连（没有“一个对两个”）。 */
 (function (G) {
   'use strict';
   const U = G.U, Q = U.Q, K = U.kit;
@@ -33,6 +35,14 @@
     const pr = big ? Math.max(9, Math.min(18, dmin / 2 - 2)) : 18;
     const next = (() => { for (let i = 0; i < n - 1; i++) for (let j = i + 1; j < n; j++) if (!ps.some(([a, b]) => a === i && b === j)) return i; return -1; })();
     return { mode, n, ps, deg, all: n * (n - 1) / 2, full: ps.length === n * (n - 1) / 2, big, rx, ry, cy, pr, hr: Math.min(24, dmin / 2), next };
+  }
+  // 一一对应的两条滑条：个数 1–NMAX，拖圆点改（SL.y[0] 上面一排，SL.y[1] 下面一排；两条隔 44，低年级放大点击区也不叠）
+  const SL = { x0: 150, x1: 620, y: [346, 390] }, slX = (n) => SL.x0 + (n - 1) * (SL.x1 - SL.x0) / (NMAX - 1), slN = (x) => clamp(Math.round((x - SL.x0) / ((SL.x1 - SL.x0) / (NMAX - 1))) + 1, 1, NMAX);
+  const cut = (ps, side, n) => ser(ps.filter((pr) => pr[side] < n));
+  function slider(r, lab, n) {
+    const y = SL.y[r]; let s = '<g data-slider="' + r + '">' + K.text(20, y + 5, lab + ' ' + n + ' 个', { size: 13, weight: 700, anchor: 'start' }) + K.line(SL.x0, y, SL.x1, y, { w: 4, stroke: '#c9d3e3' }) + K.line(SL.x0, y, slX(n), y, { w: 4, stroke: 'var(--blue)' });
+    for (const v of [1, 5, 10, 15, 20, 25, 30]) s += K.line(slX(v), y + 5, slX(v), y + 9, { w: 1, stroke: '#8a94a8' }) + K.text(slX(v), y + 19, String(v), { size: 9, fill: '#5a6478' });
+    return s + '</g>';
   }
   const posA = (i, m) => ({ x: X0 + i * (m ? m.dx : DX), y: TY }), posB = (i, m) => ({ x: X0 + i * (m ? m.dx : DX), y: BY });
   const posP = (i, n, m) => ({ x: CX + (m ? m.rx : R) * Math.sin(2 * Math.PI * i / n), y: (m ? m.cy : CY) - (m ? m.ry : R * 0.8) * Math.cos(2 * Math.PI * i / n) });
@@ -65,6 +75,7 @@
       let msg = '从上面拖到下面，连一条线';
       if (m.full) msg = m.leftA === 0 && m.leftB === 0 ? '一个对一个，正好连完：' + A + '和' + B + '一样多' : m.leftA ? A + '多了 ' + m.leftA + ' 个（红色的没有' + B + '）' : B + '多了 ' + m.leftB + ' 个（红色的空着）';
       s += '<g data-msg="1">' + K.text(20, 310, msg, { size: 14, weight: 700, anchor: 'start', fill: m.full ? (m.eq ? 'var(--good)' : 'var(--bad)') : 'var(--ink)' }) + '</g>';
+      s += slider(0, A, m.na) + slider(1, B, m.nb);
       if (c.drag && c.drag.grip[0] === 'a') { const a = posA(+c.drag.grip.slice(1), m); s += K.line(a.x, a.y, c.drag.x, c.drag.y, { w: 2, stroke: 'var(--blue)', dash: '5 4' }); }
     } else {
       s += K.text(20, 26, m.n + ' 个' + P + '，每两个握一次手：握了 ' + m.ps.length + ' 次', { size: 15, weight: 700, anchor: 'start' });
@@ -87,6 +98,9 @@
   function grips(c) {
     const m = model(c.props), out = [];
     if (m.mode === 0) {
+      const A = c.props.na_name || '学生', B = c.props.nb_name || '座位';
+      [['na', 0, m.na, A], ['nb', 1, m.nb, B]].forEach(([k, side, n, lab], r) => out.push({ id: 'n' + side, x: slX(n), y: SL.y[r], r: 10, cursor: 'ew-resize', tip: '拖我：改' + lab + '的个数（1–' + NMAX + '）',
+        drag: (c0, qq) => { const nn = slN(qq.x), m0 = model(c0.props); return { [k]: nn, pairs: cut(m0.ps, side, nn) }; }, say: (c1) => lab + ' ' + model(c1.props)[k] + ' 个' }));
       for (let i = 0; i < m.na; i++) { if (m.ua.has(i)) continue; const q = posA(i, m); out.push({ id: 'a' + i, x: q.x, y: q.y, r: m.rr, ghost: true, cursor: 'grab', tip: '拖到下面的一个上：连一条线',
         drag: (c0, qq) => { const m0 = model(c0.props), j = hitB(m0, qq); if (j < 0 || m0.ub.has(j)) return { pairs: c0.props.pairs }; return { pairs: ser(m0.ps.concat([[i, j]])) }; } }); }
     } else {
@@ -118,7 +132,7 @@
           na: { dim: null, kind: 'num', label: '上面一排几个' }, nb: { dim: null, kind: 'num', label: '下面一排几个' },
         },
         icon: () => K.circle(16, 12, 6, { fill: '#f5c26b', stroke: 'var(--ink)', w: 1 }) + K.circle(40, 12, 6, { fill: '#f5c26b', stroke: 'var(--ink)', w: 1 }) + K.rect(10, 30, 12, 12, { fill: '#9fb7d9', stroke: 'var(--ink)', w: 1, r: 2 }) + K.rect(34, 30, 12, 12, { fill: '#9fb7d9', stroke: 'var(--ink)', w: 1, r: 2 }) + K.line(16, 18, 16, 30, { w: 1.6, stroke: 'var(--blue)' }) + K.line(40, 18, 40, 30, { w: 1.6, stroke: 'var(--blue)' }),
-        size: () => [W, 384],
+        size: (e) => [W, e && e.props && +e.props.mode === 1 ? 384 : 440],
         grips,
         compute: (c) => {
           const m = model(c.props), o = { pairs: num(m.ps.length), full: num(m.full ? 1 : 0) };

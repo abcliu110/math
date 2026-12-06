@@ -4362,7 +4362,7 @@ console.log('补旧上限的台（2026-11-28：换一换、盈亏、集合圈、
   t('换一换：几百个十个一条，点一条换到那里、拖把手按 5 取整；“还差的”段多了折叠；图的跨度太大说一句', () => {
     let r = drawOf('swapbench', { n: 500, la: 3, lb: -12, target: 1425 });
     truthy(/十个一条/.test(r.svg), '写着十个一条'); eq((r.svg.match(/data-strip=/g) || []).length, 50, '500 个画成 50 条');
-    const st = picks(r.svg).find((x) => /第 31–40 个/.test(x.title)); truthy(st && st.p.k === 40, '点第 4 条：换到 40');
+    const st = picks(r.svg).find((x) => /第 31–40 个/.test(x.title)); truthy(st && st.p.k === 10, '点第 4 条：换这一条的 10 个（2026-12-05 起，以前是换到 40）');
     const g = r.grips[0], k = g.drag(r.c, { x: 24 + 1.7 * 19, y: 186 + 36 + 10 }).k; eq(k % 5, 0, '按 5 取整：' + k); truthy(k >= 215 && k <= 220, '第二排第 1.7 条附近：' + k);
     r = drawOf('swapbench', { n: 500, la: 3, lb: -12, target: 1425, k: 5 }); eq(r.out.ok, '1', '碎 5 只：1425 元');
     r = drawOf('swapbench', { n: 100, target: 400 }); truthy(/data-fold="90"/.test(r.svg) && /data-gap="100"/.test(r.svg), '还差 200（100 段）：画 10 段，中间 90 段折叠');
@@ -4399,7 +4399,7 @@ console.log('补旧上限的台（2026-11-28：换一换、盈亏、集合圈、
   t('摸球：一种 13 个（一副扑克一种花色）也放得下：袋里折叠、读数照样对；颜色还是 4 种', () => {
     const PB = U.PigeonBench, m = PB.model({ c1: 13, c2: 13, c3: 13, c4: 13, want: 0, m: 4 }); eq(m.best, 13, '4 种花色各 13 张，保证 4 张同花色：3 × 4 + 1');
     const r = drawOf('pigeonbench', { c1: 13, c2: 13, c3: 13, c4: 13, m: 4, x1: 3, x2: 3, x3: 3, x4: 3 }); truthy((r.svg.match(/data-fold="3"/g) || []).length === 4, '每种袋里中间 3 个折叠');
-    eq(PB.model({ c1: 30 }).c[0], 30); eq(U.types.pigeonbench.props.c1.max, 30); truthy(!U.types.pigeonbench.props.c5, '只有 4 种颜色');
+    eq(PB.model({ c1: 30 }).c[0], 30); eq(U.types.pigeonbench.props.c1.max, 30); truthy(U.types.pigeonbench.props.c6 && !U.types.pigeonbench.props.c7, '6 种颜色（2026-12-05 起）');
   });
   t('面积推导：以前的范围一格还是 22 像素；大了换 11、7；拖的时候按按下那一刻的格子算、最多到卡片边上；篱笆长了按 2 取整、±1 微调', () => {
     let r = drawOf('areabench', { shape: 0, b: 12, h: 8, s: 12 }); eq(r.grips.find((g) => g.id === 'b').x, 40 + 12 * 22, '24 格宽：一格 22');
@@ -4901,6 +4901,93 @@ console.log('联动组小尾巴（2026-11-29，docs/essence-forms.md 第九节�
     // 画不了就说原因
     truthy(/线段图最多画 6 组/.test(F.adapterOf('lineq', 'tapebench').can({ k: 7, a: 1, b: 1, c: 0, d: 14, x0: 1 })));
     truthy(/天平最多 6 个袋子/.test(F.adapterOf('lineq', 'balancebench').can({ k: 2, a: 4, b: 1, c: 0, d: 18, x0: 1 })));
+  });
+}
+console.log('收尾一轮 G5（2026-12-05）：比一比认出实际做法、春游连成一个项目、老上限放开');
+{
+  const g5draw = (type, patch) => { const d = U.types[type], s = W.blank(), id = W.add(s, type, 0, 0, patch), e = s.entities[id], D = W.evaluate(s), sz = d.size(e); const c = { ent: e, props: D[id].props || e.props, d: D[id], out: D[id].out, w: sz[0], h: sz[1] - 28, scene: s, kids: () => [] }; const out = {}; for (const k in D[id].out) out[k] = Q.show(D[id].out[k].data); return { svg: d.draw(c), w: sz[0], h: sz[1], grips: d.grips ? d.grips(c) || [] : [], c, out, props: c.props }; };
+  const g5picks = (svg) => [...svg.matchAll(/data-pick-set="([^"]+)"[^>]*>(?:<title>([^<]*)<\/title>)?/g)].map((m) => ({ p: JSON.parse(decodeURIComponent(m[1])), title: m[2] || '' }));
+  const g5in = (r, m) => { for (const x of r.svg.matchAll(/\s(x|cx)="(-?[\d.]+)"/g)) truthy(+x[2] >= -24 && +x[2] <= r.w + 24, m + '：x=' + x[2]); for (const y of r.svg.matchAll(/\s(y|cy)="(-?[\d.]+)"/g)) truthy(+y[2] >= -24 && +y[2] <= r.h + 24, m + '：y=' + y[2]); };
+  t('认做法（U.Process.METHOD.swap）：一只一只、十只十只、一下换到、两架天平', () => {
+    const M = U.Process.METHOD;
+    eq(M.swap('1'.repeat(58)).way, 1); eq(M.swap('ttttt11111111').way, 2); eq(M.swap('j').way, 3); eq(M.swap('Lj1').way, 3); eq(M.swap('j1').way, 3); eq(M.swap('jjjj11jj').way, 1); eq(M.swap('1s').way, 4); eq(M.swap(''), null);
+    eq(M.say({ way: 3, name: 'x' }, [{ way: 3, name: 'x', say: '第 2 次就是这样凑到的' }]).same, 1);
+    truthy(/^你说用了“一只一只换”，台上看起来是“十只十只换”/.test(M.say({ way: 1, name: '一只一只换' }, [{ way: 2, name: '十只十只换', say: '' }]).say), '对不上：温和地说');
+  });
+  t('换一换比一比：每次凑到记下台上认出的做法；选的和认出的对不上就说“你说用了……，台上看起来是……”；输出 seen、same', () => {
+    let P = { n: 100, k: 0, target: 316, la: 2, lb: 4, adj: 'R', cmp: true };
+    const press = (t) => { const x = g5picks(g5draw('swapbench', P).svg).find((q) => q.title === t || q.title.startsWith(t + '：')); truthy(x, '点不到：' + t); Object.assign(P, x.p); };
+    for (let i = 0; i < 5; i++) press('一次把 10 个鸡换成兔'); for (let i = 0; i < 8; i++) press('一次把 1 个鸡换成兔');
+    let r = g5draw('swapbench', P); eq([r.out.runs, r.out.seen], ['1', '2']); truthy(/第 1 次凑到：用了 13 步（台上看：十只十只）/.test(r.svg));
+    press('从头再来'); eq(P.trail, '', '从头再来清掉这一次的每一下');
+    r = g5draw('swapbench', P); Object.assign(P, r.grips[0].drag(r.c, { x: 372, y: 254 }));
+    r = g5draw('swapbench', P); eq([P.k, r.out.runs, r.out.seen], [58, '2', '3']);
+    Object.assign(P, { cway: 1, cwhy: 1 }); r = g5draw('swapbench', P); eq(r.out.same, '0'); truthy(/data-cmp-seen="0"/.test(r.svg) && /你说用了“一只一只换”，台上看起来是“十只十只换”和“先算差几只，一下换到”/.test(r.svg.replace(/<[^>]+>/g, '')), '对不上');
+    P.cway = 3; r = g5draw('swapbench', P); eq(r.out.same, '1'); truthy(/你选的“先算差几只，一下换到”，台上也看得出来：第 2 次就是这样凑到的/.test(r.svg));
+    g5in(r, '比一比在卡片里');
+    P = Object.assign({}, P, { cways: 'A|B' }); r = g5draw('swapbench', P); truthy(!/data-cmp-seen/.test(r.svg), '自己写了做法选项：不认');
+  });
+  t('换一换十个一条：点一条是“换这一条”（还有甲就把这一条的甲换成乙，全是乙就整条换回甲）', () => {
+    const pk = g5picks(g5draw('swapbench', { n: 500, la: 3, lb: -12, target: 1425, k: 23 }).svg), at = (re) => pk.find((x) => re.test(x.title));
+    eq(at(/^第 21–30 个/).p.k, 30, '半条：把这一条剩下的 7 个换成乙'); eq(at(/^第 71–80 个/).p.k, 33, '全是甲的一条：乙多 10 个'); eq(at(/^第 1–10 个/).p.k, 13, '全是乙的一条：整条换回甲');
+    truthy(/这一条的 10 个兔换回鸡/.test(at(/^第 1–10 个/).title));
+  });
+  t('第三页追问（天平）：从步骤日志认出“方程（天平）”，先拿砝码再平分也就是分步算式；选“线段图”说“你说用了……”；不改天平自己的画法', () => {
+    const s = U.problemById('gal-hc-3').build(), id = Object.keys(s.entities)[0], B = U.BalanceBench;
+    const set = (o) => { for (const k of Object.keys(o)) W.act(s, { t: 'set', id, k, v: o[k] }); };
+    for (let i = 0; i < 12; i++) set(B.to(s.entities[id].props, { lc: s.entities[id].props.lc - 1, rc: s.entities[id].props.rc - 1 }));
+    set(B.to(s.entities[id].props, { lx: 1, lc: 0, rc: 6 }));
+    const D = () => W.evaluate(s)[id], txt = () => U.types.balancebench.draw({ props: s.entities[id].props, out: D().out, d: D(), kids: () => [] }).replace(/<[^>]+>/g, '|');
+    eq(Q.show(D().out.solved.data), '6'); eq(Q.show(D().out.seen.data), '2');
+    truthy(/台上看起来是“方程（天平）”：先两边拿走砝码，再平分成 3 份（也就是分步算式）/.test(txt()), txt().slice(-300));
+    set({ cway: 1, cwhy: 1 }); eq(Q.show(D().out.same.data), '0'); truthy(/你说用了“线段图”，台上看起来是“方程（天平）”/.test(txt()));
+    set({ cway: 4 }); eq(Q.show(D().out.same.data), '1'); set({ cway: 2 }); eq(Q.show(D().out.same.data), '1');
+    const plain = W.blank(), pid = W.add(plain, 'balancebench', 0, 0, { lx: 2, lc: 3, rx: 0, rc: 11 }); eq(W.evaluate(plain)[pid].out.seen, undefined, '没开比一比：和以前一样');
+  });
+  t('春游三站连成一个项目：顺序、上一站的结果写进下一站开头、下一关是下一站；第 3 站用第 1 站的 9 组、第 2 站的 3 辆车', () => {
+    eq(U.TripProject.steps, ['pr-trip-group', 'pr-trip-bus', 'pr-trip-lunch']);
+    eq(U.TripProject.steps.map((id) => U.problemById(id).trip), [1, 2, 3]);
+    eq(U.Chain.next('pr-trip-group'), { type: 'trip', id: 'pr-trip-bus', n: 2, of: 3 }); eq(U.Chain.next('pr-trip-bus').id, 'pr-trip-lunch'); eq(U.Chain.next('pr-trip-lunch'), null);
+    const bus = U.problemById('pr-trip-bus'), lunch = U.problemById('pr-trip-lunch');
+    truthy(/从第 1 站带来：48 个同学/.test(bus.hook) && /从第 1 站带来：9 组；从第 2 站带来：3 辆车/.test(lunch.hook));
+    const sb = bus.build(), grp = Object.values(sb.entities).find((e) => e.role === 'grp'); eq(grp.props.n, 48 + 4, '48 个同学 + 4 位老师');
+    const sl = lunch.build(), mny = Object.values(sl.entities).find((e) => e.role === 'mny'); eq([mny.props.price, mny.props.paid], [435, 500], '9 袋 36 元 + 7 元 5 角');
+    truthy(U.Chain.next('sw-8-26') === null || U.Chain.next('sw-8-26').type !== 'trip', '别的题不受影响');
+  });
+  t('零对除法放开到 12 份：一排 4 个小盒子、画在卡片里；6 份以内一点不变；出题只到 6', () => {
+    let r = g5draw('chipbench', { mode: 2, a: -96, k: 12, pos: 0, neg: 96 }); eq((r.svg.match(/data-box=/g) || []).length, 12); g5in(r, '12 份');
+    for (let i = 0; i < 8; i++) { const b = g5picks(r.svg).find((x) => x.title === '给每一份各发一个'); Object.assign(r.props, b.p); r = g5draw('chipbench', r.props); }
+    eq(r.out.each, '-8'); g5in(r, '发完');
+    r = g5draw('chipbench', { mode: 2, a: 84, k: 7, pos: 84, neg: 0, dealt: 0 }); const ten = g5picks(r.svg).find((x) => x.title === '给每一份各发 10 个'); truthy(ten, '每份发 10 个'); Object.assign(r.props, ten.p); r = g5draw('chipbench', r.props); truthy(/data-box="7"/.test(r.svg)); g5in(r, '7 份每份 10');
+    truthy(!/data-box=/.test(g5draw('chipbench', { mode: 2, a: 12, k: 6, pos: 12 }).svg), '6 份以内照旧'); eq([U.types.chipbench.props.k.max, U.types.chipbench.props.k.qmax], [12, 6]);
+  });
+  t('因数：公因数、公倍数两个数放开到 100；标题不和标签页叠；公倍数最小公倍数比 400 大说画不下；40 以内照旧', () => {
+    let r = g5draw('factorbench', { mode: 1, a: 96, b: 72 }); eq((r.svg.match(/data-cf=/g) || []).length, 72); g5in(r, '公因数 72 个');
+    const tabs = 20 + 5 * 92; truthy(/<g data-title="1"><text x="20" y="56"/.test(r.svg) && 56 - 14 > 8 + 24, '标题在标签页下面一行（标签页底 32）');
+    const props = Object.assign({}, r.props); for (const k of [1, 2, 3, 4, 6, 8, 12, 24]) props.tried = (props.tried ? props.tried + ',' : '') + k; r = g5draw('factorbench', props); eq(r.out.gcd, '24');
+    r = g5draw('factorbench', { mode: 2, a: 45, b: 60 }); const at = g5picks(r.svg).find((x) => x.title === '点 180'); truthy(at, '180 点得着'); Object.assign(r.props, at.p); r = g5draw('factorbench', r.props); eq(r.out.lcm, '180'); g5in(r, '公倍数 45、60');
+    truthy(/画不下/.test(g5draw('factorbench', { mode: 2, a: 84, b: 90 }).svg), '1260 画不下就说');
+    r = g5draw('factorbench', { mode: 1, a: 12, b: 18 }); eq((r.svg.match(/data-cf=/g) || []).length, 0, '40 以内照旧（大格子）'); g5in(r, '12、18');
+    eq([U.types.factorbench.props.a.max, U.types.factorbench.props.a.qmax], [100, 40]); void tabs;
+  });
+  t('连一连：两条滑条拖着一次改个数（1–30），变少时连到拿走的线一起擦掉；滑条把手隔 44', () => {
+    const r = g5draw('pairbench', { mode: 0, na: 5, nb: 4, pairs: '0-0,1-1,2-2,3-3' }), a = r.grips.find((g) => g.id === 'n0'), b = r.grips.find((g) => g.id === 'n1');
+    eq(a.drag(r.c, { x: 620, y: a.y }), { na: 30, pairs: '0-0,1-1,2-2,3-3' }); eq(a.drag(r.c, { x: 100, y: a.y }).na, 1); eq(b.drag(r.c, { x: 150 + 470 / 29, y: b.y }), { nb: 2, pairs: '0-0,1-1' });
+    truthy(b.y - a.y >= 44, '两条滑条隔 44'); g5in(r, '滑条在卡片里'); truthy(/data-slider="1"/.test(r.svg));
+    eq(g5draw('pairbench', { mode: 1, n: 5 }).grips.filter((g) => /^n/.test(g.id)).length, 0, '握手没有滑条');
+  });
+  t('集合圈：一个区域放的比位置多就 10 个一块；50 个全放进重叠的地方也行；一块只露一个把手，拖出来一个', () => {
+    const V = U.VennBench; let r = g5draw('vennbench', { n: 50, where: '2'.repeat(50) });
+    eq(r.out.both, '50'); eq(V.layout(V.model({ n: 50, where: '2'.repeat(50) })).b, [0, 0, 3, 0, 0]); eq((r.svg.match(/data-bundle="10"/g) || []).length, 3);
+    eq(r.grips.length, 3 + 20, '三块各一个把手 + 20 个散的'); for (const g of r.grips) eq(V.regionAt(g), 2);
+    eq(V.plan({ n: 30, where: '2'.repeat(29) }, 'i29', { x: 292, y: 196 }).patch.where, '2'.repeat(30), '放满了也能放');
+    r = g5draw('vennbench', { n: 20, where: '2'.repeat(20) }); const g = r.grips.find((x) => /10 个/.test(x.tip)); truthy(g); eq(g.drag(r.c, { x: 142, y: 136 }).where.split('').filter((c) => c === '1').length, 1, '拖出来一个');
+    truthy(!/data-bundle/.test(g5draw('vennbench', { n: 12, where: '112233' }).svg), '放得下时照旧');
+  });
+  t('摸球：6 种颜色（多了紫、黑）；一副扑克 4 种花色 + 大小王；以前 4 个数的袋子、研究本照样认', () => {
+    const PB = U.PigeonBench; eq(PB.model({ c1: 13, c2: 13, c3: 13, c4: 13, c5: 1, c6: 1, want: 0, m: 2 }).best, 7, '6 种颜色各摸 1 个还不成，第 7 个一定 2 个同色');
+    const r = g5draw('pigeonbench', { c1: 13, c2: 13, c3: 13, c4: 13, c5: 1, c6: 1, want: 1 }); truthy(/紫 1/.test(r.svg) && /黑 1/.test(r.svg)); g5in(r, '6 种颜色');
+    eq(PB.model({ bags: '1,2,3,4|1,1,1,1,1,1' }).bags, [[1, 2, 3, 4, 0, 0], [1, 1, 1, 1, 1, 1]]); eq(PB.model({ book: '5,5,5,0:0:2:4' }).book, ['5,5,5,0:0:2:4']);
   });
 }
 console.log('\n' + pass + ' 通过，' + fail + ' 失败');

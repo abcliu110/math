@@ -5,24 +5,24 @@
  *   - 公倍数：两条跳跳线，一条每次跳 a，一条每次跳 b。点上面一条的落点：下面那条也落在这里，就是公倍数；最小的那个是最小公倍数。
  * 大数（2026-11-28，docs/instrument-design.md 增强 7 第二轮）：找因数的 n 放到 500（以前 100），120、144、360 这类因数多的数也能排；
  *   排出来太长、太宽就折叠：行太多画头 18 行、“⋮”、尾 5 行，每行太多画头 30 个、“…”、尾 9 个，下面写“一共几行、每行几个”；找到的因数多了分几行写。
- * 这一版的边界（如实写）：找因数的 n 不超过 500；公因数、公倍数的两个数不超过 40。“质因数积木”（mode 4）：拆数（÷ 质数拆到 1）、搭数（× 质数，看因数个数）、约分（分子分母成对拿掉共有的积木）。 */
+ * 这一版的边界（如实写）：找因数的 n 不超过 500；公因数、公倍数的两个数不超过 100（2026-12-05 以前是 40）；公倍数的跳跳线最长画到 400，最小公倍数比 400 大就说画不下。“质因数积木”（mode 4）：拆数（÷ 质数拆到 1）、搭数（× 质数，看因数个数）、约分（分子分母成对拿掉共有的积木）。 */
 (function (G) {
   'use strict';
   const U = G.U, Q = U.Q, K = U.kit;
   const num = (n) => U.val('num', Q(n), { dim: null });
-  const W = 700, NMAX = 500;
+  const W = 700, NMAX = 500, ABMAX = 100, ABOLD = 40, LMAX = 400;
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, Number.isFinite(+v) ? Math.round(+v) : lo));
   const MODES = ['找因数', '公因数', '公倍数', '筛质数', '质因数积木'];
   const list = (t) => [...new Set(String(t || '').split(/[,，\s]+/).filter((x) => x !== '').map(Number).filter(Number.isInteger))];
   const gcd = (a, b) => (b ? gcd(b, a % b) : a);
   const divisors = (n) => { const d = []; for (let i = 1; i <= n; i++) if (n % i === 0) d.push(i); return d; };
   function model(p) {
-    const mode = clamp(p.mode, 0, 2), n = clamp(p.n, 1, NMAX), w = clamp(p.w, 0, n), a = clamp(p.a, 1, 40), b = clamp(p.b, 1, 40);
+    const mode = clamp(p.mode, 0, 2), n = clamp(p.n, 1, NMAX), w = clamp(p.w, 0, n), a = clamp(p.a, 1, ABMAX), b = clamp(p.b, 1, ABMAX);
     const ws = list(p.found).filter((x) => x >= 1 && x <= n && n % x === 0), fset = new Set(); ws.forEach((x) => { fset.add(x); fset.add(n / x); });
     const facs = [...fset].sort((x, y) => x - y), dn = divisors(n), allF = facs.length === dn.length;
     const g = gcd(a, b), l = a * b / g, lo = Math.min(a, b), tried = list(p.tried).filter((x) => x >= 1 && x <= lo).sort((x, y) => x - y);
     const commons = tried.filter((x) => a % x === 0 && b % x === 0), allC = commons.length === divisors(g).length;
-    const L = Math.min(Math.max(2 * l, 2 * Math.max(a, b)), 160), cm = list(p.cm).filter((x) => x > 0 && x <= L && x % a === 0 && x % b === 0).sort((x, y) => x - y);
+    const L = l <= 160 ? Math.min(Math.max(2 * l, 2 * Math.max(a, b)), 160) : Math.min(l + Math.max(a, b), LMAX), cm = list(p.cm).filter((x) => x > 0 && x <= L && x % a === 0 && x % b === 0).sort((x, y) => x - y);
     return { mode, n, w, a, b, facs, dn, allF, ws, g, l, lo, tried, commons, allC, L, cm };
   }
   const btn = (x, y, w, label, patch, enabled, tip, active) => '<g' + (enabled ? ' data-pick-set="' + encodeURIComponent(JSON.stringify(patch)) + '" style="cursor:pointer"' : ' data-off="1"') + '><title>' + K.esc(tip) + '</title>' +
@@ -121,6 +121,17 @@
     if (p.msg) s += K.text(20, 290, p.msg, { size: 13, weight: 700, anchor: 'start', fill: 'var(--bad)' });
     return s;
   }
+  // 公因数：较小的数多于 40（2026-12-05）：一排 20 个小格子（33 × 36）；试过的格子左下的点是“能不能整除第一个数”、右下的点是第二个数（绿能、红不能），两个都能的涂蓝
+  function cfSmall(m, tried) {
+    let s = K.text(W - 20, 56, '格子下面两个点：左 ' + m.a + '，右 ' + m.b + '（绿：能整除）', { size: 11, anchor: 'end', fill: '#5a6478' });
+    for (let k = 1; k <= m.lo; k++) {
+      const x = 20 + ((k - 1) % 20) * 33, y = 70 + Math.floor((k - 1) / 20) * 36, t = tried.has(k), da = m.a % k === 0, db = m.b % k === 0, both = da && db;
+      const body = K.rect(x, y, 30, 32, { fill: t ? (both ? '#d6ecff' : '#f1f3f6') : '#fff', stroke: t && both ? 'var(--blue)' : '#b8c0cc', r: 5, w: t && both ? 2 : 1 }) + K.text(x + 15, y + 16, String(k), { size: 12, weight: 700, fill: t && !both ? '#8a93a3' : 'var(--ink)' }) +
+        (t ? K.circle(x + 9, y + 25, 3.2, { fill: da ? '#2f9e55' : '#d9534f' }) + K.circle(x + 21, y + 25, 3.2, { fill: db ? '#2f9e55' : '#d9534f' }) : '');
+      s += t ? '<g data-cf="' + k + '"><title>' + k + (da ? ' 能' : ' 不能') + '整除 ' + m.a + '，' + (db ? '能' : '不能') + '整除 ' + m.b + '</title>' + body + '</g>' : '<g data-cf="' + k + '" data-pick-set="' + encodeURIComponent(JSON.stringify({ tried: m.tried.concat([k]).join(',') })) + '" style="cursor:pointer"><title>试 ' + k + '</title>' + body + '</g>';
+    }
+    return s;
+  }
   function draw(c) {
     if (+c.props.mode === 3) return drawSieve(c);
     if (+c.props.mode === 4) return drawPrime(c);
@@ -157,29 +168,34 @@
       if (m.allF) s += '<g data-read="1">' + K.text(430, 236 + fy, '找全了：' + m.n + ' 有 ' + m.dn.length + ' 个因数', { size: 14, weight: 700, anchor: 'start', fill: 'var(--blue)' }) + K.text(430, 258 + fy, m.n === 1 ? '1 既不是质数也不是合数' : m.dn.length === 2 ? '只有 1 和它自己：质数' : '除了 1 和它自己还有别的：合数', { size: 13, weight: 700, anchor: 'start', fill: 'var(--blue)' }) + '</g>';
       else if (m.facs.length) s += K.text(430, 236 + fy, '因数是一对一对的：试到哪里就可以停？', { size: 12, anchor: 'start', fill: '#5a6478' });
     } else if (m.mode === 1) {
-      s += K.text(310, 26, m.a + ' 和 ' + m.b + ' 的公因数：一个一个试', { size: 14, weight: 700, anchor: 'start' });
+      // 标题写在标签页下面一行（以前写在标签页那一行 x = 310，和后面三个标签叠在一起）
+      s += '<g data-title="1">' + K.text(20, 56, m.a + ' 和 ' + m.b + ' 的公因数：一个一个试', { size: 14, weight: 700, anchor: 'start' }) + '</g>';
       const tried = new Set(m.tried);
-      for (let k = 1; k <= m.lo; k++) {
-        const x = 20 + ((k - 1) % 10) * 66, y = 46 + Math.floor((k - 1) / 10) * 62, t = tried.has(k), da = m.a % k === 0, db = m.b % k === 0, both = da && db;
+      if (m.lo > ABOLD) s += cfSmall(m, tried);
+      else for (let k = 1; k <= m.lo; k++) {
+        const x = 20 + ((k - 1) % 10) * 66, y = 70 + Math.floor((k - 1) / 10) * 62, t = tried.has(k), da = m.a % k === 0, db = m.b % k === 0, both = da && db;
         const body = K.rect(x, y, 60, 54, { fill: t ? (both ? '#d6ecff' : '#f6f8fc') : '#fff', stroke: t && both ? 'var(--blue)' : '#b8c0cc', r: 7, w: t && both ? 2 : 1.2 }) + K.text(x + 30, y + 20, String(k), { size: 15, weight: 700 }) +
           (t ? K.text(x + 30, y + 36, m.a + (da ? ' ✓' : ' ✗'), { size: 10, fill: da ? '#1f6a34' : '#a12a1f' }) + K.text(x + 30, y + 48, m.b + (db ? ' ✓' : ' ✗'), { size: 10, fill: db ? '#1f6a34' : '#a12a1f' }) : '');
         s += t ? body : '<g data-pick-set="' + encodeURIComponent(JSON.stringify({ tried: m.tried.concat([k]).join(',') })) + '" style="cursor:pointer"><title>试 ' + k + '</title>' + body + '</g>';
       }
-      const y = 46 + Math.ceil(m.lo / 10) * 62 + 16;
+      const y = m.lo > ABOLD ? 70 + Math.ceil(m.lo / 20) * 36 + 20 : 70 + Math.ceil(m.lo / 10) * 62 + 16;
       s += K.text(20, y, '公因数：' + (m.commons.join('、') || '还没有'), { size: 14, weight: 700, anchor: 'start' });
       if (m.allC) s += '<g data-read="1">' + K.text(20, y + 26, '找全了：最大公因数是 ' + m.g, { size: 15, weight: 700, anchor: 'start', fill: 'var(--blue)' }) + K.text(20, y + 48, '公因数正好都是 ' + m.g + ' 的因数', { size: 12, anchor: 'start', fill: 'var(--blue)' }) + '</g>';
     } else {
-      s += K.text(310, 26, m.a + ' 和 ' + m.b + ' 的公倍数：点上面的落点', { size: 14, weight: 700, anchor: 'start' });
+      s += '<g data-title="1">' + K.text(20, 56, m.a + ' 和 ' + m.b + ' 的公倍数：点上面的落点', { size: 14, weight: 700, anchor: 'start' }) + '</g>';
       const X0 = 40, X1 = 660, Xv = (v) => X0 + (X1 - X0) * v / m.L, YA = 110, YB = 200, cms = new Set(m.cm);
+      // 两个数大了（2026-12-05）：落点挤，隔几个写一个数（点中的、最小公倍数总写）；点的范围不超过相邻落点的一半
+      const gA = (X1 - X0) * m.a / m.L, gB = (X1 - X0) * m.b / m.L, evA = Math.max(1, Math.ceil(26 / gA)), evB = Math.max(1, Math.ceil(26 / gB)), hitR = Math.max(4, Math.min(11, gA / 2));
       s += K.line(X0, YA, X1, YA, { w: 2 }) + K.line(X0, YB, X1, YB, { w: 2 }) + K.text(X0 - 8, YA - 20, '每次跳 ' + m.a, { size: 12, weight: 700, anchor: 'start', fill: '#c0392b' }) + K.text(X0 - 8, YB + 34, '每次跳 ' + m.b, { size: 12, weight: 700, anchor: 'start', fill: '#2f6db5' });
       for (let v = m.a; v <= m.L; v += m.a) s += '<path d="M' + Xv(v - m.a) + ' ' + YA + ' Q' + Xv(v - m.a / 2) + ' ' + (YA - 26) + ' ' + Xv(v) + ' ' + YA + '" fill="none" stroke="#c0392b" stroke-width="1.4"/>';
       for (let v = m.b; v <= m.L; v += m.b) s += '<path d="M' + Xv(v - m.b) + ' ' + YB + ' Q' + Xv(v - m.b / 2) + ' ' + (YB + 26) + ' ' + Xv(v) + ' ' + YB + '" fill="none" stroke="#2f6db5" stroke-width="1.4"/>';
-      for (let v = m.b; v <= m.L; v += m.b) s += K.circle(Xv(v), YB, 4, { fill: '#2f6db5' }) + K.text(Xv(v), YB - 8, String(v), { size: 9, fill: '#2f6db5' });
+      for (let v = m.b; v <= m.L; v += m.b) s += K.circle(Xv(v), YB, gB < 10 ? 2.5 : 4, { fill: '#2f6db5' }) + ((v / m.b) % evB === 0 || cms.has(v) ? K.text(Xv(v), YB - 8, String(v), { size: 9, fill: '#2f6db5' }) : '');
       for (let v = m.a; v <= m.L; v += m.a) {
-        const common = v % m.b === 0, on = cms.has(v);
-        const body = K.circle(Xv(v), YA, on ? 8 : 6, { fill: on ? 'var(--blue)' : '#fff', stroke: '#c0392b', w: 2 }) + K.text(Xv(v), YA + 20, String(v), { size: 10, weight: 700, fill: '#c0392b' }) + (on ? K.line(Xv(v), YA + 8, Xv(v), YB - 6, { stroke: 'var(--blue)', w: 2, dash: '4 3' }) : '');
-        s += on ? body : '<g data-pick-set="' + encodeURIComponent(JSON.stringify(common ? { cm: m.cm.concat([v]).join(','), msg: '' } : { msg: v + ' 不是 ' + m.b + ' 的倍数：下面那条跳不到 ' + v })) + '" style="cursor:pointer"><title>点 ' + v + '</title>' + K.circle(Xv(v), YA, 11, { fill: 'transparent' }) + body + '</g>';
+        const common = v % m.b === 0, on = cms.has(v), lab = (v / m.a) % evA === 0 || on;
+        const body = K.circle(Xv(v), YA, on ? 8 : Math.min(6, Math.max(3, gA / 2 - 1)), { fill: on ? 'var(--blue)' : '#fff', stroke: '#c0392b', w: gA < 10 ? 1.4 : 2 }) + (lab ? K.text(Xv(v), YA + 20, String(v), { size: 10, weight: 700, fill: '#c0392b' }) : '') + (on ? K.line(Xv(v), YA + 8, Xv(v), YB - 6, { stroke: 'var(--blue)', w: 2, dash: '4 3' }) : '');
+        s += on ? body : '<g data-pick-set="' + encodeURIComponent(JSON.stringify(common ? { cm: m.cm.concat([v]).join(','), msg: '' } : { msg: v + ' 不是 ' + m.b + ' 的倍数：下面那条跳不到 ' + v })) + '" style="cursor:pointer"><title>点 ' + v + '</title>' + K.circle(Xv(v), YA, hitR, { fill: 'transparent' }) + body + '</g>';
       }
+      if (m.l > m.L) s += '<g data-far="1">' + K.text(X1, YB + 34, '最小公倍数比 ' + m.L + ' 还大，线上画不下', { size: 12, weight: 700, anchor: 'end', fill: '#8a5a00' }) + '</g>';
       s += K.text(20, 266, '公倍数：' + (m.cm.join('、') || '还没有'), { size: 14, weight: 700, anchor: 'start' });
       if (p.msg) s += K.text(20, 292, p.msg, { size: 13, weight: 700, anchor: 'start', fill: 'var(--bad)' });
       if (m.cm.includes(m.l)) s += '<g data-read="1">' + K.text(20, 318, '两条线第一次落在同一点：最小公倍数是 ' + m.l, { size: 15, weight: 700, anchor: 'start', fill: 'var(--blue)' }) + K.text(20, 340, '公倍数都是 ' + m.l + ' 的倍数：' + m.l + '、' + 2 * m.l + '……', { size: 12, anchor: 'start', fill: 'var(--blue)' }) + '</g>';
@@ -198,7 +214,7 @@
           mode: { type: 'choice', label: '做什么', default: 0, choices: MODES, write: true },
           // qmax：随机出题只试到以前的 100（problems/zzz-quiz.js 的 derive）
           n: I(1, NMAX, 12, '找因数：几个小方块', { qmax: 100 }), w: I(0, NMAX, 0, '找因数：每行几个', { qmax: 100 }), found: { type: 'text', label: '找因数：排满过的每行个数', default: '', write: true },
-          a: I(1, 40, 12, '第一个数'), b: I(1, 40, 18, '第二个数'), tried: { type: 'text', label: '公因数：试过的数', default: '', write: true }, cm: { type: 'text', label: '公倍数：点中的公倍数', default: '', write: true },
+          a: I(1, ABMAX, 12, '第一个数', { qmax: ABOLD }), b: I(1, ABMAX, 18, '第二个数', { qmax: ABOLD }), tried: { type: 'text', label: '公因数：试过的数', default: '', write: true }, cm: { type: 'text', label: '公倍数：点中的公倍数', default: '', write: true },
           msg: { type: 'text', label: '提示（自动）', default: '', write: true, hidden: true },
           N: I(50, 100, 100, '筛质数：到几（50 或 100）'), sieved: { type: 'text', label: '筛质数：划了哪些数的倍数（自动）', default: '', write: true }, one: { type: 'bool', label: '筛质数：划掉了 1', default: false, write: true },
           pn: I(1, 999, 36, '质因数积木：要拆的数（1 是搭数；约分时是分子）'), pd: I(0, 999, 0, '质因数积木：约分的分母（0 不约分）'), pk: { type: 'text', label: '质因数积木：做过的（自动）', default: '', write: true },
@@ -224,5 +240,5 @@
       },
     },
   });
-  U.FactorBench = { model };
+  U.FactorBench = { model, ABMAX, LMAX };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

@@ -212,4 +212,11 @@
       return { ways, bridges, deeper, asks, lit: n, crossed: bridges.filter((b) => b.stars > 0).length };
     },
   };
+  // 春游小项目（2026-12-05，problems/zz-gallery3.js 的 U.TripProject）：三站一站接一站。做完一站，报告里的“下一关 ▶”是下一站，
+  //   “第 2 / 3 关”就是第几站。接在 U.Chain.next 上（U.Chain 在 zzz-quiz.js 里，这个文件最后加载）。
+  const TP = U.TripProject, C = U.Chain;
+  if (TP && C && !C.tripWrapped) {
+    const next0 = C.next; C.tripWrapped = true;
+    C.next = (pid, pref) => { const i = TP.steps.indexOf(pid); if (i >= 0) return i + 1 < TP.steps.length ? { type: TP.id, id: TP.steps[i + 1], n: i + 2, of: TP.steps.length } : null; return next0(pid, pref); };
+  }
 })(typeof globalThis !== 'undefined' ? globalThis : window);
