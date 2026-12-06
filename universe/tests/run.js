@@ -4828,8 +4828,8 @@ console.log('小尾巴 T1（2026-11-29）：拖过档、天平不过横梁、低
     eq(P.allFound({ v: 1, type: 'groupbench', props, goal: { kind: 'all', port: 'r', value: 3, k: 2 } }, { [P.wayKey('groupbench', Object.assign({}, U.defaultProps(U.types.groupbench, props), { g: 7 }))]: 1 }).got, 1);
     // 开场就等于目标：开场那一种不算进一共
     const B = P.allWays({ v: 1, type: 'groupbench', props: Object.assign({}, props, { g: 7 }), goal: { kind: 'all', port: 'r', value: 3, k: 2 } }); eq(B.n, 1);
-    // 线段图：一段的长不封顶，只在开场的数附近数（范围写清楚）
-    const T = P.allWays({ v: 1, type: 'tapebench', props: P.defaults('tapebench'), goal: { kind: 'all', port: 'sum', value: 25, k: 2 } }); truthy(T && T.n >= 2 && /一段有多长」1 到 35/.test(T.range));
+    // 线段图：一段的长不封顶，只在开场的数附近数（范围写清楚）；2026-12-06 H4：“一共”能证明范围外面没有，换成“相差”（证明不了）
+    const T = P.allWays({ v: 1, type: 'tapebench', props: P.defaults('tapebench'), goal: { kind: 'all', port: 'diff', value: 25, k: 2 } }); truthy(T && T.n >= 2 && /一段有多长」1 到 35/.test(T.range));
     // 数不过来的（台上没有能改的整数）：null，界面如实说数不过来
     eq(U.Quiz.findAll('chancebench', P.defaults('chancebench'), 'n', 1), null);
   });
@@ -5144,7 +5144,7 @@ console.log('我的器材与操场（2026-12-05，G4）：打包后换台、打�
   });
   t('找出所有：整个范围放得下就数全（complete）；放不下只数一段并说明；没有能改整数的台不出“找出所有”', () => {
     const g = P.allWays({ v: 1, type: 'groupbench', props: P.defaults('groupbench'), goal: { kind: 'all', port: 'r', value: 3, k: 2 } }); truthy(g.complete); eq(g.n, 2);
-    const tp = P.allWays({ v: 1, type: 'tapebench', props: P.defaults('tapebench'), goal: { kind: 'all', port: 'sum', value: 25, k: 2 } }); truthy(tp && !tp.complete, '线段图一段的长范围很大：只数一段');
+    const tp = P.allWays({ v: 1, type: 'tapebench', props: P.defaults('tapebench'), goal: { kind: 'all', port: 'diff', value: 25, k: 2 } }); truthy(tp && !tp.complete, '线段图一段的长范围很大：只数一段（2026-12-06 H4：“一共”能证明了，换成证明不了的“相差”）');
     truthy(!P.canAll('chancebench') && !P.canAll('rulerbench') && P.canAll('groupbench'));
     eq(P.valid({ v: 1, type: 'chancebench', props: P.defaults('chancebench'), goal: { kind: 'all', port: P.outputs('chancebench')[0].port, value: 1, k: 2 } }), P.NOALL);
     truthy(/可能性、尺子/.test(P.NOALL));
@@ -5158,7 +5158,7 @@ console.log('我的器材与操场（2026-12-05，G4）：打包后换台、打�
   t('找规律：认出等比（每次乘同一个数，也认 2 ^ n − 1），积木多一块“^ 几次方”；认不出的如实说', () => {
     eq(P.geoRule([[1, 1], [2, 3], [3, 7], [4, 15], [5, 31]]), '2 ^ n − 1'); eq(P.geoRule([[0, 3], [1, 6], [2, 12], [3, 24], [4, 48]]), '3 × 2 ^ n');
     eq(P.geoRule([[1, 64], [2, 32], [3, 16], [4, 8], [5, 4]]), '128 ÷ 2 ^ n');
-    eq(P.refRule([[1, 1], [2, 1], [3, 2], [4, 3], [5, 5], [6, 8]]), null, '斐波那契式还认不出');
+    eq(P.refRule([[1, 1], [2, 1], [3, 2], [4, 3], [5, 5], [6, 8]]), '前一个 + 再前一个', '斐波那契式（2026-12-06 H4 认出来了）');
     eq(U.Blocks.compile('2 ^ n − 1').fn(5), 31); eq(U.Blocks.compile('− 2 ^ n').fn(3), -8); eq(U.Blocks.compile('3 × 2 ^ n').fn(2), 12); eq(U.Blocks.compile('2 ^ 3 ^ 2').fn(0), 512);
     const dp = Object.assign(P.defaults('decbench'), { mode: 3 });
     eq(P.ruleFor('decbench', dp, 'shift', 'shifted'), '1 ÷ 4 × 10 ^ n'); truthy(P.checkRule('decbench', dp, 'shift', 'shifted', '25 ÷ 100 × 10 ^ n').ok);
@@ -5206,6 +5206,77 @@ console.log('收尾 G2（2026-12-05）：拖过档时图缩一档（卡片不变
     // 高年级不变（一格 17，剪刀在左上角）
     const hi = A.grips(C('areamodel', { mode: 0, w: 4, h: 2, vcuts: '', hcuts: '' }));
     eq(hi.map((g) => [g.id, g.x, g.y]), [['w', 46 + 68, 44 + 17], ['h', 46 + 34, 44 + 34], ['vnew', 46, 26], ['hnew', 28, 44]]);
+  });
+}
+console.log('补“没做到”H4（2026-12-06）：斐波那契式、打包器材的看图演示、证明范围外面没有、只搜一段先问出题人');
+{
+  const P = U.Play;
+  t('斐波那契式：爬楼梯 1、2、3、5、8；积木“前一个”“再前一个”；操场找规律认出来、拼对才算；也认“+ 常数”', () => {
+    const pr = P.preset('stairs'), props = Object.assign(P.defaults('conjbench'), pr.props);
+    eq(U.ConjBench.CLAIMS[pr.props.claim].id, 'stairs');
+    eq(P.samples('conjbench', props, 'n', 'v').slice(0, 6).map((p) => p[1]), [1, 2, 3, 5, 8, 13]);
+    eq(P.ruleFor('conjbench', props, 'n', 'v'), '前一个 + 再前一个');
+    const ok = P.checkRule('conjbench', props, 'n', 'v', '前一个 + 再前一个'); truthy(ok.ok && ok.back === 2 && ok.from === 3, JSON.stringify(ok));
+    eq(P.checkRule('conjbench', props, 'n', 'v', 'n').cex.x, 4, '“n”前 3 个对，第 4 个是反例');
+    truthy(!P.checkRule('conjbench', props, 'n', 'v', '前一个 × 2').ok);
+    eq(P.fibRule([[1, 1], [2, 2], [3, 4], [4, 7], [5, 12], [6, 20]]), '前一个 + 再前一个 + 1');
+    eq(P.fibRule([[1, 5], [2, 5], [3, 5], [4, 5], [5, 5]]), null, '不变的不算');
+    eq(U.Blocks.compile('前一个 + 再前一个').fn(9, { a1: 5, a2: 3 }), 8); eq(U.Blocks.back('前一个 + 3'), 1); eq(U.Blocks.back('n × 2'), 0);
+    const p = P.make({ v: 1, type: 'conjbench', props: pr.props, goal: { kind: 'rule', port: 'v', x: 'n' } });
+    truthy(/前一个/.test(p.milestones[1].hints[1]) && /前一个 \+ 再前一个/.test(p.milestones[1].hints[2]));
+    // 卡片上：自己拼“前一个 + 再前一个”试到 100 没有反例；候选“n”在 4 有反例；读数口 v 在 n 很大时不给（不是精确整数）
+    const m = U.ConjBench.model(Object.assign({}, props, { pick: 9, mine: '前一个 + 再前一个', n: 100, upto: 100 })); eq([m.cex, m.good], [null, 1]);
+    eq(U.ConjBench.model(Object.assign({}, props, { pick: 0, n: 10 })).cex, 4);
+    const D = U.types.conjbench.compute({ props: Object.assign({}, props, { n: 10 }) }); eq(Q.show(D.v.data), '89');
+    truthy(!U.types.conjbench.compute({ props: Object.assign({}, props, { n: 100 }) }).v);
+    // 用到等比的提示认“^”（原来什么都认成等比）
+    truthy(!/几倍/.test(P.make({ v: 1, type: 'tapebench', props: P.defaults('tapebench'), goal: { kind: 'rule', port: 'sum', x: 'ka' } }).milestones[1].hints[0]));
+  });
+  t('证明范围外面没有：声明的方向在范围里一格一格都对；线段图一共 25 一共 8 种（整个范围），只数一段找到的都在里面；证明不了的照旧', () => {
+    // 方向查一遍：每个能改的数加 1，读数照声明的方向变（0 是不变）
+    for (const [type, ports] of Object.entries(U.Quiz.MONO)) for (const [port, M] of Object.entries(ports)) {
+      const F = P.defaults(type), ks = U.Quiz.allKeys(type, F), d = U.types[type];
+      for (const k of ks) { const lo = d.props[k].min, hi = Math.min(d.props[k].max, lo + 40);
+        for (let v = lo; v < hi; v++) for (const other of [0, 1, 2]) {
+          const base = Object.assign({}, F); ks.forEach((j) => { if (j !== k) base[j] = Math.min(d.props[j].max, d.props[j].min + other * 3); });
+          const a = P.read(type, Object.assign({}, base, { [k]: v }), port), b = P.read(type, Object.assign({}, base, { [k]: v + 1 }), port);
+          truthy(a !== null && b !== null && (M[k] > 0 ? b >= a : M[k] < 0 ? b <= a : b === a), type + ' ' + port + ' ' + k + '=' + v + '：' + a + ' → ' + b);
+        } }
+    }
+    const sp = { v: 1, type: 'tapebench', props: P.defaults('tapebench'), goal: { kind: 'all', port: 'sum', value: 25, k: 2 } }, A = P.allWays(sp);
+    truthy(A.complete && A.proof && /一段有多长」1 到 9999/.test(A.range) && /只会越大/.test(A.proof), JSON.stringify(A.range)); eq(A.n, 8);
+    const part = U.Quiz.scanAll('tapebench', P.defaults('tapebench'), 'sum').byVal['25'];
+    for (const h of part) truthy(A.keys[P.wayKey('tapebench', Object.assign({}, P.defaults('tapebench'), h))], '只数一段找到的也在里面');
+    const G = P.allWays({ v: 1, type: 'gapbench', props: P.defaults('gapbench'), goal: { kind: 'all', port: 'trees', value: 11, k: 2 } }); truthy(G.complete && G.proof);
+    // 让结果等于几：证明了做不到（9999 × 24 都到不了 300000）就拦；做得到的说几种
+    const H = P.hitCheck({ v: 1, type: 'tapebench', props: P.defaults('tapebench'), goal: { kind: 'hit', port: 'sum', value: 9001 } }); truthy(H.ok && H.complete && H.n === 2 && H.proof);
+    const N = P.hitCheck({ v: 1, type: 'tapebench', props: P.defaults('tapebench'), goal: { kind: 'hit', port: 'sum', value: 300000 } }); truthy(!N.ok && N.complete && N.proof);
+    // 证明不了的：“相差”不是只会变大
+    eq(U.Quiz.proveAll('tapebench', P.defaults('tapebench'), 'diff', 25), null);
+    truthy(!P.allWays({ v: 1, type: 'tapebench', props: P.defaults('tapebench'), goal: { kind: 'all', port: 'diff', value: 25, k: 2 } }).complete);
+  });
+  t('只搜了一段没找到：在更大范围再搜一次（hitWide）；找到了就放行，还找不到就如实写搜过的范围', () => {
+    const sp = (v) => ({ v: 1, type: 'tapebench', props: P.defaults('tapebench'), goal: { kind: 'hit', port: 'diff', value: v } });
+    const h = P.hitCheck(sp(1000)); truthy(h && !h.ok && !h.complete);
+    const w = P.hitWide(sp(1000)); truthy(w.wide && w.ok && /一段有多长」1 到 305/.test(w.range), JSON.stringify(w));
+    const w2 = P.hitWide(sp(9000)); truthy(w2.wide && !w2.ok && !w2.complete && /1 到 305/.test(w2.range));
+    eq(P.hitWide({ v: 1, type: 'groupbench', props: P.defaults('groupbench'), goal: { kind: 'hit', port: 'r', value: 3 } }).wide, undefined, '整个范围都搜过的不再搜');
+  });
+  t('打包器材的看图演示：按盒子里的线算出每一台的数（进口接 2 → 3、1、6、7），一页一页画；画面里没有 NaN', () => {
+    const mem = {}; ctx.localStorage = { getItem: (k) => (k in mem ? mem[k] : null), setItem: (k, v) => { mem[k] = String(v); } };
+    try {
+      const s = W.blank(), x = W.add(s, 'num', 10, 10, { n: 2 }), k3 = W.add(s, 'num', 10, 200, { n: 3 }), k1 = W.add(s, 'num', 300, 200, { n: 1 }), m = W.add(s, 'op', 200, 10, { op: 2 }), a = W.add(s, 'op', 400, 10, { op: 0 });
+      s.links.push({ id: 'l1', from: x, fromPort: 'v', to: m, toPort: 'a' }, { id: 'l2', from: k3, fromPort: 'v', to: m, toPort: 'b' }, { id: 'l3', from: m, fromPort: 'r', to: a, toPort: 'a' }, { id: 'l4', from: k1, fromPort: 'v', to: a, toPort: 'b' });
+      const id = U.MacroStore.add(U.MacroStore.spec(s, U.MacroStore.plan(s, [k3, k1, m, a]), '魔法盒')), tr = U.MacroStore.trace(id);
+      eq([tr.ents[m].r, tr.ents[a].r, tr.outs[0].v, tr.depth[a]], ['6', '7', '7', 2]);
+      truthy(/看图/.test(U.MacroStore.howto(id)[2]));
+      const UIx = {}, c2 = vm.createContext({ U, UI: UIx }); c2.globalThis = c2; vm.runInContext(fs.readFileSync(path.join(root, 'js/ui/demos.js'), 'utf8'), c2);
+      const dm = UIx.DemoMacro(id);
+      truthy(/打开盒子看里面：4 台、3 根线/.test(dm.caps[0]) && /进口接上 2/.test(dm.caps[1]) && /出来 7/.test(dm.caps[dm.caps.length - 1]), dm.caps.join(' | '));
+      dm.caps.forEach((c, i) => { const d = dm.draw(i); truthy(d.length > 100 && !/NaN|undefined/.test(d), '第 ' + i + ' 页'); });
+      truthy(/>7</.test(dm.draw(dm.caps.length - 1)));
+      U.MacroStore.remove(id);
+    } finally { delete ctx.localStorage; }
   });
 }
 console.log('\n' + pass + ' 通过，' + fail + ' 失败');

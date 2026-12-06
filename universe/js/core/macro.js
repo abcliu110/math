@@ -158,7 +158,7 @@
       return [
         '「' + sp.label + '」是你自己打包的器材，里面装着 ' + inner.length + ' 台：' + inner.join('、') + '。里面各台的数在打包时就定好了。',
         (ins.length ? '拖进 ' + ins.length + ' 个数（接到左边的进口' + q(ins) + '）→ 右边出口' + q(outs) + '出来结果。' : '它不用接线，放到台面上，出口' + q(outs) + '就有结果。') + ex,
-        '想看里面怎么连的，点上面的“原理”。想改里面，就在台面上重新搭好再打包；改名、删除在菜单“我的器材…”里。',
+        '想看里面怎么连的，点上面的“看图：为什么这样”，一页一页看数从进口流到出口。想改里面，就在台面上重新搭好再打包；改名、删除在菜单“我的器材…”里。',
       ];
     },
     // “原理”页：里面的线一根一根写出来
@@ -170,6 +170,29 @@
       return ['打开盒子看里面：' + (ls.length ? ls.join('；') + '。' : '里面只有一台，没有连线。'),
         '进口：' + Object.entries(sp.inputs).map(([k, r]) => '「' + k + '」接到 ' + nm(r.id) + ' 的「' + pl(r.id, r.port, 'inputs') + '」').join('；') + (Object.keys(sp.inputs).length ? '。' : '没有。'),
         '出口：' + Object.entries(sp.outputs).map(([k, r]) => '「' + k + '」是 ' + nm(r.id) + ' 算出的「' + pl(r.id, r.port, 'outputs') + '」').join('；') + '。打包就是把一串常做的步骤装进一个盒子，下次一步就用上。'];
+    },
+    // 看图演示用（2026-12-06，H4）：盒子里每一台按真的例子算出来的数。进口接 vals（数；不给就和“怎么玩”一样接 2、3……）。
+    //   返回 { ins: [{ name, id, port, v }], outs: [{ name, id, port, v }], ents: { 台: { port: 写出来的数 } }, depth: { 台: 第几步（从进口那头数）} }；进口不全是数时 v 是 null（只画连线）
+    trace(id, vals) {
+      const sp = U.MACRO_SPECS[id], t = U.types[id]; if (!sp || !t) return null;
+      const E = sp.scene.entities, ids = Object.keys(E), L = sp.scene.links.filter((l) => E[l.from] && E[l.to]), names = Object.keys(sp.inputs);
+      const depth = {}; ids.forEach((x) => { depth[x] = 0; });
+      for (let k = 0; k < ids.length; k++) for (const l of L) depth[l.to] = Math.max(depth[l.to], depth[l.from] + 1);
+      const numeric = names.every((k) => t.inputs[k].kind === 'num') && !!U.types.pin_num, vs = names.map((k, i) => (vals && vals[i] !== undefined ? vals[i] : i + 2));
+      const ents = {}; let D = null;
+      if (numeric) {
+        try {
+          const s = W.clone(sp.scene);
+          names.forEach((k, i) => { const pid = W.add(s, 'pin_num', 0, 0, { key: k }); s.links.push({ id: 'pl_' + k, from: pid, fromPort: 'v', to: sp.inputs[k].id, toPort: sp.inputs[k].port }); U.__pins[k] = U.val('num', U.Q(vs[i]), { dim: null }); });
+          D = W.evaluate(s);
+        } catch (e) { D = null; }
+      }
+      for (const x of ids) { ents[x] = {}; const o = D && D[x] && D[x].out; if (o) for (const p of Object.keys(o)) { try { ents[x][p] = U.showVal(o[p]); } catch (e) { /* 写不出来就不写 */ } } }
+      return {
+        ins: names.map((k, i) => ({ name: k, id: sp.inputs[k].id, port: sp.inputs[k].port, v: D ? String(vs[i]) : null })),
+        outs: Object.keys(sp.outputs).map((k) => ({ name: k, id: sp.outputs[k].id, port: sp.outputs[k].port, v: D && ents[sp.outputs[k].id][sp.outputs[k].port] !== undefined ? ents[sp.outputs[k].id][sp.outputs[k].port] : null })),
+        ents, depth, links: L, label: sp.label, names: ids.reduce((o, x) => { o[x] = E[x].name || (U.types[E[x].type] ? U.types[E[x].type].label : E[x].type); return o; }, {}),
+      };
     },
     remove(id) { U.MacroStore.saveAll(U.MacroStore.list().filter((x) => x.id !== id)); delete U.MACRO_SPECS[id]; delete U.types[id]; },
     loadAll() { let n = 0; for (const x of U.MacroStore.list()) { try { if (!U.types[x.id]) { U.defineMacro(x.id, x.spec); n++; } } catch (e) { /* 坏的跳过 */ } } return n; },
