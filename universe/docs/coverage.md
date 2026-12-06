@@ -6,7 +6,7 @@
 
 - 知识点：142 个（设计目标 142）
 - 有题的知识点：142 个（100%）
-- 题目：816 道；没有对应知识点的题：1 道
+- 题目：817 道；没有对应知识点的题：1 道
 - 没有器材的本质：无
 - 没有题的本质：无
 
@@ -20,7 +20,7 @@
 | 4 | 17 | 17（100%） | 126 |
 | 5 | 14 | 14（100%） | 148 |
 | 6 | 15 | 15（100%） | 88 |
-| 7 | 16 | 16（100%） | 118 |
+| 7 | 16 | 16（100%） | 120 |
 | 8 | 16 | 16（100%） | 88 |
 | 9 | 16 | 16（100%） | 51 |
 
@@ -126,8 +126,8 @@
 | 7.2 | 7 | 有理数的加减法 | 7 | 1 | 1 | 3 | numlinebench、findbug、chipbench、newop |
 | 7.3 | 7 | 有理数的乘除法、乘方与科学记数法 | 3 | 1 | 0 | 1 | chipbench、hanoi、num |
 | 7.4 | 7 | 整式 | 1 | 1 | 4 | 4 | algebra、proofbench |
-| 7.5 | 7 | 整式的加减 | 18 | 1 | 0 | 1 | algebra、balancebench、eqstepbench、tapebench、numlinebench、termsbench |
-| 7.6 | 7 | 解一元一次方程 | 28 | 1 | 1 | 3 | balancebench、findbug、eqstepbench、tapebench、numlinebench |
+| 7.5 | 7 | 整式的加减 | 19 | 1 | 0 | 1 | algebra、balancebench、eqstepbench、tapebench、numlinebench、termsbench |
+| 7.6 | 7 | 解一元一次方程 | 29 | 1 | 1 | 3 | balancebench、findbug、eqstepbench、tapebench、numlinebench |
 | 7.7 | 7 | 实际问题与一元一次方程 | 1 | 1 | 0 | 1 | balancebench |
 | 7.8 | 7 | 几何图形与直线、射线、线段 | 1 | 1 | 0 | 1 | numlinebench、num |
 | 7.9 | 7 | 角 | 4 | 1 | 1 | 3 | curved、conjbench、anglebench、foldbench |
@@ -176,9 +176,9 @@
 | 本质 | 题目数 | 器材数 |
 |---|---|---|
 | E1 | 90 | 28 |
-| E2 | 342 | 59 |
+| E2 | 343 | 59 |
 | E3 | 171 | 44 |
-| E4 | 192 | 34 |
+| E4 | 193 | 34 |
 | E5 | 164 | 55 |
 | E6 | 67 | 24 |
 | E7 | 185 | 34 |

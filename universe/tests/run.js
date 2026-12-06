@@ -5051,11 +5051,11 @@ console.log('括号的更多写法、数轴起点的把手、天平袋子多、�
     const s1 = { k: 1, a: 2, b: -6, c: 0, d: 8, x0: 7 }; eq(LQ.text(s1), '2x − 6 = 8'); eq(LF.label(LF.diff(s1, Object.assign({}, s1, { b: 0, d: 14 }))), '两边同时加 6');
     eq(LF.check({ k: 1, a: 0, b: -1, c: 0, d: 0, x0: 1 }), '这里只用 0 和正整数：不够减了');
   });
-  t('天平：括号外面的砝码、右盘的袋子进联动组；括号里有减号天平不进组并说原因；右盘袋子点一下打开', () => {
+  t('天平：括号外面的砝码、右盘的袋子进联动组；括号里有减号用气球进组（2026-12-06 以前不进组）；右盘袋子点一下打开', () => {
     const A = F.adapterOf('lineq', 'balancebench');
     eq(A.toState({ bags: 2, bx: 1, bc: 3, lx: 0, lc: 1, rx: 0, rc: 15 }), { k: 2, a: 1, b: 3, e: 1, c: 0, d: 15 });
     eq(A.toState({ bags: 3, bx: 1, bc: 2, lx: 0, lc: 0, rbags: 2, rbx: 1, rbc: 5, rx: 0, rc: 0 }), { k: 3, a: 1, b: 2, m: 2, c: 1, d: 5 });
-    truthy(/天平上没有“减几”/.test(A.can({ k: 2, a: 1, b: -3, c: 0, d: 8, x0: 7 })));
+    eq(A.can({ k: 2, a: 1, b: -3, c: 0, d: 8, x0: 7 }), null);   // 2026-12-06：每袋 1 个盒子 3 个气球（以前说“天平上没有减几”）
     const r = one('balancebench', { bags: 3, bx: 1, bc: 2, lx: 0, lc: 0, rbags: 2, rbx: 1, rbc: 5, rx: 0, rc: 0, x0: 4 });
     eq(r.out.okn, '1'); truthy(r.svg.includes('3(x + 2) = 2(x + 5)')); truthy(r.svg.includes('data-bag="R"'), '右盘画了袋子');
     const op = pk(r.svg, /^点一下：打开右盘的袋子/); eq([op.rbags, op.rx, op.rc], [0, 2, 10]);
@@ -5393,6 +5393,83 @@ console.log('括号的再多几种写法（2026-12-06，H3，docs/essence-forms.
       eq(g.members.length, 3, id); truthy(/没有天平/.test(Pr.hook), id); truthy(!Object.values(s.entities).some((e) => e.type === 'balancebench'));
       for (const mid of g.members) { const e = s.entities[mid], st = F.norm('lineq', F.adapterOf('lineq', e.type).toState(e.props, g.state)); truthy(LF.keys.every((k) => st[k] === F.norm('lineq', g.state)[k]), id + ' ' + e.type + ' ' + JSON.stringify(st)); }
       truthy(LQ.balanced(g.state), id);
+    }
+  });
+}
+console.log('天平认减号：气球；袋子画小时点得到（H6，2026-12-06）');
+{
+  const B = U.BalanceBench, A = U.Forms.adapterOf('lineq', 'balancebench'), T = U.types.balancebench;
+  const defP = () => { const o = {}; for (const [k, v] of Object.entries(T.props)) o[k] = v.default; return o; };
+  const draw1 = (props) => { const s = W.blank(), id = W.add(s, 'balancebench', 0, 0, props), D = W.evaluate(s), e = s.entities[id], sz = T.size(e);
+    const c = { ent: e, props: D[id].props || e.props, d: D[id], out: D[id].out, w: sz[0], h: sz[1] - 28, t: 0, n: 0, scene: s, kids: () => [] };
+    return { svg: T.draw(c), grips: T.grips(c), c }; };
+  const tips = (svg) => [...svg.matchAll(/data-pick-set="([^"]+)"[^>]*><title>([^<]*)/g)].map((m) => ({ tip: m[2], patch: JSON.parse(decodeURIComponent(m[1])) }));
+  const P = (o) => Object.assign(defP(), { steps: '' }, o);
+  const L = { x: 100, y: 120 }, R = { x: 340, y: 120 }, OUT = { x: 220, y: 400 };
+  t('气球是 −1：式子写成 2x − 6、3(x − 2)；砝码数是负的就画气球，托盘里有气球', () => {
+    eq(B.eqText(B.st(P({ lx: 2, lc: -6, rx: 0, rc: 8, x0: 7 }))), '2x − 6 = 8');
+    eq(B.eqText(B.st(P({ lx: 0, lc: 0, bags: 3, bx: 1, bc: -2, rx: 0, rc: 9, x0: 5 }))), '3(x − 2) = 9');
+    eq(B.eqText(B.st(P({ lx: 0, lc: -1, bags: 2, bx: 1, bc: 3, rx: 0, rc: 13, x0: 4 }))), '2(x + 3) − 1 = 13');
+    const r = draw1(P({ lx: 2, lc: -6, rx: 0, rc: 8, x0: 7 }));
+    eq((r.svg.match(/data-balloon="1"/g) || []).length, 7, '盘里 6 个气球 + 托盘里 1 个');
+    truthy(r.svg.includes('data-tray-balloon') && r.svg.includes('气球往上拉'), '托盘里有气球，写着“气球往上拉”');
+    eq(r.grips.map((g) => g.id).filter((id) => /u/.test(id)).sort(), ['lu', 'su']);
+    const plain = draw1(P({ lx: 2, lc: 3, rx: 0, rc: 11, x0: 4 }));
+    truthy(!plain.svg.includes('data-balloon') && !plain.grips.some((g) => g.id === 'su'), '没有气球的题托盘照旧');
+  });
+  t('放一个砝码抵掉一个气球、挂一个气球抵掉一个砝码；拿走气球要另一个盘里也有气球，不然只拿一边（歪）', () => {
+    const p = P({ lx: 2, lc: -6, rx: 0, rc: 8, x0: 7 });
+    const a = B.plan(p, 'sw', L); eq([a.n.lc, a.n.rc], [-5, 9]); truthy(a.fx.both && a.fx.sign === 1);
+    const b = B.plan(p, 'su', R); eq([b.n.lc, b.n.rc], [-7, 7]); truthy(b.fx.both);
+    const c = B.plan(p, 'lu', OUT); eq([c.n.lc, c.n.rc], [-5, undefined]); truthy(c.fx.lone && c.fx.noTwin, '右盘没有气球：只拿左边');
+    const d = B.plan(P({ lx: 2, lc: -6, rx: 0, rc: -2, x0: 2 }), 'lu', OUT); eq([d.n.lc, d.n.rc], [-5, -1]); truthy(d.fx.both, '两个盘都有气球：两边各拿走一个（两边同时加 1）');
+    const e = B.plan(p, 'lu', R); eq([e.n.lc, e.n.rc], [-5, 7], '气球挪到右盘：抵掉右盘一个砝码');
+    // 拖着的时候：式子写“两边同时 + 1”，说抵掉了
+    const dr = T.draw({ props: p, drag: { p0: p, grip: 'sw', x: L.x, y: L.y }, w: 640, h: 400 });
+    truthy(dr.includes('2x − 6 + 1 = 8 + 1') && dr.includes('一个砝码抵掉一个气球'), '拖砝码进来：式子和说明');
+    const dr2 = T.draw({ props: p, drag: { p0: p, grip: 'lu', x: OUT.x, y: OUT.y }, w: 640, h: 400 });
+    truthy(dr2.includes('2x − 6 + 1 ≠ 8') || dr2.includes('2x − 6 + 1 = 8'), '拿走左盘的气球：左边 + 1');
+    // 一下抵掉：两边各放 6 个砝码
+    const bt = tips(draw1(p).svg).find((x) => /每个砝码抵掉一个气球/.test(x.tip));
+    truthy(bt, '有“两边各放 6 个砝码”'); eq([bt.patch.lc, bt.patch.rc], [0, 14]);
+    eq(B.opOf({ lx: 2, lc: -6, rx: 0, rc: 8 }, { lx: 2, lc: 0, rx: 0, rc: 14 }), '两边+6');
+    eq(B.parseLog('2,-6,0,8;2,0,0,14').length, 2, '步骤记录认得负数（气球）');
+  });
+  t('袋子里装气球：打开袋子倒出盒子和气球（3(x − 2) → 3x − 6）；平分成 3 份照样能做', () => {
+    const p = P({ lx: 0, lc: 0, bags: 3, bx: 1, bc: -2, rx: 0, rc: 9, x0: 5 });
+    truthy(B.balanced(B.st(p)));
+    const o = B.openBags(p); eq([o.bags, o.lx, o.lc], [0, 3, -6]);
+    const r = draw1(p); eq((r.svg.match(/data-balloon="1"/g) || []).length, 3 * 2 + 1, '每袋 2 个气球 + 托盘');
+    eq(B.splitOf(B.st(p)), 3);
+  });
+  t('联动组：括号里的减号用气球进组（3(x − 2) = 9 四种样子）；摆不出的写法如实不进组', () => {
+    const n = A.fromState({ k: 3, a: 1, b: -2, c: 0, d: 9, x0: 5 }, P({}), null);
+    eq([n.bags, n.bx, n.bc, n.lx, n.lc, n.rc, n.ups], [3, 1, -2, 0, 0, 9, true]);
+    eq(A.toState(Object.assign(P({}), n)), { k: 3, a: 1, b: -2, c: 0, d: 9 });
+    eq(A.toState(P({ lx: 2, lc: -6, rx: 0, rc: 8 })), { k: 1, a: 2, b: -6, c: 0, d: 8 });
+    eq(A.can({ k: 1, a: 2, b: -6, c: 0, d: 8, x0: 7 }), null); eq(A.can({ k: 1, a: 2, b: 0, c: 0, d: -2, x0: 0 }), null, '右盘的气球也摆得出');
+    truthy(/负几个盒子/.test(A.can({ k: 1, a: -2, b: 3, c: 0, d: 1, x0: 1 })), '负的盒子摆不出');
+    truthy(/摆不出来/.test(A.can({ k: 2, a: 1, b: 3, c: 0, d: 9, x0: 1, f: 1 })), '别的台新加的写法（不认识的键）不进组');
+    eq(A.can({ k: 2, a: 1, b: 3, c: 0, d: 8, x0: 1, f: 0 }), null, '不认识的键是 0：照旧');
+    truthy(/气球/.test(A.can({ k: 2, a: 1, b: -31, c: 0, d: 0, x0: 40 })), '每袋最多 30 个气球');
+    const pr = U.problems.find((x) => x.id === 'ef4-brk-minus-9'), s = pr.build(), g = s.groups[0];
+    eq(g.members.length, 4);
+    const bid = Object.keys(s.entities).find((id) => s.entities[id].type === 'balancebench'), e = s.entities[bid];
+    eq([e.props.bags, e.props.bc, e.props.ups], [3, -2, true]);
+    // 在天平上打开袋子 → 另外三块去括号；点“两边各放 6 个砝码” → 两边同时加 6
+    Object.assign(e.props, B.openBags(e.props)); let r = W.act(s, { t: 'settle' }); truthy(r.ok, r.why);
+    eq(g.log[g.log.length - 1].label, '去括号：3 乘括号里的每一项');
+    const bt = tips(draw1(e.props).svg).find((x) => /每个砝码抵掉一个气球/.test(x.tip));
+    Object.assign(e.props, bt.patch); r = W.act(s, { t: 'settle' }); truthy(r.ok, r.why);
+    eq(g.log[g.log.length - 1].label, '两边同时加 6'); eq([g.state.a, g.state.b, g.state.d], [3, 0, 15]);
+  });
+  t('袋子画小时：6 袋每袋 3 个盒子 30 个砝码（再加 25 个）袋子里的盒子不小于 12 像素；每个袋子的点击区至少 44 × 44', () => {
+    for (const p of [{ bags: 6, bx: 3, bc: 30, lc: 0, rc: 198 }, { bags: 6, bx: 3, bc: 30, lc: 25, rc: 223 }, { bags: 6, bx: 3, bc: -30, lc: 0, rc: 0 }, { bags: 3, bx: 3, bc: 9, lc: 0, rc: 36 }]) {
+      const pp = P(Object.assign({ lx: 0, rx: 0, x0: 1 }, p)), s = B.st(pp), g = B.geo(s), PL = B.panLay(s, g, B.bigOf(s));
+      truthy(PL.exL.d.sb >= 12, JSON.stringify(p) + ' 盒子 ' + PL.exL.d.sb);
+      truthy(PL.exL.bags.every((b) => g.L.y - b.y <= B.ROOM && b.x >= g.L.x - 90 && b.x + b.w <= g.L.x + 90), JSON.stringify(p) + ' 袋子出了盘');
+      const svg = draw1(pp).svg, hits = [...svg.matchAll(/data-bag-hit="1"><rect x="[^"]+" y="[^"]+" width="([^"]+)" height="([^"]+)"/g)].map((m) => [+m[1], +m[2]]);
+      truthy(hits.length === p.bags && hits.every(([w, h]) => w >= 44 && h >= 44), JSON.stringify(p) + ' 点击区 ' + JSON.stringify(hits));
     }
   });
 }
