@@ -27,7 +27,7 @@
   U.vals = (arr) => (arr || []).filter(Boolean);
 
   // toProp(v, P)：这种值能不能填进属性 P（连线驱动属性时调用）。返回 {ok, v} 或 {ok:false, why}；不实现 = 不能驱动。
-  U.defineKind('num', { label: '数', color: '#3b9bff', eq: (a, b) => Q.eq(a, b), show: (a) => Q.show(a), approx: (a) => Q.showDec(a, 3), showApprox: (a) => Q.showDec(a, 4),
+  U.defineKind('num', { label: '数', color: '#3b9bff', eq: (a, b) => Q.eq(a, b), show: (a) => Q.show(a), showAs: (a, how) => Q.showAs(a, how), approx: (a) => Q.showDec(a, 3), showApprox: (a) => Q.showDec(a, 4),
     toProp: (v, P) => U.coerceProp(P, v.data) });
   U.defineKind('bool', { label: '真假', color: '#f5a524', eq: (a, b) => a === b, show: (a) => (a ? '是' : '否'),
     toProp: (v, P) => (P.type === 'bool' ? { ok: true, v: v.data } : { ok: false, silent: true, why: '真假值只能填进开关' }) });
@@ -156,10 +156,11 @@
   U.kindName = (k) => (U.KINDS[k] ? U.KINDS[k].label : k);
   U.kindColor = (k) => (U.KINDS[k] ? U.KINDS[k].color : '#94a3b8');
   // 值的文字表示（读数、连线气泡）。近似值带 ≈。
+  //   v.show（2026-12-05）：器材输出口声明的读数样子（outputs 里的 show: 'decimal'，由 World.evaluate 盖到值上），kind 有 showAs 时按它写
   U.showVal = (v) => {
     if (!v) return '—';
     const K = U.KINDS[v.kind];
-    const s = v.exact === false && K && K.showApprox ? K.showApprox(v.data) : K ? K.show(v.data) : String(v.data);
+    const s = v.exact === false && K && K.showApprox ? K.showApprox(v.data) : K ? (v.show && K.showAs ? K.showAs(v.data, v.show) : K.show(v.data)) : String(v.data);
     return (v.exact === false ? '≈' : '') + s;
   };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

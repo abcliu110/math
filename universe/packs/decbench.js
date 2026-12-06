@@ -108,8 +108,8 @@
           shift: I(-2, 2, 0, '小数点挪了几位（右是正）'), gw: I(0, 10, 0, '百格乘法：宽'), gh: I(0, 10, 0, '百格乘法：高'),
         },
         outputs: {
-          value: { dim: null, kind: 'num', label: '这一堆是多少（换整齐了才有）' }, tidy: { dim: null, kind: 'num', label: '换整齐了：1 是，0 否' }, hcount: { dim: null, kind: 'num', label: '百分之一有几个' }, tcount: { dim: null, kind: 'num', label: '十分之一有几个' },
-          step: { dim: null, kind: 'num', label: '放进来了几份 / 拿走了几次' }, times: { dim: null, kind: 'num', label: '正好拿完：拿了几次（拿完才有）' }, shifted: { dim: null, kind: 'num', label: '小数点移动以后的数' }, prod: { dim: null, kind: 'num', label: '百格乘法的积' },
+          value: { dim: null, kind: 'num', show: 'decimal', label: '这一堆是多少（换整齐了才有）' }, tidy: { dim: null, kind: 'num', label: '换整齐了：1 是，0 否' }, hcount: { dim: null, kind: 'num', label: '百分之一有几个' }, tcount: { dim: null, kind: 'num', label: '十分之一有几个' },
+          step: { dim: null, kind: 'num', label: '放进来了几份 / 拿走了几次' }, times: { dim: null, kind: 'num', label: '正好拿完：拿了几次（拿完才有）' }, shifted: { dim: null, kind: 'num', show: 'decimal', label: '小数点移动以后的数' }, prod: { dim: null, kind: 'num', show: 'decimal', label: '百格乘法的积' },
         },
         icon: () => K.rect(8, 12, 20, 20, { fill: '#9fb7d9', stroke: 'var(--ink)', w: 1 }) + K.rect(32, 12, 5, 20, { fill: '#f5c26b', stroke: 'var(--ink)', w: 1 }) + K.rect(40, 12, 5, 20, { fill: '#f5c26b', stroke: 'var(--ink)', w: 1 }) + K.rect(48, 26, 5, 5, { fill: '#9fd5ad', stroke: 'var(--ink)', w: 1 }) + K.text(20, 44, '0.25', { size: 9, weight: 700 }),
         size: () => [W, 400],

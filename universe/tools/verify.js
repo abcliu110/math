@@ -211,6 +211,7 @@ async function checkDist() {
   if (!runScript('tests/ui-playground.js', 'tests/ui-playground.js', pwEnv)) bail();   // 孩子创作和操场（试验台增强 8，真实鼠标）：积木拼公式找反例、我还想问存下来、打包器材存下来改名删除、操场三种目标、存进我的发现、分享链接给同学
   if (!runScript('tests/ui-tail-drag.js', 'tests/ui-tail-drag.js', pwEnv)) bail();   // 小尾巴 T1（真实鼠标）：圆、三角形、面积推导一次拖过档把手跟手、篱笆圆点跟手；天平 20 个盒子 999 个砝码不过横梁；低年级面积模型等点击区 ≥ 44；盈亏拖人数；行程半小时
   if (!runScript('tests/ui-tail-forms.js', 'tests/ui-tail-forms.js', pwEnv)) bail();   // 联动组小尾巴（真实鼠标）：线段图左端、数轴起点也能剪；四种样子 1024×768 一屏放下、把手 ≥ 14 像素，更矮时做的那台滚进来；天平每一步从开场记；括号 2(x + 3) = 14 四块联动
+  if (!runScript('tests/ui-g1-bars.js', 'tests/ui-g1-bars.js', pwEnv)) bail();   // 收尾一轮 G1（真实鼠标）：行程用了半小时界面上不出现 5/2（读数写 2.5）；台面底下缩放、时钟、为什么、步骤栏四条在 1024×768（左栏展开、收起）、1280、1440、760 宽都不重叠，窄时时钟条收紧（倍速点一下换一档）或上去一行
   if (fs.existsSync(path.join(root, 'tests', 'ui-probes.js'))) {
     if (!runScript('tests/ui-probes.js', 'tests/ui-probes.js', pwEnv)) bail();
   }

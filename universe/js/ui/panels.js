@@ -547,6 +547,7 @@
     $('#go').textContent = ck.running ? '⏸' : '▶'; $('#go').classList.toggle('run', ck.running);
     $('#tk').textContent = '第 ' + ck.n + ' 拍 · ' + ck.t.toFixed(1) + ' 秒';
     document.querySelectorAll('#clockbar .rate button').forEach((b) => b.classList.toggle('on', +b.dataset.rate === ck.rate));
+    if (UI.Replay && UI.Replay.arrangeBars) UI.Replay.arrangeBars();   // 字变了（拍数多了几位、换了倍速）：底下几条重新排（只读几个宽度，很快）
   }
 
   // ---------- 对话框 ----------

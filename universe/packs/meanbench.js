@@ -98,7 +98,7 @@
           moves: { type: 'int', label: '搬了几次（自动记录）', default: 0, min: 0, max: 999, write: true, hidden: true },
         },
         outputs: {
-          mean: { dim: null, kind: 'num', label: '平均数' }, total: { dim: null, kind: 'num', label: '总数' }, n: { dim: null, kind: 'num', label: '有几堆' },
+          mean: { dim: null, kind: 'num', show: 'decimal', label: '平均数' }, total: { dim: null, kind: 'num', label: '总数' }, n: { dim: null, kind: 'num', label: '有几堆' },
           level: { dim: null, kind: 'num', label: '每堆一样多：1 是，0 否' }, max: { dim: null, kind: 'num', label: '最多的一堆' }, min: { dim: null, kind: 'num', label: '最少的一堆' },
           moves: { dim: null, kind: 'num', label: '搬了几次' },
         },

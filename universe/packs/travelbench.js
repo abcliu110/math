@@ -19,7 +19,7 @@
   const GB = { x: 400, y: 212, w: 240, h: 120 };
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
   const HALF_MAX = 24;   // 时间条到 24 以内（半小时一格至少 6 像素）、单位是小时，才能停在半小时上
-  // 时间 t 可能是 .5：输出按分数算（2.5 → 5/2）
+  // 时间 t 可能是 .5：输出按分数精确算，读数写小数（输出口声明 show: 'decimal'，2026-12-05：以前读数写成 5/2，卡片上却是 2.5）
   const numH = (n) => U.val('num', Q(Math.round(n * 2), 2), { dim: null });
   function model(p) {
     const L = clamp(p.len, 10, LMAX), tmax = clamp(p.tmax, 1, TMAX), solo = p.solo === true || p.solo === 1;
@@ -118,9 +118,9 @@
           half: { type: 'bool', label: '再过半小时（拖时间条停在半小时上时自动设）', default: false, write: true, hidden: true },
         },
         outputs: {
-          t: { dim: null, kind: 'num', label: '时间' }, gap: { dim: null, kind: 'num', label: '两人相距多少' }, sa: { dim: null, kind: 'num', label: '甲走了多少' }, sb: { dim: null, kind: 'num', label: '乙走了多少' },
-          xa: { dim: null, kind: 'num', label: '甲现在的位置' }, xb: { dim: null, kind: 'num', label: '乙现在的位置' }, va: { dim: null, kind: 'num', label: '甲的速度' }, vb: { dim: null, kind: 'num', label: '乙的速度' },
-          near: { dim: null, kind: 'num', label: '每过 1 个时间单位近多少（远了是负数）' },
+          t: { dim: null, kind: 'num', show: 'decimal', label: '时间' }, gap: { dim: null, kind: 'num', show: 'decimal', label: '两人相距多少' }, sa: { dim: null, kind: 'num', show: 'decimal', label: '甲走了多少' }, sb: { dim: null, kind: 'num', show: 'decimal', label: '乙走了多少' },
+          xa: { dim: null, kind: 'num', show: 'decimal', label: '甲现在的位置' }, xb: { dim: null, kind: 'num', show: 'decimal', label: '乙现在的位置' }, va: { dim: null, kind: 'num', show: 'decimal', label: '甲的速度' }, vb: { dim: null, kind: 'num', show: 'decimal', label: '乙的速度' },
+          near: { dim: null, kind: 'num', show: 'decimal', label: '每过 1 个时间单位近多少（远了是负数）' },
         },
         icon: () => K.line(8, 26, 56, 26, { w: 2.5 }) + K.circle(18, 18, 6, { fill: COL[0], stroke: 'var(--ink)', w: 1 }) + K.circle(46, 34, 6, { fill: COL[1], stroke: 'var(--ink)', w: 1 }) + K.line(26, 18, 36, 18, { w: 1.5, stroke: COL[0] }) + K.line(38, 34, 28, 34, { w: 1.5, stroke: COL[1] }),
         size: () => [W, 384],

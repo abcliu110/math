@@ -230,9 +230,12 @@ input, select, textarea { font: inherit; color: inherit; }
 #clockbar .rate { display: flex; gap: 1px; }
 #clockbar .rate button { padding: 8px 8px; color: var(--txt2); }
 #clockbar .rate button.on { color: #fff; background: var(--blue); }
-#clockbar .tk { color: var(--txt2); padding: 0 10px; min-width: 96px; text-align: center; font-variant-numeric: tabular-nums; }
+#clockbar .tk { color: var(--txt2); padding: 0 10px; min-width: 96px; white-space: nowrap; text-align: center; font-variant-numeric: tabular-nums; }
 #clockbar .go.run { color: var(--orange); }
 #fabr { right: 12px; bottom: 12px; }
+/* 窄的台面（2026-12-05，js/ui/replay.js 的 arrangeBars）：时钟条收紧，四个倍速只留现在这一档，点一下换下一档 */
+#clockbar.compact .rate button:not(.on) { display: none; }
+#clockbar.compact .tk { padding: 0 4px; }
 
 /* 属性面板 */
 #insp { position: absolute; right: 12px; top: 12px; width: 280px; max-height: calc(100% - 90px); overflow-y: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; z-index: 25; box-shadow: 0 12px 32px #0008; display: none; }

@@ -125,13 +125,19 @@
       for (const k of Object.keys(out)) { const v = out[k]; if (v && typeof v === 'object' && v.exact !== false) out[k] = Object.assign({}, v, { exact: false }); }
       return out;
     };
+    // 读数的样子（2026-12-05）：输出口声明了 show（比如 'decimal'：行程的 2.5 小时不写成 5/2），盖到值上，界面上所有读数（U.showVal）都按它写
+    const shown = (def, out) => {
+      const O = def.outputs || {};
+      for (const k of Object.keys(out)) { const v = out[k]; if (v && typeof v === 'object' && O[k] && O[k].show && v.show === undefined) out[k] = Object.assign({}, v, { show: O[k].show }); }
+      return out;
+    };
 
     // A. 有状态器材读出输出
     for (const id of ids) {
       const e = E[id], def = defOf(e);
       if (!def.stateful || !live(id)) continue;
       bump(id);
-      try { D[id].out = def.read({ ent: e, props: e.props, state: e.state, t: ck.t, n: ck.n, say: sayFor(id), kids: (slot) => childrenOf(scene, id, slot) }) || {}; if (def.exact === false) approx(D[id].out); }
+      try { D[id].out = def.read({ ent: e, props: e.props, state: e.state, t: ck.t, n: ck.n, say: sayFor(id), kids: (slot) => childrenOf(scene, id, slot) }) || {}; shown(def, D[id].out); if (def.exact === false) approx(D[id].out); }
       catch (err) { D[id].out = {}; D[id].sig.push({ lv: 'err', tx: errText(err) }); }
     }
 
@@ -200,7 +206,7 @@
       const ctx = { ent: e, props: d.props, inp: d.inp, t: ck.t, n: ck.n, seed: ck.seed, say: sayFor(id), kids: (slot) => childrenOf(scene, id, slot), fact: factTrue, scene,
         step: (say, value, rule) => { if (rule && !U.RULES[rule]) U.ruleErrors.push(e.type + ' 用了没登记的规则 ' + rule); if (d.trace) d.trace.steps.push({ say, value: value === undefined ? null : value, rule: rule || null }); },
         because: (port, say, rule) => { if (rule && !U.RULES[rule]) U.ruleErrors.push(e.type + ' 用了没登记的规则 ' + rule); if (d.trace) d.trace.outputs[port] = { say, rule: rule || null }; } };
-      try { d.out = def.compute(ctx) || {}; if (!(def.exact !== false && !d.inexact)) approx(d.out); } catch (err) { d.out = {}; d.sig.push({ lv: 'err', tx: errText(err) }); }
+      try { d.out = shown(def, def.compute(ctx) || {}); if (!(def.exact !== false && !d.inexact)) approx(d.out); } catch (err) { d.out = {}; d.sig.push({ lv: 'err', tx: errText(err) }); }
       if (def.sig) { try { def.sig(Object.assign({}, ctx, { out: d.out }), sayFor(id)); } catch (err) { /* 信号条出错不影响计算 */ } }
     };
     for (const id of order) { if (!live(id)) continue; if (defOf(E[id]).late) lateIds.push(id); else runOne(id); }

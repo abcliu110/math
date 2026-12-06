@@ -4903,5 +4903,28 @@ console.log('联动组小尾巴（2026-11-29，docs/essence-forms.md 第九节�
     truthy(/天平最多 6 个袋子/.test(F.adapterOf('lineq', 'balancebench').can({ k: 2, a: 4, b: 1, c: 0, d: 18, x0: 1 })));
   });
 }
+// 收尾一轮 G1（2026-12-05）：读数的样子由器材输出口声明（show: 'decimal'），行程用了半小时读数写 2.5 不写 5/2；分数台照旧写分数
+{
+  console.log('收尾一轮 G1（2026-12-05）：读数的样子（行程写 2.5 不写 5/2）');
+  t('Q.finiteDec / Q.showAs：分母只含 2 和 5 写有限小数，否则照旧写分数；Q.show 不变', () => {
+    eq([Q.finiteDec(Q(5, 2)), Q.finiteDec(Q(-7, 4)), Q.finiteDec(Q(1, 8)), Q.finiteDec(Q(3, 40)), Q.finiteDec(Q(12)), Q.finiteDec(Q(1, 3)), Q.finiteDec(Q(-1, 20))], ['2.5', '-1.75', '0.125', '0.075', '12', null, '-0.05']);
+    eq(Q.finiteDec(Q(123456789012345678901n, 100n)), '1234567890123456789.01', '位数多也精确');
+    eq([Q.showAs(Q(5, 2), 'decimal'), Q.showAs(Q(1, 3), 'decimal'), Q.showAs(Q(5, 2)), Q.show(Q(5, 2))], ['2.5', '1/3', '5/2', '5/2']);
+    eq([U.showVal(U.val('num', Q(5, 2))), U.showVal(Object.assign(U.val('num', Q(5, 2)), { show: 'decimal' }))], ['5/2', '2.5']);
+  });
+  t('行程用了半小时：输出口声明小数，World.evaluate 盖到值上，读数写 2.5、52.5（值还是精确的 5/2）', () => {
+    const props = U.Play.defaults('travelbench'); props.t = 2; props.half = true;
+    const s = W.load(JSON.stringify({ v: 2, nid: 2, seq: {}, entities: { a: { id: 'a', type: 'travelbench', name: '行程1', x: 0, y: 0, props } }, links: [], clock: { t: 0, n: 0, running: false, hz: 4, rate: 1, seed: 1 } }));
+    const o = W.evaluate(s).a.out;
+    eq([o.t, o.gap, o.sa, o.sb].map(U.showVal), ['2.5', '52.5', '25', '12.5']);
+    eq([o.t, o.gap].map((v) => Q.show(v.data)), ['5/2', '105/2']);
+    truthy(['t', 'gap', 'sa', 'sb', 'xa', 'xb', 'va', 'vb', 'near'].every((k) => U.types.travelbench.outputs[k].show === 'decimal'));
+    eq(U.briefVal(o.gap), '52.5');
+  });
+  t('钱、小数、平均数写小数；分数台（分数条）的读数不动', () => {
+    eq([U.types.moneybench.outputs.total.show, U.types.decbench.outputs.value.show, U.types.statbench.outputs.mean.show, U.types.meanbench.outputs.mean.show], ['decimal', 'decimal', 'decimal', 'decimal']);
+    truthy(Object.values(U.types.fracbench.outputs).every((x) => !x.show), '分数台没有声明小数');
+  });
+}
 console.log('\n' + pass + ' 通过，' + fail + ' 失败');
 process.exit(fail ? 1 : 0);

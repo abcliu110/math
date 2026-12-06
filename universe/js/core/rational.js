@@ -52,6 +52,20 @@
     const s = a.n < 0n ? '−' : '', n = babs(a.n), w = n / a.d, r = n % a.d;
     return r === 0n ? s + w : s + w + '又' + r + '/' + a.d;
   };
+  // 有限小数（2026-12-05）：分母只含因数 2 和 5 时，精确写成小数（5/2 → "2.5"、−7/4 → "-1.75"）；否则返回 null。
+  //   不经过浮点数，位数再多也精确。Q.show 不变（分数课照样写分数）。
+  Q.finiteDec = (a) => {
+    let d = a.d, k2 = 0, k5 = 0;
+    while (d % 2n === 0n) { d /= 2n; k2++; }
+    while (d % 5n === 0n) { d /= 5n; k5++; }
+    if (d !== 1n) return null;
+    const k = Math.max(k2, k5);
+    if (k === 0) return String(a.n);
+    const m = babs(a.n) * (10n ** BigInt(k)) / a.d, s = m.toString().padStart(k + 1, '0');
+    return (a.n < 0n ? '-' : '') + s.slice(0, s.length - k) + '.' + s.slice(s.length - k);
+  };
+  // 按器材输出口声明的样子写：how = 'decimal' 时能写成有限小数就写小数，写不成（1/3）照旧写分数；别的 how 同 Q.show
+  Q.showAs = (a, how) => { if (how === 'decimal') { const s = Q.finiteDec(a); if (s !== null) return s; } return Q.show(a); };
   Q.fromNumber = (x) => {
     if (Number.isInteger(x)) return Q(x, 1n);
     if (!Number.isFinite(x)) throw new Error('bad-number');

@@ -64,7 +64,7 @@
           tray: { type: 'text', label: '盘子里每种钱各几张（1 角、5 角、1 元、5 元、10 元、20 元、50 元）', default: '', write: true }, wallet: { type: 'text', label: '（备用）', default: '', write: true, hidden: true },
         },
         outputs: {
-          total: { dim: null, kind: 'num', label: '盘子里一共几元' }, exact: { dim: null, kind: 'num', label: '付钱：正好付够 1（正好才有）' }, fewest: { dim: null, kind: 'num', label: '付钱：正好而且张数最少 1' }, change: { dim: null, kind: 'num', label: '找零：找几元（正好数到才有）' },
+          total: { dim: null, kind: 'num', show: 'decimal', label: '盘子里一共几元' }, exact: { dim: null, kind: 'num', label: '付钱：正好付够 1（正好才有）' }, fewest: { dim: null, kind: 'num', label: '付钱：正好而且张数最少 1' }, change: { dim: null, kind: 'num', show: 'decimal', label: '找零：找几元（正好数到才有）' },
         },
         icon: () => K.rect(6, 12, 30, 18, { fill: '#7fb0e8', stroke: 'var(--ink)', r: 2, w: 1 }) + K.circle(44, 30, 9, { fill: '#e7c46b', stroke: 'var(--ink)', w: 1 }) + K.text(21, 25, '10', { size: 9, weight: 700 }),
         size: () => [W, 400],

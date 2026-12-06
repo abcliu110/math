@@ -727,7 +727,7 @@
       else if (e.key === 'Escape' && UI.State.focusedId()) UI.Stage.setFocus(null);
       else if (e.key === 'Escape') { S.sel = null; S.selLink = null; UI.Panels.renderInsp(); UI.Stage.render(); }
     });
-    G.addEventListener('resize', () => { const nar = G.innerWidth <= L.NARROW_BP; $('#shelfbtn').style.display = nar ? '' : 'none'; if (UI.Chrome.apply() || UI.benchGroup()) UI.Stage.fit(); UI.Stage.render(); });   // 窗口变了（联动组的卡片按窗口重新排，stage-forms.js）：栏收不收、面板重新摆（实测尺寸，不溢出）
+    G.addEventListener('resize', () => { const nar = G.innerWidth <= L.NARROW_BP; $('#shelfbtn').style.display = nar ? '' : 'none'; const ch = UI.Chrome.apply(); if (UI.Replay.arrangeBars) UI.Replay.arrangeBars(); if (ch || UI.benchGroup()) UI.Stage.fit(); UI.Stage.render(); });   // 窗口变了（联动组的卡片按窗口重新排，stage-forms.js）：栏收不收、面板重新摆（实测尺寸，不溢出）
     $('#shelfbtn').style.display = G.innerWidth <= L.NARROW_BP ? '' : 'none';
   }
 

@@ -138,6 +138,8 @@
   function toggleFold(id) { expanded[id] = !drawerOpen(id); }
   // 台面底部浮动条（缩放、时钟、为什么）占的屏幕高度（含和它的间距 gap，默认 BAR_GAP）
   function bottomReserve(stageEl, gap) {
+    // 底下几条按现在的台面宽度先排好（窄时时钟条收紧或上去一行，js/ui/replay.js 的 arrangeBars；2026-12-05），量出来的才是真的
+    if (UI.Replay && UI.Replay.arrangeBars) UI.Replay.arrangeBars();
     const r = stageEl.getBoundingClientRect(), g = gap === undefined ? LAYOUT.BAR_GAP : gap;
     let bottom = LAYOUT.EDGE;
     stageEl.parentNode.querySelectorAll('.fab').forEach((f) => {

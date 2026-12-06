@@ -137,5 +137,53 @@
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bind); else bind();
 
-  UI.Replay = { enter, exit, drop, go, play, pause, active: () => !!UI.S.replay, whyDialog };
+  // ---------- 台面底下的几条（2026-12-05）：缩放条、时钟条（⏮ ▶ ⏭ 第几拍 倍速）、“为什么 / 我的发现”互不重叠 ----------
+  // 窄屏（1024 × 768 左栏展开时台面只有 470 宽）三条排一行放不下，时钟条会盖住“适应”。按这个顺序试，第一个放得下的就用：
+  //   1. 一行：缩放靠左、“为什么”靠右，时钟条在中间（台面正中放不下就挪到两条中间的空当）；
+  //   2. 一行，时钟条收紧：四个倍速收成一个按钮（写现在的倍速，点一下换下一档：0.5× → 1× → 4× → 20× → 0.5×）；
+  //   3. 时钟条放到第二行（在缩放条和“为什么”上面），完整的；还放不下也收紧。
+  //   缩放条和“为什么”一行都放不下（很窄的台面）时，“为什么”也上去一行。
+  // 联动组的共用步骤栏按最上面那条的高度往上让（UI.Layout.bottomReserve 看所有 .fab），所以这里排好以后再适应台面、画步骤栏。
+  // 调用：UI.Stage 画台面之前（stage-cards.js 的 render）、时钟条换字以后（panels.js 的 renderClock）。
+  const RATES = [0.5, 1, 4, 20];
+  function arrangeBars() {
+    const wrap = $('#stagewrap'), z = $('#zoom'), c = $('#clockbar'), f = $('#fabr');
+    if (!wrap || !z || !c || !f) return;
+    const EDGE = 12, GAP = 8, ROW = 6, W = wrap.clientWidth;
+    const reset = (el) => { el.style.left = ''; el.style.right = ''; el.style.bottom = ''; el.style.transform = ''; };
+    [z, c, f].forEach(reset); c.classList.remove('compact');
+    if (!W || !c.offsetWidth) return;   // 回放中时钟条藏着，或者台面还没摆出来
+    const zw = z.offsetWidth, fw = f.offsetWidth, zh = z.offsetHeight, fh = f.offsetHeight;
+    let row1 = Math.max(zh, fh), fUp = false;
+    if (zw + GAP + fw > W - 2 * EDGE) { fUp = true; f.style.bottom = (EDGE + zh + ROW) + 'px'; row1 = zh; }   // 很窄：“为什么”上去一行
+    const lo = EDGE + zw + GAP, hi = fUp ? W - EDGE : W - EDGE - fw - GAP;
+    // 时钟条放进 [lo, hi] 这一段：台面正中放得下就放正中，不然放在这一段的正中
+    const fitIn = (a, b) => {
+      const cw = c.offsetWidth; if (cw > b - a) return false;
+      const mid = W / 2 - cw / 2 >= a && W / 2 + cw / 2 <= b ? W / 2 : (a + b) / 2;
+      c.style.left = Math.round(mid) + 'px'; return true;
+    };
+    if (!fUp) {
+      if (fitIn(lo, hi)) return;
+      c.classList.add('compact'); if (fitIn(lo, hi)) return; c.classList.remove('compact');
+    }
+    const up = EDGE + (fUp ? zh + ROW + fh : row1) + ROW;   // 上去一行（在下面几条的上面）
+    c.style.bottom = up + 'px';
+    if (fitIn(EDGE, W - EDGE)) return;
+    c.classList.add('compact'); fitIn(EDGE, W - EDGE);
+  }
+  // 收紧时倍速只剩一个按钮：点它换下一档（不收紧时照旧点哪个是哪个，app.js 里处理）
+  function bindRate() {
+    const r = $('#clockbar .rate'); if (!r) return;
+    r.addEventListener('click', (e) => {
+      if (!$('#clockbar').classList.contains('compact') || !e.target.closest('button')) return;
+      e.stopImmediatePropagation();
+      const now = UI.S.scene.clock.rate, i = RATES.indexOf(now);
+      UI.Intent.clock({ rate: RATES[(i + 1) % RATES.length] });
+    }, true);
+    r.querySelectorAll('button').forEach((b) => { b.title = '时间走多快：' + b.textContent + '（窄的时候点一下换下一档）'; });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bindRate); else bindRate();
+
+  UI.Replay = { enter, exit, drop, go, play, pause, active: () => !!UI.S.replay, whyDialog, arrangeBars };
 })(window);

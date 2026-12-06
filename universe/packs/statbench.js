@@ -96,7 +96,7 @@
         },
         outputs: {
           n: { dim: null, kind: 'num', label: '有几个数' }, total: { dim: null, kind: 'num', label: '加起来' }, sorted: { dim: null, kind: 'num', label: '排好队了：1 是，0 否' },
-          mean: { dim: null, kind: 'num', label: '平均数（点开了才有）' }, median: { dim: null, kind: 'num', label: '中位数（排好队并点开了才有）' },
+          mean: { dim: null, kind: 'num', show: 'decimal', label: '平均数（点开了才有）' }, median: { dim: null, kind: 'num', show: 'decimal', label: '中位数（排好队并点开了才有）' },
           mode: { dim: null, kind: 'num', label: '众数（点开了才有；有几个时取最小的）' }, modecount: { dim: null, kind: 'num', label: '众数出现了几次（点开了才有）' },
           range: { dim: null, kind: 'num', label: '最多 − 最少（点开了才有）' }, max: { dim: null, kind: 'num', label: '最大的数' }, min: { dim: null, kind: 'num', label: '最小的数' },
         },
