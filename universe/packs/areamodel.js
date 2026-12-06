@@ -10,7 +10,7 @@
  * 三种用法是同一件事：长方形的面积 = 长 × 宽，把边拆开，面积就拆成几块的和。
  * 这一版的边界（如实写）：整数乘法长、宽最多 99（2026-11-27 起；以前 30、20）：长 30、宽 20 以内每格 17 像素，卡片跟着变大；再大就每格画小，
  *   长方形最多占 510 × 340 像素，格子小于 6 像素时细线不画、只画每 10 一条，图上说一句；切刀拖动时按 1、2、5 取整（一步至少 14 像素，刀的把手不挤在一起）。
- *   拖长、宽时按下那一刻的格子大小换算，拖过了 30 × 20 图跟着缩，把手会落在鼠标后面，松手以后按新的大小画。小数乘法只有一位小数，长最多 3.5、宽最多 2.4；
+ *   拖长、宽时把手一直跟着鼠标：拖过了 30 × 20 图以把手为中心跟着缩（2026-12-05，js/ui/stage-drag.js 的 rescale），卡片不会长得很大。小数乘法只有一位小数，长最多 3.5、宽最多 2.4；
  *   小数乘法只在整数处切一刀，不能随便切。
  * 把手（grips）用的是公共机制：器材声明把手在哪、拖到某处该把哪个属性改成什么；界面只负责画和转发（见 js/ui/stage-cards.js、stage-drag.js）。
  * 尺寸固定按格算（每格 CELL 像素），所以拖动时把手一直跟着鼠标。 */
@@ -22,12 +22,15 @@
   const X0 = 46, Y0 = 44, CELL = 17, WMAX = 99, HMAX = 99, UNIT = 204, XLEN = 110, AMAX = 9;
   // 整数乘法的长方形最多占 BOXW × BOXH 像素（长 30、宽 20 时每格还是 CELL）；再大就每格画小（cellOf），最小也有 BOXH / 99 ≈ 3.4 像素
   const BASE = CELL, BOXW = 30 * CELL, BOXH = 20 * CELL, FINE = 6;
-  const cellOf = (m) => Math.min(CELL, BOXW / m.w, BOXH / m.h);
+  // 低年级（young，1、2 年级的题，2026-12-05 G2）：小长方形格子画大，一格最多 YCELL = 44 像素（长方形最多 176 像素，比平时的卡片小，卡片大小不用变）：
+  //   1 × 1、4 × 2 这样的也放得下剪刀，刀和刀、刀和长宽的把手隔得开（js/ui/young-aid.js 要每个把手 ≥ 44）；最长的边 10 以上和平时一样 17
+  const YCELL = 44, YBOX = 4 * YCELL;
+  const cellOf = (m, young) => (young && m.w <= 10 && m.h <= 10 ? Math.max(CELL, Math.min(YCELL, Math.floor(YBOX / Math.max(m.w, m.h)))) : Math.min(CELL, BOXW / m.w, BOXH / m.h));
   // 正在拖：比例尺冻结在按下那一刻的格子大小（2026-11-28 起；以前拖大了图跟着缩，把手落在鼠标后面）。卡片也按冻结的格子算大小（size 的 opt.drag），
   //   把手一直在鼠标下面；松手再按新的大小画（数大了格子变小，卡片缩回 CARD_MAX 以内）
   //   （按下那一刻的属性由 U.kit.big.frozen 取，圆、三角形、面积推导也用它，2026-11-29）
-  const cellNow = (c, m) => { const p0 = K.big.frozen(c); return p0 && +p0.mode === 0 ? cellOf(model(p0)) : cellOf(m); };
-  const dragCell = (opt) => { const p0 = K.big.frozen(opt); return p0 && +p0.mode === 0 ? cellOf({ w: clamp(+p0.w || 13, 1, WMAX), h: clamp(+p0.h || 7, 1, HMAX) }) : null; };
+  const cellNow = (c, m) => { const p0 = K.big.frozen(c); return p0 && +p0.mode === 0 ? cellOf(model(p0), c.young) : cellOf(m, c.young); };
+  const dragCell = (opt) => { const p0 = K.big.frozen(opt); return p0 && +p0.mode === 0 ? cellOf({ w: clamp(+p0.w || 13, 1, WMAX), h: clamp(+p0.h || 7, 1, HMAX) }, opt.drag.young) : null; };   // opt.drag.young：js/ui/stage-core.js 的 sizeOf 给
   // 切刀拖动时取整的步长：一步至少 14 像素（格子小了只能切在 2、5、10 的倍数上，刀和刀的把手不会挤在一起）
   const cutGrain = (cell) => K.big.grain(cell, K.big.MIN_HIT);
   const TEN = 10, DAMAX = 35, DBMAX = 24;   // 小数乘法：0.1 画成 10 像素，1 画成 100 像素
@@ -219,27 +222,28 @@
     const p = c.props, m = model(p), out = [];
     if (m.mode === 0) {
       // 拖动的换算用按下那一刻（c0）的格子大小；切刀按 cutGrain 取整
-      const cl0 = (c0) => cellOf(model(c0.props)), toX = (q, c0) => Math.round((q.x - X0) / cl0(c0)), toY = (q, c0) => Math.round((q.y - Y0) / cl0(c0));
+      const cl0 = (c0) => cellOf(model(c0.props), c0.young), toX = (q, c0) => Math.round((q.x - X0) / cl0(c0)), toY = (q, c0) => Math.round((q.y - Y0) / cl0(c0));
       const cutX = (q, c0) => K.big.snap((q.x - X0) / cl0(c0), cutGrain(cl0(c0))), cutY = (q, c0) => K.big.snap((q.y - Y0) / cl0(c0), cutGrain(cl0(c0)));
       const CELL = cellNow(c, m);
       const txt = (list) => list.join(',');
       // 低年级（c.young，1、2 年级的题，2026-11-29）：长的把手放在右边那条边的上头、宽的把手放在下边那条边的左头（离开长方形 YG 像素，
-      //   1 × 1 也不会挤在一起，js/ui/young-aid.js 能把两个都放大到 44）；长方形小（长或宽画出来不到 60 像素）时不放“切一刀”的 ✂（放不开），
-      //   大了 ✂ 挪到 (X0 + 16, Y0 − 28) 和 (X0 − 28, Y0 + 16)，两个 ✂ 斜着隔开 44，和长、宽的把手也隔得开（随机出的两位数乘法题也是 1 年级，要能切）
+      //   1 × 1 也不会挤在一起，js/ui/young-aid.js 能把两个都放大到 44）。长、宽都在 10 以内（格子画大了，见 cellOf）时两把 ✂ 放在长方形右上外面、长的把手右边 44 像素，
+      //   一上一下隔开 44（上面那把离卡片顶 22，放大的点击区不被标题栏切掉）（2026-12-05 G2：以前长方形小就不放 ✂，1 × 1、4 × 2 要先拖大才能切）；更大的 ✂ 挪到 (X0 + 16, Y0 − 28) 和 (X0 − 28, Y0 + 16)，
+      //   两个 ✂ 斜着隔开 44，和长、宽的把手也隔得开（随机出的两位数乘法题也是 1 年级，要能切）
       const yg = !!c.young, YG = 28;
       out.push({ id: 'w', x: X0 + m.w * CELL, y: yg ? Y0 - YG : Y0 + m.h * CELL / 2, shape: 'bar-v', cursor: 'ew-resize', tip: '左右拖：改长',
         drag: (c0, q) => { const w = clamp(toX(q, c0), 1, WMAX); return { w, vcuts: txt(cuts(c0.props.vcuts, w)) }; }, say: (c1) => '长 ' + c1.props.w });
       out.push({ id: 'h', x: yg ? X0 - YG : X0 + m.w * CELL / 2, y: Y0 + m.h * CELL, shape: 'bar-h', cursor: 'ns-resize', tip: '上下拖：改宽',
         drag: (c0, q) => { const h = clamp(toY(q, c0), 1, HMAX); return { h, hcuts: txt(cuts(c0.props.hcuts, h)) }; }, say: (c1) => '宽 ' + c1.props.h });
-      if (yg && (m.w * CELL < 60 || m.h * CELL < 60)) return out;
+      const ys = yg && m.w <= 10 && m.h <= 10, SX = X0 + m.w * CELL + 44;   // ys：低年级小长方形，✂ 放在右上外面
       // 新切一刀：从角上的 ✂ 拖出来；已有的刀：拖着挪，拖到边上就是去掉
-      out.push({ id: 'vnew', x: yg ? X0 + 16 : X0, y: yg ? Y0 - YG : Y0 - 18, r: 9, text: '✂', cursor: 'col-resize', tip: '往右拖：竖着切一刀',
+      out.push({ id: 'vnew', x: ys ? SX : yg ? X0 + 16 : X0, y: ys ? Y0 - 22 : yg ? Y0 - YG : Y0 - 18, r: 9, text: '✂', cursor: 'col-resize', tip: ys ? '拖到长方形上面：竖着切一刀' : '往右拖：竖着切一刀',
         drag: (c0, q) => { const x = cutX(q, c0), w = model(c0.props).w; return x > 0 && x < w ? { vcuts: txt(cuts(c0.props.vcuts + ',' + x, w)) } : { vcuts: txt(cuts(c0.props.vcuts, w)) }; },
         say: (c1) => '竖着切在 ' + (cuts(c1.props.vcuts, WMAX + 1).join('、') || '（还没切）') });
       m.vc.forEach((v, i) => out.push({ id: 'v' + i, x: X0 + v * CELL, y: Y0 - 18, r: 7, cursor: 'col-resize', tip: '拖着挪这一刀；拖到边上就去掉',
         drag: (c0, q) => { const m0 = model(c0.props), rest = m0.vc.filter((_, j) => j !== i), x = cutX(q, c0); return { vcuts: txt(cuts(rest.concat(x > 0 && x < m0.w ? [x] : []).join(','), m0.w)) }; },
         say: (c1) => '竖着切在 ' + (cuts(c1.props.vcuts, WMAX + 1).join('、') || '（去掉了）') }));
-      out.push({ id: 'hnew', x: yg ? X0 - YG : X0 - 18, y: yg ? Y0 + 16 : Y0, r: 9, text: '✂', cursor: 'row-resize', tip: '往下拖：横着切一刀',
+      out.push({ id: 'hnew', x: ys ? SX : yg ? X0 - YG : X0 - 18, y: ys ? Y0 + 22 : yg ? Y0 + 16 : Y0, r: 9, text: '✂', cursor: 'row-resize', tip: ys ? '拖到长方形旁边：横着切一刀' : '往下拖：横着切一刀',
         drag: (c0, q) => { const y = cutY(q, c0), h = model(c0.props).h; return y > 0 && y < h ? { hcuts: txt(cuts(c0.props.hcuts + ',' + y, h)) } : { hcuts: txt(cuts(c0.props.hcuts, h)) }; },
         say: (c1) => '横着切在 ' + (cuts(c1.props.hcuts, HMAX + 1).join('、') || '（还没切）') });
       m.hc.forEach((v, i) => out.push({ id: 'hc' + i, x: X0 - 18, y: Y0 + v * CELL, r: 7, cursor: 'row-resize', tip: '拖着挪这一刀；拖到边上就去掉',
@@ -300,6 +304,7 @@
         // 整数乘法的长方形大了，卡片跟着变大（原点在左上角，所以拖的时候把手还是跟着鼠标）
         // opt.drag（js/ui/stage-core.js 的 geom：正在拖这张卡片的把手）：按按下那一刻的格子大小算，卡片跟着鼠标长
         size: (e, opt) => { const p = (e && e.props) || {}; if (+p.mode === 3) return [460, 420]; if (+p.mode !== 0 && p.mode !== undefined) return [430, 400]; const m = { w: clamp(+p.w || 13, 1, WMAX), h: clamp(+p.h || 7, 1, HMAX) }, cl = dragCell(opt) || cellOf(m); return [Math.max(cl < BASE ? 500 : 430, X0 + m.w * cl + 50), Math.max(400, Y0 + Math.max(12 * CELL, m.h * cl) + 34 + 3 * 20 + 30 + (cl < BASE ? 20 : 0))]; },
+        dragRescale: true,   // 拖过档时图以把手为中心缩一档（js/ui/stage-drag.js 的 rescale，2026-12-05）
         grips,
         compute: (c) => {
           const m = model(c.props);

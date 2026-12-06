@@ -19,12 +19,21 @@
   // 大小：实体上的 e.w、e.h（拖柄改的）优先，没有才用器材的 size()（§10.5.8 A1）
   // 操作台模式（UI.benchMode）：那台操作台按台面算大小，不给口留位置
   // 正在拖这张卡片上的把手（stage-drag.js 的 grip）：opt.drag = { p0 按下那一刻的属性, grip }，器材可以按按下时的比例尺算大小（面积模型拖动时冻结比例尺，把手跟着鼠标）
+  //   opt.drag.young：1、2 年级的题（和 c.young 同一个判断），面积模型低年级小长方形格子画大，拖着时卡片要按它算
+  //   sizeOf(e, p0)：按冻结的属性 p0 算卡片大小（p0 为空就是平时的大小）
+  const gripDragOf = (e) => (SG.drag && SG.drag.kind === 'grip' && SG.drag.id === e.id && SG.drag.moved ? SG.drag : null);
+  const sizeOf = (e, p0) => {
+    const bo = UI.isBench && UI.isBench(e.id) ? BENCH_OPT : undefined, gd = gripDragOf(e);
+    return def(e).size(e, p0 ? Object.assign({}, bo, { drag: { p0, grip: gd && gd.grip, young: !!(UI.YoungAid && UI.S && UI.YoungAid.isLow(UI.S.problem)) || undefined } }) : bo);
+  };
+  // 拖着图太大了（2026-12-05 G2）：stage-drag.js 的 gripMove 把比例尺按现在的值重新冻结（SG.drag.fz），图整体缩一档；为了把手不从鼠标下面跑开，
+  //   画的东西在屏幕上挪 (dx, dy)（缩的时候以把手为中心）。往右、往下挪：卡片左上角不动，往右、往下长（最多长到 CARD_MAX，再多就整张卡片挪）；往左、往上挪：整张卡片挪
   const geom = (e) => {
-    const bo = UI.isBench && UI.isBench(e.id) ? BENCH_OPT : undefined, gd = SG.drag && SG.drag.kind === 'grip' && SG.drag.id === e.id && SG.drag.moved ? SG.drag : null;
-    const sz = def(e).size(e, gd ? Object.assign({}, bo, { drag: { p0: gd.p0, grip: gd.grip } }) : bo);
+    const gd = gripDragOf(e), sz = sizeOf(e, gd ? gd.fz || gd.p0 : null), fw = !(e.w > 0), fh = !(e.h > 0), M = K.big.CARD_MAX;
     // 拖着的时候器材可以往左、往上长（size 的第 3、4 个数，U.kit.big.grow 给出）：卡片往左上挪这么多，画布原点跟着挪（viewBox 从负数开始），画的东西在屏幕上不动
-    const [, , gx, gy] = sz, ox = gd && !(e.w > 0) ? +gx || 0 : 0, oy = gd && !(e.h > 0) ? +gy || 0 : 0;
-    return { x: e.x - ox, y: e.y - oy, w: e.w > 0 ? e.w : sz[0], h: e.h > 0 ? e.h : sz[1], ox, oy };
+    const dx = gd && fw ? +gd.dx || 0 : 0, dy = gd && fh ? +gd.dy || 0 : 0, px = Math.max(0, Math.min(dx, M[0] - sz[0])), py = Math.max(0, Math.min(dy, M[1] - sz[1]));
+    const ox = gd && fw ? (+sz[2] || 0) + px : 0, oy = gd && fh ? (+sz[3] || 0) + py : 0;
+    return { x: e.x - ox + dx, y: e.y - oy + dy, w: fw ? sz[0] + px : e.w, h: fh ? sz[1] + py : e.h, ox, oy };
   };
   // 同一个东西 400 毫秒内按两次：返回 true，并忘掉这一次，免得第三下又算一次
   function dbl(key) { const now = Date.now(); if (SG.dblKey === key && now - SG.dblT < 400) { SG.dblKey = null; return true; } SG.dblKey = key; SG.dblT = now; return false; }
@@ -61,5 +70,5 @@
   const pickOf = (v) => v.name || '#' + v.key;
   // 找回选中的对象：'#' 开头的按键找（实体 id 和口），其余按稳定名字找。返回和 U.Names.resolve 一样的形状
   const resolvePick = (name) => { if (name[0] !== '#') return U.Names.resolve(UI.S.scene, name); const [id, port] = name.slice(1).split('.'); const e = UI.S.scene.entities[id]; if (!e) return 'missing: ' + name; const node = (UI.S.D || {})[id]; return { name, id, port, ent: e, value: (node && node.out[port]) || null }; };
-  Object.assign(SG, { def, BENCH_OPT, geom, dbl, SIGLV, defOf, roleOf, WS_COL, LINE_DASH, colIdx, escA, numOf, isWsDef, wsCfg, inWs, wsKids, wsNames, pickOf, resolvePick });
+  Object.assign(SG, { def, BENCH_OPT, geom, sizeOf, dbl, SIGLV, defOf, roleOf, WS_COL, LINE_DASH, colIdx, escA, numOf, isWsDef, wsCfg, inWs, wsKids, wsNames, pickOf, resolvePick });
 })(window);

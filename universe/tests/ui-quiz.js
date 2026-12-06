@@ -70,7 +70,10 @@
       g = k === 'w' ? gw : gh, d = (v - pr[k]) * cell;
       if (!d) continue;
       await p.evaluate(() => { if (UI.Panels.closeDialog) UI.Panels.closeDialog(); });
-      await p.mouse.move(g.x, g.y); await p.mouse.down(); await p.mouse.move(g.x + (k === 'w' ? d / 2 : 0), g.y + (k === 'h' ? d / 2 : 0), { steps: 4 }); await p.mouse.move(g.x + (k === 'w' ? d : 0), g.y + (k === 'h' ? d : 0), { steps: 4 }); await p.mouse.up(); await p.waitForTimeout(160);
+      // 2026-12-05 起低年级小长方形格子画大、每拖一格图以把手为中心缩放一点（js/ui/stage-drag.js 的 rescale）：一下子拖到算好的位置不准，改成一点一点拖到对为止
+      let x = g.x, y = g.y; await p.mouse.move(x, y); await p.mouse.down();
+      for (let i = 0; i < 200; i++) { const now = (await amProps())[k]; if (now === v) break; const st = Math.sign(v - now) * 3; if (k === 'w') x += st; else y += st; await p.mouse.move(x, y); await p.waitForTimeout(15); }
+      await p.mouse.up(); await p.waitForTimeout(160);
     }
   };
   const fid = await p.evaluate(() => { for (let s = 1; s < 60; s++) { const q = U.Quiz.make('areamodel', s * 977, 7); if (q && q.quiz.sols.length >= 3 && q.quiz.sols.every((x) => x.w !== undefined && x.h !== undefined)) return q.id; } return null; });

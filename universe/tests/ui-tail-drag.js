@@ -45,7 +45,7 @@ const ok = (c, m) => { if (c) { pass++; console.log('  ok   ' + m); } else { fai
   const cardOk = async (m) => { const r = await p.evaluate(() => { const c = document.querySelector('.card'), M = U.kit.big.CARD_MAX; return { w: c.offsetWidth, h: c.offsetHeight, M }; }); ok(r.w <= r.M[0] && r.h <= r.M[1], m + '：卡片 ' + r.w + '×' + r.h + ' 不超过 ' + r.M.join('×')); };
   const shot = async (name) => { if (!SHOTS) return; await p.waitForTimeout(120); await p.locator('.card').first().screenshot({ path: path.join(SHOTS, 't1-' + name + '.png') }); };
   // 按住把手，一步一步挪 n 次（每次 dx、dy 屏幕像素），每一步量把手离鼠标多远；返回最远的那一次和中途卡片有没有长
-  const follow = async (gid, dx, dy, n, name, axis) => {
+  const follow = async (gid, dx, dy, n, name, axis, stop) => {   // stop = [器材, 属性, 值]：属性到了这个值就不再挪（2026-12-05 起过档时图缩一档，鼠标走得少，不停就拖到上限、鼠标跑到把手前面）
     const g0 = await gripAt(gid); await p.mouse.move(g0.x, g0.y); await p.mouse.down();
     let worst = 0, grew = false;
     const c0 = await p.evaluate(() => document.querySelector('.card').getBoundingClientRect().height);
@@ -53,6 +53,7 @@ const ok = (c, m) => { if (c) { pass++; console.log('  ok   ' + m); } else { fai
       const mx = g0.x + i * dx, my = g0.y + i * dy; await p.mouse.move(mx, my, { steps: 4 }); await p.waitForTimeout(60);
       const g = await gripAt(gid); worst = Math.max(worst, axis === 'y' ? Math.abs(g.y - my) : axis === 'x' ? Math.abs(g.x - mx) : Math.hypot(g.x - mx, g.y - my));
       if (await p.evaluate((h) => document.querySelector('.card').getBoundingClientRect().height > h + 1, c0)) grew = true;
+      if (stop && +(await ent(stop[0]))[stop[1]] >= stop[2]) break;
     }
     if (name) await shot(name);
     await p.mouse.up(); await p.waitForTimeout(250);
@@ -73,24 +74,24 @@ const ok = (c, m) => { if (c) { pass++; console.log('  ok   ' + m); } else { fai
 
   console.log('1. 拖过档：一次拖完，把手跟着鼠标');
   await openWith('circlebench', { mode: 0, r: 8 });
-  let f = await follow('r', 45, 0, 9, 'circle-drag', 'x');
+  let f = await follow('r', 15, 0, 40, 'circle-drag', 'x', ['circlebench', 'r', 22]);
   let cp = await ent('circlebench');
   ok(cp.r > 20, '圆：半径 8 一次拖到 ' + cp.r + '（过了 10、20 两档）');
-  ok(f.worst <= 8 && f.grew, '圆：拖着的时候把手一直在鼠标下面（最多差 ' + f.worst.toFixed(1) + ' 像素），卡片跟着长');
+  ok(f.worst <= 8, '圆：拖着的时候把手一直在鼠标下面（最多差 ' + f.worst.toFixed(1) + ' 像素；2026-12-05 起过档时图以把手为中心缩一档，卡片不再跟着长）');
   ok(/数大了，图缩小画/.test(await text()), '圆：松手按新的档画（写着“数大了，图缩小画”）'); await cardOk('圆松手以后'); await shot('circle-release');
   await openWith('circlebench', { mode: 2, r: 3, h: 8 });
-  f = await follow('h', 0, -40, 8, null, 'y'); cp = await ent('circlebench');
+  f = await follow('h', 0, -15, 40, null, 'y', ['circlebench', 'h', 22]); cp = await ent('circlebench');
   ok(cp.h > 20 && f.worst <= 10, '圆柱：高 8 一次往上拖到 ' + cp.h + '，把手跟着鼠标（最多差 ' + f.worst.toFixed(1) + '）'); await cardOk('圆柱松手以后');
 
   await openWith('tribench', { mode: 0, a: 3, b: 4, c: 18 });
-  f = await follow('c', 45, 0, 9, 'tri-drag', 'x'); const tp = await ent('tribench');
+  f = await follow('c', 15, 0, 40, 'tri-drag', 'x', ['tribench', 'c', 40]); const tp = await ent('tribench');
   ok(tp.c >= 40, '三角形：小棒 c 从 18 一次拖到 ' + tp.c + '（以前最多拖到卡片右边 36）');
   ok(f.worst <= 10, '三角形：把手一直在鼠标下面（最多差 ' + f.worst.toFixed(1) + '）'); await cardOk('三角形松手以后');
 
   await openWith('areabench', { shape: 0, b: 10, h: 6, s: 2, step: 0 });
-  f = await follow('h', 0, -40, 7, 'area-drag', 'y'); const ap = await ent('areabench');
+  f = await follow('h', 0, -15, 40, 'area-drag', 'y', ['areabench', 'h', 14]); const ap = await ent('areabench');
   ok(ap.h >= 14, '面积推导：高 6 一次拖到 ' + ap.h + '（以前最多 10，要松手再拖）');
-  ok(f.worst <= 12 && f.grew, '面积推导：把手一直在鼠标下面（最多差 ' + f.worst.toFixed(1) + '），卡片往上长');
+  ok(f.worst <= 12, '面积推导：把手一直在鼠标下面（最多差 ' + f.worst.toFixed(1) + '；2026-12-05 起过档时图缩一档，卡片不再往上长）');
   ok(/格子画小了/.test(await text()), '面积推导：松手换小一号的格子'); await cardOk('面积推导松手以后');
   await openWith('areabench', { shape: 3, P: 28, w: 4, tried: '' });
   f = await follow('w', 30, 0, 5, null, 'y'); const fp = await ent('areabench');
@@ -130,7 +131,7 @@ const ok = (c, m) => { if (c) { pass++; console.log('  ok   ' + m); } else { fai
     if (id === 'g2-combo-multiply-core') await shot('young-areamodel');
   }
   await open('g2-combo-multiply-core');
-  ok(!(await p.locator('.card svg.bdy [data-grip="vnew"]').count()), '2 年级 1 × 1 的小长方形：不放“切一刀”的剪刀（放不开）');
+  ok(await p.locator('.card svg.bdy [data-grip="vnew"]').count() === 1, '2 年级 1 × 1 的小长方形：格子画大，剪刀放在右上外面（2026-12-05 起；以前不放）');
   await open('g1-rect-perimeter-core');
   ok(await p.locator('.card svg.bdy [data-grip="vnew"]').count() === 1, '1 年级 6 × 4 的长方形：剪刀挪开了照样有');
   const ty = await p.evaluate(() => Object.values(UI.S.scene.entities).find((x) => x.type === 'areamodel').props);

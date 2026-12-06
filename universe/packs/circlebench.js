@@ -8,7 +8,7 @@
  * 大数（2026-11-28，试验台增强 7 第二轮）：以前半径、高、距离最大 10。现在到 50（圆形花坛半径 20 米、水池直径 50 米、圆柱高 40 厘米这类题）。
  *   图按“最大的那个数”分三档缩放：10 以内 1 = 17 像素（和以前一样），20 以内 1 = 8.5 像素，再大 1 = 3.4 像素，图上写“数大了，图缩小画”。
  *   拖的时候用按下那一刻的比例（把手一直跟着鼠标），松手后才换档；1 = 3.4 像素时一步 2（一步至少 4 像素），10 以内半径还是 0.5 一步。
- *   一次拖动可以一直拖过档（2026-11-29，U.kit.big.frozen / grow）：拖大了卡片跟着长（往左、往上也长），右边的算式挪到图的右边；松手按新的档画，卡片回到 700 × 440。 */
+ *   一次拖动可以一直拖过档（2026-11-29，U.kit.big.frozen / grow）。2026-12-05 起过档时图以把手为中心缩一档（js/ui/stage-drag.js 的 rescale），把手还在鼠标下面，卡片不再长得很大，右边的算式一直在卡片里。 */
 (function (G) {
   'use strict';
   const U = G.U, Q = U.Q, K = U.kit;
@@ -116,6 +116,7 @@
         icon: () => K.circle(30, 24, 16, { fill: '#eef3fb', stroke: 'var(--ink)', w: 1.6 }) + K.line(30, 24, 46, 24, { w: 2, stroke: '#a12a1f' }) + '<path d="M30 24 L30 8 A16 16 0 0 1 46 24 Z" fill="#f5c26b" fill-opacity="0.8"/>',
         // 拖着把手（opt.drag）：按按下那一刻的比例画，画多大卡片就长多大（U.kit.big.grow）；不在拖总是 700 × 440
         size: (e, opt) => { const p0 = K.big.frozen(opt); if (!p0) return [W, 440]; return K.big.grow([W, 440], extent(model((e && e.props) || {}), model(p0).UN), 16); },
+        dragRescale: true,   // 拖过档时图以把手为中心缩一档（js/ui/stage-drag.js 的 rescale，2026-12-05）
         grips,
         compute: (c) => { const m = model(c.props); return { area: qv(m.area), c: qv(m.c), sector: qv(m.sector), arc: qv(m.arc), vol: qv(m.vol), rel: num(m.rel), ins: num(m.ins), r: qv(m.r) }; },
         badge: () => '',

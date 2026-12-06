@@ -4783,10 +4783,11 @@ console.log('小尾巴 T1（2026-11-29）：拖过档、天平不过横梁、低
     const s = B.items({ x: 100, y: 150 }, 1, 12, false); eq([s.ws, !!s.small], [17, false]);
     eq(!!B.items({ x: 100, y: 150 }, 6, 30, false).small, true);
   });
-  t('低年级（c.young）：面积模型长、宽的把手离开长方形；小长方形不放剪刀，大的剪刀挪开；1 × 1 也隔得开；高年级不变', () => {
+  t('低年级（c.young）：面积模型长、宽的把手离开长方形；小长方形剪刀放在右上外面（2026-12-05），大的剪刀挪开；1 × 1 也隔得开；高年级不变', () => {
     const y = C('areamodel', { mode: 0, w: 1, h: 1, vcuts: '', hcuts: '' }, { young: true }), gs = U.types.areamodel.grips(y);
-    eq(gs.map((g) => g.id), ['w', 'h']);
+    eq(gs.map((g) => g.id), ['w', 'h', 'vnew', 'hnew']);
     const [w, h] = gs; truthy(Math.abs(w.x - h.x) >= 44 && Math.abs(w.y - h.y) >= 44, JSON.stringify([w.x, w.y, h.x, h.y]));
+    for (let i = 0; i < gs.length; i++) for (let j = 0; j < i; j++) truthy(Math.hypot(gs[i].x - gs[j].x, gs[i].y - gs[j].y) >= 44, '1 × 1：' + gs[i].id + ' 和 ' + gs[j].id + ' 挤在一起');
     eq(U.types.areamodel.grips(C('areamodel', { mode: 0, w: 1, h: 1, vcuts: '', hcuts: '' })).map((g) => g.id), ['w', 'h', 'vnew', 'hnew']);
     const gb = U.types.areamodel.grips(C('areamodel', { mode: 0, w: 6, h: 4, vcuts: '', hcuts: '' }, { young: true }));
     eq(gb.map((g) => g.id), ['w', 'h', 'vnew', 'hnew']);
@@ -4901,6 +4902,44 @@ console.log('联动组小尾巴（2026-11-29，docs/essence-forms.md 第九节�
     // 画不了就说原因
     truthy(/线段图最多画 6 组/.test(F.adapterOf('lineq', 'tapebench').can({ k: 7, a: 1, b: 1, c: 0, d: 14, x0: 1 })));
     truthy(/天平最多 6 个袋子/.test(F.adapterOf('lineq', 'balancebench').can({ k: 2, a: 4, b: 1, c: 0, d: 18, x0: 1 })));
+  });
+}
+console.log('收尾 G2（2026-12-05）：拖过档时图缩一档（卡片不变得很大）、低年级小长方形也有剪刀');
+{
+  const defP = (type) => { const o = {}; for (const [k, v] of Object.entries(U.types[type].props)) o[k] = v.default; return o; };
+  const C = (type, props, extra) => { const p = Object.assign(defP(type), props); return Object.assign({ ent: { props: p }, props: p, d: {}, out: {}, w: 700, h: 400 }, extra || {}); };
+  t('拖过档缩一档：按现在的值重新冻结比例尺，卡片回到平时大小（不超过 CARD_MAX）；按按下时的比例尺画会超出', () => {
+    const M = U.kit.big.CARD_MAX;
+    for (const [type, p0, p1] of [['circlebench', { mode: 0, r: 3 }, { mode: 0, r: 30 }], ['circlebench', { mode: 2, r: 3, h: 3 }, { mode: 2, r: 3, h: 40 }], ['tribench', { mode: 0, a: 3, b: 4, c: 18 }, { mode: 0, a: 3, b: 4, c: 50 }],
+      ['areabench', { shape: 0, b: 10, h: 6 }, { shape: 0, b: 10, h: 30 }], ['areamodel', { mode: 0, w: 13, h: 7 }, { mode: 0, w: 60, h: 40 }]]) {
+      const P0 = Object.assign(defP(type), p0), P1 = Object.assign(defP(type), p1), e = { props: P1 }, S = U.types[type].size;
+      const base = S(e), old = S(e, { drag: { p0: P0 } }), re = S(e, { drag: { p0: P1 } });
+      truthy(old[0] > base[0] || old[1] > base[1], type + ' ' + JSON.stringify(p1) + '：按按下时的比例尺画会比平时大 ' + old.slice(0, 2));
+      truthy(re[0] <= base[0] && re[1] <= base[1] && re[0] <= M[0] && re[1] <= M[1], type + ' ' + JSON.stringify(p1) + '：重新冻结后 ' + re.slice(0, 2) + '，平时 ' + base.slice(0, 2));
+    }
+  });
+  t('低年级面积模型：1 × 1、4 × 2、2 × 3 的小长方形格子画大、有两把剪刀（在右上外面），把手两两隔开 44；拖剪刀切得对', () => {
+    const A = U.types.areamodel;
+    for (const [w, h] of [[1, 1], [4, 2], [2, 3], [6, 4], [10, 10]]) {
+      const c = C('areamodel', { mode: 0, w, h, vcuts: '', hcuts: '' }, { young: true }), gs = A.grips(c);
+      eq(gs.map((g) => g.id), ['w', 'h', 'vnew', 'hnew'], w + ' × ' + h);
+      for (let i = 0; i < gs.length; i++) for (let j = 0; j < i; j++) truthy(Math.hypot(gs[i].x - gs[j].x, gs[i].y - gs[j].y) >= 44, w + ' × ' + h + '：' + gs[i].id + ' 和 ' + gs[j].id + ' 挤在一起');
+      const wg = gs[0], cell = (wg.x - 46) / w;
+      truthy(cell >= 17 && cell <= 44 && w * cell <= 176, w + ' × ' + h + ' 一格 ' + cell);
+      if (Math.max(w, h) <= 4) eq(cell, 44, w + ' × ' + h + ' 一格 44');
+      const sz = A.size({ props: c.props }); truthy(sz[0] >= 46 + w * cell + 44 + 22 && sz[1] >= 44 + h * cell + 60, '卡片放得下：' + sz);
+      const vn = gs[2], hn = gs[3];
+      if (w >= 2) eq(vn.drag(c, { x: 46 + Math.floor(w / 2) * cell + 3, y: 44 + 10 }).vcuts, String(Math.floor(w / 2)), w + ' × ' + h + ' 竖着切');
+      if (h >= 2) eq(hn.drag(c, { x: 46 + 10, y: 44 + Math.floor(h / 2) * cell - 3 }).hcuts, String(Math.floor(h / 2)), w + ' × ' + h + ' 横着切');
+      if (w === 1) eq(vn.drag(c, { x: 46 + 20, y: 50 }).vcuts, '', '1 × 1：长只有 1，切不开');
+    }
+    // 切了以后：4 × 2 竖切在 2、横切在 1，四块 2 × 1，面积 8；新出来的刀的把手和剪刀、长宽的把手也隔开
+    const c2 = C('areamodel', { mode: 0, w: 4, h: 2, vcuts: '2', hcuts: '1' }, { young: true }), g2 = A.grips(c2), D = A.compute(c2);
+    eq([U.Q.show(D.parts.data), U.Q.show(D.area.data)], ['4', '8']);
+    for (let i = 0; i < g2.length; i++) for (let j = 0; j < i; j++) truthy(Math.hypot(g2[i].x - g2[j].x, g2[i].y - g2[j].y) >= 44, '4 × 2 切过：' + g2[i].id + ' 和 ' + g2[j].id + ' 挤在一起');
+    // 高年级不变（一格 17，剪刀在左上角）
+    const hi = A.grips(C('areamodel', { mode: 0, w: 4, h: 2, vcuts: '', hcuts: '' }));
+    eq(hi.map((g) => [g.id, g.x, g.y]), [['w', 46 + 68, 44 + 17], ['h', 46 + 34, 44 + 34], ['vnew', 46, 26], ['hnew', 28, 44]]);
   });
 }
 console.log('\n' + pass + ' 通过，' + fail + ' 失败');

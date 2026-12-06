@@ -52,7 +52,7 @@
     c.masked = !!(d.guess && !d.guess.answered(c.props));   // 先猜后看：还没填猜测，被 guess.ports 遮住的读数在界面上不显示（内核里值照常流动）
     // 正在拖这张卡片上的把手：告诉器材拖的是哪个把手、鼠标在哪、按下时的属性，器材可以画出“这一下会带来什么”（比如天平两边一起动）
     const gd = SG.drag && SG.drag.kind === 'grip' && SG.drag.id === e.id && SG.drag.moved && SG.drag.q ? SG.drag : null;
-    c.drag = gd ? { grip: gd.grip, x: gd.q.x, y: gd.q.y, p0: gd.p0 } : null;
+    c.drag = gd ? { grip: gd.grip, x: gd.q.x, y: gd.q.y, p0: gd.fz || gd.p0 } : null;   // p0：比例尺冻结在哪（拖着图太大时 gripMove 重新冻结成 gd.fz）
     c.flash = gd ? null : SG.flashOf(e);   // 联动组里别的台刚做了一步：这一台把刚变的部分闪一下（见 flashOf）
     let body = '', badge = '';
     try { body = SG.isWsDef(e.type) ? SG.wsBody(e, g.w, cH) : fitBody(d.draw(c), g.w) + gripsSvg(d, c); } catch (x) { body = K.text(g.w / 2, cH / 2, '画不出来', { fill: 'var(--bad)' }); }

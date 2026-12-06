@@ -105,6 +105,7 @@
         icon: () => '<polygon points="10,40 54,40 22,10" fill="#eef3fb" stroke="var(--ink)" stroke-width="1.6"/>' + K.line(10, 46, 54, 46, { w: 2, stroke: COL[0] }),
         // 拖着小棒（opt.drag）：按按下那一刻的比例，最长的那根画到哪卡片就长到哪（右边写着长度）；不在拖总是 680 × 400
         size: (e, opt) => { const p0 = K.big.frozen(opt), m = model((e && e.props) || {}); if (!p0 || m.mode !== 0) return [W, 400]; return K.big.grow([W, 400], { x0: SX, y0: SY[0], x1: SX + m.o[2] * suOf(p0) + 40, y1: SY[2] }, 16); },
+        dragRescale: true,   // 拖过档时图以把手为中心缩一档（js/ui/stage-drag.js 的 rescale，2026-12-05）
         grips,
         compute: (c) => {
           const m = model(c.props);
