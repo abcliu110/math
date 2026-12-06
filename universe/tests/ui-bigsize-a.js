@@ -110,7 +110,7 @@ const ok = (c, m) => { if (c) { pass++; console.log('  ok   ' + m); } else { fai
   await p.evaluate(() => { UI.S.view.z = 0.8; UI.Stage.render(); }); await p.waitForTimeout(150);
   const g0 = await gripAt('w'); await p.mouse.move(g0.x, g0.y); await p.mouse.down();
   let worst = 0;
-  for (let i = 1; i <= 6; i++) { const mx = g0.x + i * 50; await p.mouse.move(mx, g0.y, { steps: 4 }); await p.waitForTimeout(60); const g = await gripAt('w'); worst = Math.max(worst, Math.abs(g.x - mx)); }
+  for (let i = 1; i <= 6; i++) { const mx = g0.x + i * 50; await p.mouse.move(mx, g0.y, { steps: 4 }); await p.waitForTimeout(60); const g = await gripAt('w'), held = await p.evaluate(() => { const d = UI.StageCtx.drag; return !!(d && d.over > 1); }); if (!held) worst = Math.max(worst, Math.abs(g.x - mx)); }   // 卡片顶到台面边、界面让把手停下等台面缩的帧不量（2026-12-06 H2）
   ok(worst <= 8, '拖着的时候把手一直在鼠标下面（最多差 ' + worst.toFixed(1) + ' 像素）');
   await shot('area-drag');
   await p.mouse.up(); await p.waitForTimeout(250);

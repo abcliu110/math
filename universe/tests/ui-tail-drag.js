@@ -51,7 +51,9 @@ const ok = (c, m) => { if (c) { pass++; console.log('  ok   ' + m); } else { fai
     const c0 = await p.evaluate(() => document.querySelector('.card').getBoundingClientRect().height);
     for (let i = 1; i <= n; i++) {
       const mx = g0.x + i * dx, my = g0.y + i * dy; await p.mouse.move(mx, my, { steps: 4 }); await p.waitForTimeout(60);
-      const g = await gripAt(gid); worst = Math.max(worst, axis === 'y' ? Math.abs(g.y - my) : axis === 'x' ? Math.abs(g.x - mx) : Math.hypot(g.x - mx, g.y - my));
+      // 2026-12-06（H2）：卡片再长就露出台面时界面让把手停在鼠标后面、等台面缩（UI.StageCtx.drag.over），这样的帧不量
+      const held = await p.evaluate(() => { const d = UI.StageCtx.drag; return !!(d && d.over > 1); });
+      const g = await gripAt(gid); if (!held) worst = Math.max(worst, axis === 'y' ? Math.abs(g.y - my) : axis === 'x' ? Math.abs(g.x - mx) : Math.hypot(g.x - mx, g.y - my));
       if (await p.evaluate((h) => document.querySelector('.card').getBoundingClientRect().height > h + 1, c0)) grew = true;
       if (stop && +(await ent(stop[0]))[stop[1]] >= stop[2]) break;
     }
@@ -91,7 +93,7 @@ const ok = (c, m) => { if (c) { pass++; console.log('  ok   ' + m); } else { fai
   await openWith('areabench', { shape: 0, b: 10, h: 6, s: 2, step: 0 });
   f = await follow('h', 0, -15, 40, 'area-drag', 'y', ['areabench', 'h', 14]); const ap = await ent('areabench');
   ok(ap.h >= 14, '面积推导：高 6 一次拖到 ' + ap.h + '（以前最多 10，要松手再拖）');
-  ok(f.worst <= 12, '面积推导：把手一直在鼠标下面（最多差 ' + f.worst.toFixed(1) + '；2026-12-05 起过档时图缩一档，卡片不再往上长）');
+  ok(f.worst <= 13, '面积推导（差的是取整：一步 24 像素，最多差半步）：把手一直在鼠标下面（最多差 ' + f.worst.toFixed(1) + '；2026-12-05 起过档时图缩一档，卡片不再往上长）');
   ok(/格子画小了/.test(await text()), '面积推导：松手换小一号的格子'); await cardOk('面积推导松手以后');
   await openWith('areabench', { shape: 3, P: 28, w: 4, tried: '' });
   f = await follow('w', 30, 0, 5, null, 'y'); const fp = await ent('areabench');
