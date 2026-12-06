@@ -96,4 +96,50 @@ module.exports = {
     if (h.props(e).a !== 1 || h.props(e).d !== 7) throw new Error('式子没跟着 ÷ 2');
     h.set(e, 'pick', '1');
   },
+  // 括号的再多几种写法（problems/zz-bracket3.js，2026-12-06，H3）：括号外面的 x、右边括号外面的数、右边括号里的减号、括号前面是负数、括号里 −x
+  'ef3-brk-outx'(h) {
+    const e = h.role('e'), t = h.role('t'), n = h.role('n');
+    if (h.props(t).fo !== 1 || h.props(n).qf !== 1 || h.props(e).f !== 1) throw new Error('开场没摆成 2(x + 3) + x');
+    h.set(t, 'kq', 1); h.set(t, 'ka', 3); h.set(t, 'ea', 6); h.set(t, 'fo', 0); h.act({ t: 'settle' });   // 线段图：打开括号（外面那段 x 合进来）
+    if (h.props(e).k !== 1 || h.props(e).a !== 3 || h.props(e).b !== 6 || h.props(n).qa !== 3) throw new Error('式子、数轴没跟着去括号');
+    h.set(e, 'b', 0); h.set(e, 'd', 9); h.act({ t: 'settle' });   // 式子：两边都减 6
+    h.set(n, 'qa', 1); h.set(n, 'qd', 3); h.act({ t: 'settle' });   // 数轴：两边 ÷ 3
+    h.set(e, 'pick', '1');
+  },
+  'ef3-brk-rout'(h) {
+    const e = h.role('e'), t = h.role('t'), n = h.role('n');
+    if (h.props(t).ho !== 4 || h.props(n).qh !== 4 || h.props(e).h !== 4 || h.props(e).d !== -1) throw new Error('开场没摆成 3(x − 1) + 4');
+    h.set(e, 'm', 1); h.set(e, 'h', 0); h.set(e, 'c', 3); h.set(e, 'd', 1); h.act({ t: 'settle' });   // 式子：右边去括号，−3 和 4 合起来
+    if (h.props(t).kr !== 1 || h.props(t).kb !== 3 || h.props(t).eb !== 1 || h.props(n).qd !== 1) throw new Error('线段图、数轴没跟着去括号');
+    h.set(t, 'ka', 0); h.set(t, 'kb', 1); h.act({ t: 'settle' });   // 线段图：两条都剪掉两段 x
+    h.set(n, 'qb', 4); h.set(n, 'qd', 0); h.act({ t: 'settle' });   // 数轴：两边都少跳 1
+    h.set(e, 'pick', '1');
+  },
+  'ef3-brk-rminus'(h) {
+    const e = h.role('e'), t = h.role('t'), n = h.role('n');
+    h.set(n, 'qm', 1); h.set(n, 'qc', 2); h.set(n, 'qd', -2); h.act({ t: 'settle' });   // 数轴：打开右边的括号
+    if (h.props(e).m !== 1 || h.props(e).c !== 2 || h.props(e).d !== -2 || h.props(t).eb !== -2) throw new Error('式子、线段图没跟着去括号');
+    h.set(t, 'eb', 0); h.set(t, 'ea', 6); h.act({ t: 'settle' });   // 线段图：两条都接上 2
+    h.set(e, 'a', 0); h.set(e, 'c', 1); h.act({ t: 'settle' });   // 式子：两边都减 x
+    h.set(e, 'pick', '1');
+  },
+  'ef3-brk-negk'(h) {
+    const e = h.role('e'), t = h.role('t'), n = h.role('n');
+    if (h.props(t).kq !== -2 || h.props(n).qk !== -2 || h.props(e).k !== -2) throw new Error('开场没摆成 15 − 2(x − 1)');
+    h.set(t, 'kq', 1); h.set(t, 'ka', 0); h.set(t, 'xa', 2); h.set(t, 'ea', 17); h.set(t, 'eo', 0); h.act({ t: 'settle' });   // 线段图：打开括号，17 − 2x
+    if (h.props(e).k !== 1 || h.props(e).a !== -2 || h.props(e).b !== 17 || h.props(n).qa !== -2) throw new Error('式子、数轴没跟着去括号');
+    h.set(n, 'qa', 0); h.set(n, 'qc', 2); h.act({ t: 'settle' });   // 数轴：两边都多跳 2 下 x
+    h.set(e, 'b', 12); h.set(e, 'd', 0); h.act({ t: 'settle' });   // 式子：两边都减 5
+    h.set(t, 'ea', 6); h.set(t, 'kb', 1); h.act({ t: 'settle' });   // 线段图：两条都平分成 2 份
+    h.set(e, 'pick', '1');
+  },
+  'ef3-brk-negx'(h) {
+    const e = h.role('e'), t = h.role('t'), n = h.role('n');
+    h.set(e, 'k', 1); h.set(e, 'a', -3); h.set(e, 'b', 15); h.act({ t: 'settle' });   // 式子：去括号 15 − 3x
+    if (h.props(t).kq !== 1 || h.props(t).xa !== 3 || h.props(t).ea !== 15 || h.props(n).qa !== -3) throw new Error('线段图、数轴没跟着去括号');
+    h.set(t, 'xa', 0); h.set(t, 'kb', 4); h.act({ t: 'settle' });   // 线段图：两条都接上 3 段 x
+    h.set(n, 'qb', 12); h.set(n, 'qd', 0); h.act({ t: 'settle' });   // 数轴：两边都少跳 3
+    h.set(e, 'b', 3); h.set(e, 'c', 1); h.act({ t: 'settle' });   // 式子：两边 ÷ 4
+    h.set(e, 'pick', '1');
+  },
 };

@@ -5306,5 +5306,95 @@ console.log('补“没做到”H4（2026-12-06）：斐波那契式、打包器�
     } finally { delete ctx.localStorage; }
   });
 }
+console.log('括号的再多几种写法（2026-12-06，H3，docs/essence-forms.md 第十一节）：括号外面的 x、右边括号外面的数、右边减号、括号前面是负数、5 − x；往回跳的弧错开高度');
+{
+  const LF = U.Forms.FORMS.lineq, F = U.Forms, LQ = F.LQ;
+  const one = (type, props) => { const s = W.blank(), id = W.add(s, type, 0, 0, props), D = W.evaluate(s), e = s.entities[id], d = U.types[type], sz = d.size(e);
+    const c = { ent: e, props: D[id].props || e.props, d: D[id], out: D[id].out, state: e.state, w: sz[0], h: sz[1] - 28, t: 0, n: 0, scene: s, kids: () => [] };
+    return { svg: d.draw(c), grips: d.grips ? d.grips(c) : [], c }; };
+  const picks = (svg) => [...svg.matchAll(/data-pick-set="([^"]+)"[^>]*><title>([^<]*)/g)].map((m) => ({ tip: m[2], patch: JSON.parse(decodeURIComponent(m[1])) }));
+  const pk = (svg, re) => { const x = picks(svg).find((q) => re.test(q.tip)); if (!x) throw new Error('找不到按钮 ' + re); return x.patch; };
+  const lab = (s0, o) => LF.label(LF.diff(s0, Object.assign({}, s0, o)));
+  const OUTX = { k: 2, a: 1, b: 3, f: 1, c: 0, d: 15, x0: 3 }, ROUT = { a: 2, b: 5, m: 3, c: 1, d: -1, h: 4, x0: 4 }, RMIN = { a: 1, b: 4, m: 2, c: 1, d: -1, x0: 6 };
+  const NEGK = { k: -2, a: 1, b: -1, e: 15, c: 0, d: 5, x0: 6 }, NEGX = { k: 3, a: -1, b: 5, c: 1, d: 3, x0: 3 };
+  const P = (type, st) => Object.assign(U.defaultProps(U.types[type]), F.adapterOf('lineq', type).fromState(st, {}, null));
+  t('lineq 新写法的式子和步子：括号外面的 x、右边括号外面的数、右边减号、括号前面是负数、5 − x；去括号漏乘照旧认出来（两种漏法）', () => {
+    eq(LQ.text(OUTX), '2(x + 3) + x = 15'); eq(LQ.flat(OUTX), [3, 6, 0, 15]); eq(LF.check(OUTX), null);
+    eq(lab(OUTX, { k: 1, f: 0, a: 3, b: 6 }), '去括号：2 乘括号里的每一项，再和 x 合起来'); eq(lab(OUTX, { k: 1, f: 0, a: 3, b: 3 }), '去括号只乘了 x，漏乘 3');
+    eq(lab(OUTX, { f: 2 }), '只在左边加 x'); eq(LF.check(Object.assign({}, OUTX, { k: 1 })), '没有括号时，左边的 x 要合起来');
+    eq(LQ.text(ROUT), '2x + 5 = 3(x − 1) + 4'); truthy(LQ.balanced(ROUT));
+    eq(lab(ROUT, { m: 1, h: 0, c: 3, d: 1 }), '右边去括号：3 乘括号里的每一项，再和 4 合起来'); eq(lab(ROUT, { m: 1, h: 0, c: 3, d: 3 }), '右边去括号只乘了 x，漏乘 −1');
+    eq(lab(ROUT, { b: 1, h: 0 }), '两边同时减 4'); eq(lab(ROUT, { h: 3 }), '只在右边减 1'); truthy(/括号还没打开/.test(LF.diff(ROUT, Object.assign({}, ROUT, { d: -2 })).why));
+    eq(LQ.text(RMIN), 'x + 4 = 2(x − 1)'); eq(lab(RMIN, { m: 1, c: 2, d: -2 }), '右边去括号：2 乘括号里的每一项'); eq(LQ.text({ a: 1, b: 4, c: 2, d: -2, x0: 6 }), 'x + 4 = 2x − 2');
+    eq(LQ.text(NEGK), '15 − 2(x − 1) = 5'); truthy(LQ.balanced(NEGK)); eq(LQ.flat(NEGK), [-2, 17, 0, 5]);
+    eq(lab(NEGK, { k: 1, e: 0, a: -2, b: 17 }), '去括号：−2 乘括号里的每一项，再和 15 合起来'); eq(lab(NEGK, { k: 1, e: 0, a: -2, b: 14 }), '去括号只乘了 x，漏乘 −1');
+    eq(LQ.text({ k: -1, a: 1, b: 3, e: 9, c: 0, d: 2, x0: 4 }), '9 − (x + 3) = 2'); eq(LQ.text({ k: -2, a: 1, b: 3, c: 0, d: 2, x0: 4 }), '−2(x + 3) ≠ 2');
+    eq(LQ.text(NEGX), '3(5 − x) = x + 3'); eq(LQ.text({ a: -3, b: 15, c: 1, d: 3, x0: 3 }), '15 − 3x = x + 3');
+    eq(lab(NEGX, { k: 1, a: -3, b: 15 }), '去括号：3 乘括号里的每一项'); eq(lab(NEGX, { k: 1, a: -1, b: 15 }), '去括号只乘了 5，漏乘 −x'); eq(LF.rule(LF.diff(NEGX, Object.assign({}, NEGX, { k: 1, a: -1, b: 15 }))), 'balance.lone');
+    const pl = { a: -3, b: 15, c: 1, d: 3, x0: 3 }; eq(lab(pl, { a: 0, c: 4 }), '两边同时加 3x');
+    eq(LQ.solved({ a: 0, b: 6, c: 1, d: 0, x0: 6 }), 6);
+  });
+  t('天平不认这些新写法：没写 wide 的适配器如实不进组、说是哪一种（天平怎么画不改）；式子台、线段图、数轴认', () => {
+    const B = F.adapterOf('lineq', 'balancebench');
+    truthy(!B.wide && F.adapterOf('lineq', 'eqstepbench').wide && F.adapterOf('lineq', 'tapebench').wide && F.adapterOf('lineq', 'numlinebench').wide);
+    eq(F.canOf('lineq', B, OUTX), '这种写法（括号外面还有 x）这一台还摆不出来');
+    truthy(/右边括号外面还有一个数/.test(F.canOf('lineq', B, ROUT))); truthy(/右边有“减几”/.test(F.canOf('lineq', B, RMIN)));
+    truthy(/括号前面是减号/.test(F.canOf('lineq', B, NEGK))); truthy(/x 前面是减号/.test(F.canOf('lineq', B, NEGX)));
+    eq(F.canOf('lineq', B, { k: 2, a: 1, b: 3, e: 1, c: 0, d: 15, x0: 4 }), null, '老写法天平照旧进组');
+    const s = W.blank(), ids = ['balancebench', 'eqstepbench'].map((ty, i) => W.add(s, ty, i * 700, 0, {}));
+    let msg = ''; try { F.join(s, 'lineq', ids, OUTX); } catch (e) { msg = e.message; } truthy(/括号外面还有 x/.test(msg), msg);
+    // 天平和式子连着时，式子做出天平画不出的一步：整步不做，说原因
+    const s2 = W.blank(), i2 = ['balancebench', 'eqstepbench'].map((ty, i) => W.add(s2, ty, i * 700, 0, {})); F.join(s2, 'lineq', i2, { a: 3, b: 0, c: 1, d: 6, x0: 3 });
+    W.act(s2, { t: 'set', id: i2[1], k: 'a', v: -1 }); const r = W.act(s2, { t: 'settle' }); truthy(!r.ok && /x 前面是减号/.test(r.why), r.why);
+    // 线段图、数轴画不出时说原因
+    const T = F.adapterOf('lineq', 'tapebench'), N = F.adapterOf('lineq', 'numlinebench');
+    truthy(/比 0 还短/.test(T.can({ k: -2, a: 1, b: -5, c: 0, d: 4, x0: 3 }))); truthy(/比 0 还短/.test(T.can({ a: -3, b: 5, c: 0, d: 0, x0: 3 })));
+    eq(T.can(NEGK), null); eq(T.can(NEGX), null); eq(N.can(NEGK), null); eq(N.can(NEGX), null);
+    truthy(/0 的左边/.test(N.can({ a: -1, b: -2, c: 1, d: 0, x0: 1 })));
+  });
+  t('式子台：新写法的项都能点；−2 乘进去、只乘 5（漏乘 −x）、两边都加 2x、括号外面的 x 和右边外面的 4', () => {
+    const r = one('eqstepbench', Object.assign({}, NEGK, { sel: 'Lk' })); truthy(r.svg.includes('>15<') && r.svg.includes('2(x − 1)'));
+    const ex = pk(r.svg, /^−2 乘括号里的每一项/); eq([ex.k, ex.a, ex.b, ex.e], [1, -2, 17, 0]);
+    const r1 = one('eqstepbench', Object.assign({}, r.c.props, ex, { sel: 'Lx' })); const add2 = pk(r1.svg, /^两边同时加上同一个/); eq([add2.a, add2.c], [0, 2]);
+    const r2 = one('eqstepbench', Object.assign({}, NEGX, { sel: 'Lk' })); const bad = pk(r2.svg, /^只把 5 乘了 3/); eq([bad.a, bad.b, bad.k], [-1, 15, 1]);
+    eq(one('eqstepbench', Object.assign({}, r2.c.props, bad, { sel: '' })).c.ent.props.a, -1);
+    const r3 = one('eqstepbench', Object.assign({}, ROUT, { sel: 'Rh' })); const s4 = pk(r3.svg, /^两边同时减去同一个/); eq([s4.h, s4.b], [0, 1]);
+    const r4 = one('eqstepbench', Object.assign({}, OUTX, { sel: 'Lf' })); truthy(/还有括号|另一边不够减/.test(r4.svg)); eq(pk(r4.svg, /^只动一边/).f, 0);
+    const r5 = one('eqstepbench', Object.assign({}, RMIN, { sel: 'Rk' })); eq(pk(r5.svg, /^2 乘括号里的每一项/).d, -2);
+  });
+  t('线段图：括号外面的 x、下面几组后面的一截、剪掉几组（15 − 2(x − 1)）、5 − x；按钮改写成剪掉几段 x（xa）', () => {
+    const a = one('tapebench', P('tapebench', OUTX)); truthy(a.svg.includes('data-fx="1"')); eq(pk(a.svg, /^去括号：2 组/), { kq: 1, ka: 3, ea: 6, eo: 0, fo: 0 });
+    const b = one('tapebench', P('tapebench', ROUT)); truthy(b.svg.includes('data-tail="1"') && b.svg.includes('data-bracket="R3"')); eq(pk(b.svg, /^两条右端各剪掉 4/), { ho: 0, ea: 1 });
+    const c = one('tapebench', P('tapebench', NEGK)); truthy(c.svg.includes('data-minus="g"') && c.svg.includes('−(x − 1)')); eq(pk(c.svg, /^去括号：剪掉的 2 组拆开/), { kq: 1, ka: 0, ea: 17, eo: 0, xa: 2 });
+    const tp = P('tapebench', { a: -2, b: 17, c: 0, d: 5, x0: 6 }); eq([tp.ka, tp.xa], [0, 2]); eq(F.adapterOf('lineq', 'tapebench').toState(tp).a, -2);
+    const d = one('tapebench', tp); truthy(d.svg.includes('data-minus="x"')); eq(pk(d.svg, /^两条右端各接上 2 段 x/), { ka: 0, kb: 2, xa: 0 }); eq(d.grips.length, 0);
+    const e = one('tapebench', P('tapebench', NEGX)); truthy(e.svg.includes('5 − x')); eq(pk(e.svg, /^去括号：3 组/), { kq: 1, ka: 0, ea: 15, eo: 0, xa: 3 });
+  });
+  t('数轴：新写法的路（往回跳几组、5 − x 每组先跳 5 再退 x）；g 只在不跳到 0 左边的范围里；往回跳的弧比往前跳的弧高（错开）', () => {
+    const NB = U.NumLineBench;
+    eq(NB.route(-2, 1, -1, 0, 15, 6).map((j) => j.v1), [15, 10, 5]); eq(NB.gSpan(NEGK, 10), [0, 8]); eq(NB.gSpan(NEGX, 10), [0, 5]); eq(NB.gSpan(ROUT, 10), [1, 10]);
+    const pn = P('numlinebench', NEGX); eq(NB.eqModel(Object.assign({}, pn, { g: 9 })).g, 5, 'g 拖到 9 也停在 5');
+    eq(NB.eqModel(Object.assign({}, P('numlinebench', NEGK), { g: 6 })).L, 5); eq(NB.eqModel(Object.assign({}, P('numlinebench', ROUT), { g: 4 })).R, 13);
+    eq(pk(one('numlinebench', P('numlinebench', ROUT)).svg, /^两边同时减 4：右边后面/), { qh: 0, qb: 1 });
+    eq(pk(one('numlinebench', P('numlinebench', NEGK)).svg, /^去括号：往回跳的 2 组拆开/), { qk: 1, qa: -2, qb: 17, qe: 0 });
+    eq(pk(one('numlinebench', P('numlinebench', { a: -2, b: 17, c: 0, d: 5, x0: 6 })).svg, /^两边同时加 2x/), { qa: 0, qc: 2 });
+    eq(pk(one('numlinebench', P('numlinebench', OUTX)).svg, /^去括号：先跳完/), { qk: 1, qa: 3, qb: 6, qe: 0, qf: 0 });
+    // 错开高度：上面一条（y = 134）往回跳的弧的顶点比每一条往前跳的弧都高，字也高出一截
+    for (const st of [{ k: 2, a: 1, b: -3, c: 0, d: 8, x0: 7 }, NEGX, NEGK]) {
+      const svg = one('numlinebench', Object.assign({}, P('numlinebench', st), { g: st.x0 })).svg;
+      const arcs = [...svg.matchAll(/(<g data-back="1">)?<path d="M[\d.]+ (\d+(?:\.\d+)?) Q[\d.]+ (-?[\d.]+) /g)].filter((m) => +m[2] === 130).map((m) => ({ back: !!m[1], top: 130 + (+m[3] - 130) / 2 }));
+      const bk = arcs.filter((a) => a.back), fw = arcs.filter((a) => !a.back);
+      truthy(bk.length && fw.length, JSON.stringify(st)); truthy(Math.max(...bk.map((a) => a.top)) < Math.min(...fw.map((a) => a.top)) - 8, JSON.stringify(st) + ' 往回跳的弧不够高 ' + JSON.stringify(arcs));
+    }
+  });
+  t('五道新题（problems/zz-bracket3.js）：三种样子（没有天平，题目开头说为什么）；建好以后各台一致', () => {
+    for (const id of ['ef3-brk-outx', 'ef3-brk-rout', 'ef3-brk-rminus', 'ef3-brk-negk', 'ef3-brk-negx']) {
+      const Pr = U.problems.find((x) => x.id === id); truthy(Pr, id); const s = Pr.build(), g = s.groups[0];
+      eq(g.members.length, 3, id); truthy(/没有天平/.test(Pr.hook), id); truthy(!Object.values(s.entities).some((e) => e.type === 'balancebench'));
+      for (const mid of g.members) { const e = s.entities[mid], st = F.norm('lineq', F.adapterOf('lineq', e.type).toState(e.props, g.state)); truthy(LF.keys.every((k) => st[k] === F.norm('lineq', g.state)[k]), id + ' ' + e.type + ' ' + JSON.stringify(st)); }
+      truthy(LQ.balanced(g.state), id);
+    }
+  });
+}
 console.log('\n' + pass + ' 通过，' + fail + ' 失败');
 process.exit(fail ? 1 : 0);

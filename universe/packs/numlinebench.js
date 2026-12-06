@@ -115,27 +115,56 @@
   }
   // 括号（qk，2026-11-29，联动组 lineq 的 k）：左边是 k 组一样的“跳 a 下 x、再跳 b”，k(ax + b)。算范围、落点、差都按 A = k·a、B = k·b
   //   2026-12-05：e（左边几组后面再跳）、m（右边几组）；B 可以是负的（往回跳）
-  const lq = (p) => ({ a: p.qa, b: p.qb, c: p.qc, d: p.qd, k: Math.max(1, Math.round(+p.qk || 1)), e: Math.max(0, Math.round(+p.qe || 0)), m: Math.max(1, Math.round(+p.qm || 1)) });
+  //   2026-12-06（H3）：f（左边几组后面再跳几下 x，2(x + 3) + x）、h（右边几组后面再跳，3(x − 1) + 4）、k < 0（先跳外面的，再往回跳几组：15 − 2(x − 1)）、
+  //     a、c < 0（往回跳几下 x：5 − x、15 − 3x）、d < 0（右边往回跳）
+  const lq = (p) => ({ a: p.qa, b: p.qb, c: p.qc, d: p.qd, k: Math.max(-6, Math.min(6, Math.round(+p.qk || 1))) || 1, e: Math.max(0, Math.round(+p.qe || 0)), m: Math.max(1, Math.round(+p.qm || 1)), f: Math.max(0, Math.round(+p.qf || 0)), h: Math.max(0, Math.round(+p.qh || 0)) });
   const kk = (s) => s.k || 1, mm = (s) => s.m || 1;
+  // 一边跳的路：[{ v0, v1, tx, grp }]（grp：第几组，1 起；0 是不在括号里）。先往前跳、再往回跳：一组里先跳正的（x 或数），再跳负的；
+  //   n < 0 时先跳外面的 x、数，再往回跳 |n| 组，每组一下（写“−(x − 1)”）
+  function route(n, a, b, f, e, g) {
+    const out = [], side = U.Forms.LQ.side; let x = 0;
+    const jump = (d, tx, grp) => { out.push({ v0: x, v1: x + d, tx, grp }); x += d; };
+    const one = (grp) => {
+      for (let i = 0; i < a; i++) jump(g, 'x', grp);
+      if (b > 0) jump(b, '+' + b, grp);
+      if (b < 0) jump(b, '−' + -b, grp);
+      for (let i = 0; i < -a; i++) jump(-g, '−x', grp);
+    };
+    if (n > 0) for (let i = 0; i < n; i++) one(n > 1 ? i + 1 : 0);
+    for (let i = 0; i < f; i++) jump(g, 'x', 0);
+    if (e > 0) jump(e, '+' + e, 0);
+    for (let i = 0; i < -n; i++) jump(-(a * g + b), '−(' + side(a, b) + ')', i + 1);
+    return out;
+  }
+  const routeL = (s, g) => route(kk(s), s.a, s.b, s.f || 0, s.e || 0, g), routeR = (s, g) => route(mm(s), s.c, s.d, 0, s.h || 0, g);
+  const low = (rt) => rt.reduce((lo, j) => Math.min(lo, j.v1), 0), high = (rt) => rt.reduce((hi, j) => Math.max(hi, j.v1), 0);
+  // g 能取哪一段：两条路都不跳到 0 的左边（每一点都是 g 的一次式，所以是连着的一段）；一个都不行返回 null
+  function gSpan(s, G) {
+    let lo = null, hi = null;
+    for (let g = 0; g <= G; g++) if (low(routeL(s, g)) >= 0 && low(routeR(s, g)) >= 0) { if (lo === null) lo = g; hi = g; }
+    return lo === null ? null : [lo, hi];
+  }
   function eqRange(s) {
-    const A = kk(s) * s.a, B = kk(s) * s.b + (s.e || 0), C = mm(s) * s.c, D = mm(s) * s.d;
-    const G = A === C ? 10 : Math.min(20, Math.max(10, Math.ceil((B < 0 ? D - B : Math.max(B, D)) / Math.abs(A - C))));
-    return { G, to: Math.max(10, Math.max(A, C) * G + Math.max(B, D)) };
+    const A = kk(s) * s.a + (s.f || 0), B = kk(s) * s.b + (s.e || 0), C = mm(s) * s.c, D = mm(s) * s.d + (s.h || 0);
+    const G = A === C ? 10 : Math.min(20, Math.max(10, Math.ceil((B < 0 || D < 0 ? Math.abs(B) + Math.abs(D) : Math.max(B, D)) / Math.abs(A - C))));
+    const top = Math.max(high(routeL(s, 0)), high(routeL(s, G)), high(routeR(s, 0)), high(routeR(s, G)));   // 路上最远到哪（往回跳以前）
+    return { G, to: Math.max(10, Math.max(A, C) * G + Math.max(B, D), top) };
   }
   const linked = (p) => p.link !== false && p.link !== 0;
-  const gcd = (a, b) => (b ? gcd(b, a % b) : a);
+  const gcd = (a, b) => (b ? gcd(b, a % b) : Math.abs(a));
   const AY1 = 134, AY2 = 222, GY = 58;
   // r：定范围用的属性（拖落点时用按下那一刻的，数轴不跟着缩）
   function eqModel(p, r) {
-    // 往回跳（b < 0）时 g 至少要让第一组跳回来还不到 0 的左边（2026-12-05）：g ≥ −b / a
-    const s = lq(p), R0 = eqRange(lq(r || p)), u = (X1 - X0) / R0.to, gLo = s.b < 0 && s.a > 0 ? Math.min(R0.G, Math.ceil(-s.b / s.a)) : 0, g = clamp(Math.round(+p.g || 0), gLo, R0.G);
+    // 往回跳时 g 要让路不跳到 0 的左边（2026-12-05 是 g ≥ −b / a；2026-12-06 起按整条路算，往回跳几下 x 时 g 还有上限）
+    const s = lq(p), R0 = eqRange(lq(r || p)), u = (X1 - X0) / R0.to, sp = gSpan(s, R0.G) || [0, R0.G], g = clamp(Math.round(+p.g || 0), sp[0], sp[1]);
     // 试的数 g 的那一条：和下面数轴同一个比例；再跳的数大了（数轴很长），g 那一条短得拖不动（不到 GMIN 像素），就单独放大画（gs 是 g 那一条的比例）
     const gs = R0.to <= 200 || R0.G * u >= GMIN ? u : GMIN / R0.G;   // 到 200 以内和以前一样
-    return { s, G: R0.G, to: R0.to, u, X: (v) => X0 + v * u, inv: (x) => (x - X0) / u, gs, gX: (v) => X0 + v * gs, ginv: (x) => (x - X0) / gs, gBig: gs !== u, g, L: kk(s) * (s.a * g + s.b) + (s.e || 0), R: mm(s) * (s.c * g + s.d) };
+    return { s, G: R0.G, to: R0.to, u, X: (v) => X0 + v * u, inv: (x) => (x - X0) / u, gs, gX: (v) => X0 + v * gs, ginv: (x) => (x - X0) / gs, gBig: gs !== u, g, gLo: sp[0], gHi: sp[1],
+      L: kk(s) * (s.a * g + s.b) + (s.f || 0) * g + (s.e || 0), R: mm(s) * (s.c * g + s.d) + (s.h || 0) };
   }
   // 说一句：重合、差多少；a = c 时 g 是几都一样（两边一模一样，或者永远差 |b − d|）
   function eqSay(p) {
-    const m = eqModel(p), s = Object.assign({}, m.s, { a: kk(m.s) * m.s.a, b: kk(m.s) * m.s.b + (m.s.e || 0), c: mm(m.s) * m.s.c, d: mm(m.s) * m.s.d });
+    const m = eqModel(p), s = Object.assign({}, m.s, { a: kk(m.s) * m.s.a + (m.s.f || 0), b: kk(m.s) * m.s.b + (m.s.e || 0), c: mm(m.s) * m.s.c, d: mm(m.s) * m.s.d + (m.s.h || 0) });
     if (s.a === s.c && s.b === s.d) return { tx: '两边一模一样：g 是几，两个落点都重合', good: true, meet: true };
     if (s.a === s.c) return { tx: '两边每下跳得一样多，只差 ' + Math.abs(s.b - s.d) + '：g 是几都差这么多，落不到一起', good: false, meet: false };
     if (m.L === m.R) return { tx: '落在同一点：x = ' + m.g + ' 时两边一样', good: true, meet: true };
@@ -153,10 +182,11 @@
   const EQ_GRIPS = ['L', 'R', 'L0', 'R0'], START_UP = 8;
   // 两边 ÷ n（括号的样子，2026-12-05）：有括号的一边少几组（左边后面那一截也分），没括号的一边每一项都分；分不成整的返回 null
   function nlDiv(s, n) {
-    const o = {}, k = kk(s), m = mm(s), e = s.e || 0;
-    if (k > 1) { if (k % n || e % n) return null; if (k / n > 1) Object.assign(o, { qk: k / n, qe: e / n }); else Object.assign(o, { qk: 1, qe: 0, qb: s.b + e / n }); }
+    const o = {}, k = kk(s), m = mm(s), e = s.e || 0, f = s.f || 0, h = s.h || 0;
+    if (k > 1) { if (k % n || e % n || f % n) return null; if (k / n > 1) Object.assign(o, { qk: k / n, qe: e / n }, f ? { qf: f / n } : {}); else Object.assign(o, { qk: 1, qe: 0, qb: s.b + e / n }, f ? { qf: 0, qa: s.a + f / n } : {}); }
     else { if (s.a % n || s.b % n) return null; Object.assign(o, { qa: s.a / n, qb: s.b / n }); }
-    if (m > 1) { if (m % n) return null; o.qm = m / n; } else { if (s.c % n || s.d % n) return null; Object.assign(o, { qc: s.c / n, qd: s.d / n }); }
+    if (m > 1) { if (m % n || h % n) return null; if (m / n > 1) Object.assign(o, { qm: m / n }, h ? { qh: h / n } : {}); else Object.assign(o, { qm: 1 }, h ? { qh: 0, qd: s.d + h / n } : {}); }
+    else { if (s.c % n || s.d % n) return null; Object.assign(o, { qc: s.c / n, qd: s.d / n }); }
     return o;
   }
   const eqBtn = (x, y, w, label, patch, on, tip) => '<g' + (on ? ' data-pick-set="' + encodeURIComponent(JSON.stringify(patch)) + '" style="cursor:pointer"' : ' opacity="0.4"') + '><title>' + K.esc(tip) + '</title>' +
@@ -165,8 +195,9 @@
     const p = c.props, m = eqModel(p, c.drag ? c.drag.p0 : p), s = m.s, both = linked(p), say = eqSay(p);
     const dg = c.drag && EQ_GRIPS.includes(c.drag.grip) ? eqDrag(c.drag.p0, c.drag.grip, c.drag) : null, kq = kk(s);
     const { tick, lab } = eqTicks(m);
-    const side = U.Forms.LQ.side, mq = mm(s), grp = (n, a, b, e) => (n > 1 ? n + ' 组（' + side(a, b) + '）' + (e ? ' 再跳 ' + e : '') : side(a, b));
-    let h = K.text(20, 24, '两边各走：' + grp(kq, s.a, s.b, s.e) + ' 和 ' + grp(mq, s.c, s.d, 0) + '，每一下 x 跳 g 那么远', { size: 14, weight: 700, anchor: 'start' });
+    const side = U.Forms.LQ.side, mq = mm(s), more = (f, e) => (f ? ' 再跳 ' + f + ' 下 x' : '') + (e ? ' 再跳 ' + e : '');
+    const grp = (n, a, b, e, f) => (n > 1 ? n + ' 组（' + side(a, b) + '）' + more(f, e) : n < 0 ? (more(f, e).trim() || '不跳') + '，往回跳 ' + -n + ' 组（' + side(a, b) + '）' : side(a, b));
+    let h = K.text(20, 24, '两边各走：' + grp(kq, s.a, s.b, s.e, s.f) + ' 和 ' + grp(mq, s.c, s.d, s.h, 0) + '，每一下 x 跳 g 那么远', { size: 14, weight: 700, anchor: 'start' });
     // 试的数 g：和下面两条数轴用同一个比例
     h += K.line(m.gX(0), GY, m.gX(m.G), GY, { w: 4, stroke: '#c9d2df' }) + K.text(m.gX(m.G) + 8, GY + 4, '试的数 g：0 到 ' + m.G + (m.gBig ? '（这一条放大画）' : ''), { size: 11, anchor: 'start', fill: '#4a5568' });
     h += K.text(m.gX(m.g), GY - 14, 'g = ' + m.g, { size: 12, weight: 700, fill: 'var(--blue)' }) + (m.gBig ? '' : K.line(m.X(m.g), GY + 10, m.X(m.g), AY2, { w: 1, dash: '2 4', stroke: '#8a94a8' }));
@@ -175,24 +206,32 @@
       for (let v = 0; v <= m.to; v += tick) { const big = v % lab === 0; a += K.line(m.X(v), y - (big ? 6 : 4), m.X(v), y + (big ? 6 : 4), { w: v === 0 ? 2.2 : 1.1 }); if (big) a += K.text(m.X(v), y + 19, String(v), { size: 11, fill: '#4a5568' }); }
       return a;
     };
-    // off：从起点剪着（拖 L0、R0）时这一条的路往右挪 off 画，落点不动，起点空出来的那一截画成虚线；grp：括号，k 组一样的路，每组下面画一个紫色的括号
-    //   tail：几组后面再跳一截（括号外面的数）；e < 0：往回跳，画成矮一点的虚线弧（2026-12-05）
-    const path = (y, k, e, col, off, grp, tail) => {
-      let a = '', x = off || 0;
-      const arc = (v0, v1, tx) => { const back = v1 < v0, x1 = m.X(v0), x2 = m.X(v1), r = Math.abs(x2 - x1) / 2, hg = Math.min(30, 8 + r * 0.5) * (back ? 0.5 : 1); a += (back ? '<g data-back="1">' : '') + '<path d="M' + x1 + ' ' + (y - 4) + ' Q' + (x1 + x2) / 2 + ' ' + (y - 4 - hg * 2) + ' ' + x2 + ' ' + (y - 4) + '" fill="none" stroke="' + (back ? 'var(--bad)' : col) + '" stroke-width="2"' + (back ? ' stroke-dasharray="4 3"' : '') + '/>'; if (r >= 7) a += K.text((x1 + x2) / 2, y - 8 - hg, tx, { size: 11, weight: 700, fill: back ? 'var(--bad)' : col }); if (back) a += '</g>'; };
+    // off：从起点剪着（拖 L0、R0）时这一条的路往右挪 off 画，落点不动，起点空出来的那一截画成虚线；括号：k 组一样的路，每组下面画一个紫色的括号
+    //   往回跳（−3、−x、−(x − 1)）画成红虚线弧（2026-12-05）。2026-12-06：往回跳的弧比这一条所有往前跳的弧都高一截（错开高度），
+    //   往回跳的路叠在往前跳的弧上时线和字不挤在一起；第二条的弧矮一点，不碰上一条的刻度和括号
+    const path = (y, rt, col, off) => {
+      let a = '';
+      const fh = (r) => Math.min(30, 8 + r * 0.5), sh = (v) => v + (off || 0);
+      const fwdMax = rt.reduce((mx, j) => (j.v1 > j.v0 ? Math.max(mx, fh(Math.abs(m.X(j.v1) - m.X(j.v0)) / 2)) : mx), 0), cap = y === AY1 ? 48 : 40;
+      const arc = (v0, v1, tx) => {
+        const back = v1 < v0, x1 = m.X(sh(v0)), x2 = m.X(sh(v1)), r = Math.abs(x2 - x1) / 2;
+        const hg = back ? Math.min(cap, Math.max(fwdMax + 12, 14) + Math.min(6, r * 0.1)) : fh(r);
+        a += (back ? '<g data-back="1">' : '') + '<path d="M' + x1 + ' ' + (y - 4) + ' Q' + (x1 + x2) / 2 + ' ' + (y - 4 - hg * 2) + ' ' + x2 + ' ' + (y - 4) + '" fill="none" stroke="' + (back ? 'var(--bad)' : col) + '" stroke-width="2"' + (back ? ' stroke-dasharray="4 3"' : '') + '/>';
+        if (r >= 7) a += K.text((x1 + x2) / 2, y - 8 - hg, tx, { size: 11, weight: 700, fill: back ? 'var(--bad)' : col });
+        if (back) a += '</g>';
+      };
       if (off) a += '<g data-cut="1">' + K.line(m.X(0), y - 3, m.X(off), y - 3, { w: 3, dash: '4 3', stroke: 'var(--blue)' }) + K.text((m.X(0) + m.X(off)) / 2, y - 10, '少走 ' + off, { size: 11, weight: 700, fill: 'var(--blue)' }) + '</g>';
-      for (let n = 0; n < (grp || 1); n++) {
-        const x0 = x;
-        for (let i = 0; i < k; i++) { if (m.g > 0) arc(x, x + m.g, 'x'); x += m.g; }
-        if (e > 0) { arc(x, x + e, '+' + e); x += e; }
-        if (e < 0) { arc(x, x + e, '−' + -e); x += e; }
-        if (grp > 1 && m.X(x) - m.X(x0) >= 6) a += '<g data-bracket="' + (n + 1) + '"><path d="M' + (m.X(x0) + 2) + ' ' + (y + 24) + ' v5 H' + (m.X(x) - 2) + ' v-5" fill="none" stroke="#7a4fb5" stroke-width="1.8"/></g>';
+      const span = {};
+      for (const j of rt) {
+        if (j.v1 !== j.v0) arc(j.v0, j.v1, j.tx);
+        if (j.grp) { const q = span[j.grp] || (span[j.grp] = { lo: j.v0, hi: j.v0, neg: j.tx[0] === '−' && j.tx[1] === '(' }); q.lo = Math.min(q.lo, j.v0, j.v1); q.hi = Math.max(q.hi, j.v0, j.v1); }
       }
-      if (tail > 0) arc(x, x + tail, '+' + tail);
+      // 每组下面一个括号（往回跳的组是红的）
+      for (const g of Object.keys(span)) { const q = span[g], xa = m.X(sh(q.lo)), xb = m.X(sh(q.hi)); if (xb - xa >= 6) a += '<g data-bracket="' + g + '"><path d="M' + (xa + 2) + ' ' + (y + 24) + ' v5 H' + (xb - 2) + ' v-5" fill="none" stroke="' + (q.neg ? 'var(--bad)' : '#7a4fb5') + '" stroke-width="1.8"/></g>'; }
       return a;
     };
     const offL = dg && dg.left && dg.k && (dg.top || dg.both) ? dg.k : 0, offR = dg && dg.left && dg.k && (!dg.top || dg.both) ? dg.k : 0;
-    h += axis(AY1, '左') + path(AY1, s.a, s.b, 'var(--blue)', offL, kq, s.e) + axis(AY2, '右') + path(AY2, s.c, s.d, '#b86a00', offR, mq, 0);
+    h += axis(AY1, '左') + path(AY1, routeL(s, m.g), 'var(--blue)', offL) + axis(AY2, '右') + path(AY2, routeR(s, m.g), '#b86a00', offR);
     if (m.to > 200) h += K.big.unitNote(W - 12, 42, '数轴长了：一小格 = ' + tick);
     // 两个落点；不重合时两点之间标差
     const xl = m.X(m.L + offL), xr = m.X(m.R + offR);
@@ -203,7 +242,7 @@
     if (c.flash && !dg) {
       const o = c.flash.s0, cx = (v) => clamp(m.X(v), X0 - 6, X1 + 14);
       let f = '';
-      for (const [y, v0, v1] of [[AY1, (o.k || 1) * (o.a * m.g + o.b) + (o.e || 0), m.L], [AY2, (o.m || 1) * (o.c * m.g + o.d), m.R]]) {
+      for (const [y, v0, v1] of [[AY1, (o.k || 1) * (o.a * m.g + o.b) + (o.f || 0) * m.g + (o.e || 0), m.L], [AY2, (o.m || 1) * (o.c * m.g + o.d) + (o.h || 0), m.R]]) {
         if (v0 === v1) continue;
         const x0 = cx(v0), x1 = cx(v1), hg = Math.min(26, 8 + Math.abs(x1 - x0) / 4);
         f += K.circle(x0, y, 7, { stroke: 'var(--blue)', w: 2 }) + '<path d="M' + x0 + ' ' + (y + 6) + ' Q' + (x0 + x1) / 2 + ' ' + (y + 6 + hg) + ' ' + x1 + ' ' + (y + 6) + '" fill="none" stroke="var(--blue)" stroke-width="2.5" stroke-dasharray="5 3"/>';
@@ -216,23 +255,31 @@
     h += '<g data-read="1">' + K.text(20, 284, tx, { size: 13, weight: 700, anchor: 'start', fill }) + '</g>';
     // 两边一起动：开 / 关；两边 ÷ n；两边都少跳一下 x
     const by = 298, n = s.a + s.c > 0 ? [s.a, s.b, s.c, s.d].reduce((g, v) => gcd(g, v), 0) : 0;
-    if (kq > 1 || mq > 1) {   // 括号还没打开：打开括号（几组排在一起，落点不变）；两边 ÷ n（左边、右边各留一组）；两边都少跳括号外面那一截
-      let bx = 20;
-      const add = (w, label, patch, on, tip) => { h += eqBtn(bx, by, w, label, on ? patch : {}, on, tip); bx += w + 10; };
-      const eL = s.e || 0, nb = s.b * kq + eL;
-      if (kq > 1) add(200, '打开括号：' + kq + ' 组排在一起', { qk: 1, qa: s.a * kq, qb: nb, qe: 0 }, s.a * kq <= 10 && Math.abs(nb) <= BMAX, '去括号：先跳完所有的 x，再一起跳 ' + nb + (eL ? '（和后面的 ' + eL + ' 合起来）' : '') + '，落点不变');
-      if (mq > 1) add(150, '打开右边的括号', { qm: 1, qc: s.c * mq, qd: s.d * mq }, s.c * mq <= 10 && s.d * mq <= BMAX, '去括号：右边先跳完所有的 x，再一起跳 ' + s.d * mq + '，落点不变');
-      const n = [kq > 1 ? kq : 0, mq > 1 ? mq : 0].filter(Boolean).reduce((g, v) => gcd(g, v), 0), dv = n > 1 ? nlDiv(s, n) : null;
-      add(110, '两边 ÷ ' + (n > 1 ? n : 'n'), dv, !!dv, dv ? '两边同时除以 ' + n + '：' + (kq > 1 && mq > 1 ? '两边各少几组' : kq > 1 ? '左边留一组' : '右边留一组') : n > 1 ? (kq > 1 && eL % n ? '左边后面那一截分不成 ' + n + ' 份整的' : '右边分不成 ' + n + ' 份整的') : '两边括号外面乘的数没有公因数');
-      if (eL > 0 && mq === 1) add(140, '两边都少跳 ' + eL, { qe: 0, qd: s.d - eL }, s.d >= eL, s.d >= eL ? '两边同时减 ' + eL + '：左边后面那一截不跳了，右边也少跳 ' + eL : '右边不够少跳 ' + eL);
-      h += K.text(20, 346, (kq > 1 && mq > 1 ? '两边都是几组一样的路（括号）' : (kq > 1 ? '左边' : '右边') + '是 ' + Math.max(kq, mq) + ' 组一样的路（括号）') + '：先打开括号，或者两边 ÷。拖 g 试一个数。', { size: 12, anchor: 'start' });
+    if (kq !== 1 || mq > 1) {   // 括号还没打开：打开括号（几组排在一起，落点不变）；两边 ÷ n（左边、右边各留一组）；两边都少跳括号外面那一截
+      let bx = 20, ry = by;
+      const add = (w, label, patch, on, tip) => { if (bx + w > W - 14) { bx = 20; ry += 32; } h += eqBtn(bx, ry, w, label, on ? patch : {}, on, tip); bx += w + 10; };
+      const eL = s.e || 0, fL = s.f || 0, hR = s.h || 0, nb = s.b * kq + eL, na = s.a * kq + fL;
+      if (kq !== 1) add(200, kq > 1 ? '打开括号：' + kq + ' 组排在一起' : '打开括号：拆开往回跳的组', Object.assign({ qk: 1, qa: na, qb: nb, qe: 0 }, fL ? { qf: 0 } : {}), Math.abs(na) <= 10 && Math.abs(nb) <= BMAX,
+        '去括号：' + (kq < 0 ? '往回跳的 ' + -kq + ' 组拆开，' : '') + '先跳完所有的 x，再一起跳 ' + nb + (eL || fL ? '（和后面的' + [fL ? ' ' + fL + ' 下 x' : '', eL ? ' ' + eL : ''].join('、') + ' 合起来）' : '') + '，落点不变');
+      if (mq > 1) add(150, '打开右边的括号', Object.assign({ qm: 1, qc: s.c * mq, qd: s.d * mq + hR }, hR ? { qh: 0 } : {}), Math.abs(s.c * mq) <= 10 && Math.abs(s.d * mq + hR) <= BMAX, '去括号：右边先跳完所有的 x，再一起跳 ' + (s.d * mq + hR) + (hR ? '（和后面的 ' + hR + ' 合起来）' : '') + '，落点不变');
+      const n = [kq > 1 ? kq : 0, mq > 1 ? mq : 0].filter(Boolean).reduce((g, v) => gcd(g, v), 0), dv = n > 1 && kq > 0 ? nlDiv(s, n) : null;
+      if (kq > 0) add(110, '两边 ÷ ' + (n > 1 ? n : 'n'), dv, !!dv, dv ? '两边同时除以 ' + n + '：' + (kq > 1 && mq > 1 ? '两边各少几组' : kq > 1 ? '左边留一组' : '右边留一组') : n > 1 ? (kq > 1 && (eL % n || fL % n) ? '左边后面那一截分不成 ' + n + ' 份整的' : '右边分不成 ' + n + ' 份整的') : '两边括号外面乘的数没有公因数');
+      // 两边都少跳外面那一截：左边括号外面的数（右边是它的数，或者右边几组后面那一截）；或者右边几组后面那一截（左边是它的数）
+      const lc = kq !== 1 ? 'qe' : 'qb', rc = mq > 1 ? 'qh' : 'qd', lv = kq !== 1 ? eL : s.b, rv = mq > 1 ? hR : s.d;
+      if (kq !== 1 && eL > 0) add(140, '两边都少跳 ' + eL, { [lc]: 0, [rc]: rv - eL }, rv >= eL, rv >= eL ? '两边同时减 ' + eL + '：左边后面那一截不跳了，右边也少跳 ' + eL : '右边不够少跳 ' + eL);
+      else if (mq > 1 && hR > 0) add(140, '两边都少跳 ' + hR, { [rc]: 0, [lc]: lv - hR }, lv >= hR, lv >= hR ? '两边同时减 ' + hR + '：右边后面那一截不跳了，左边也少跳 ' + hR : '左边不够少跳 ' + hR);
+      const say2 = kq < 0 ? '左边先往前跳，再往回跳 ' + -kq + ' 组（括号前面是减号）：先打开括号。' : (kq > 1 && mq > 1 ? '两边都是几组一样的路（括号）' : (kq > 1 ? '左边' : '右边') + '是 ' + Math.max(kq, mq) + ' 组一样的路（括号）') + '：先打开括号，或者两边 ÷。';
+      h += K.text(20, ry > by ? 372 : 346, say2 + '拖 g 试一个数。', { size: 12, anchor: 'start' });
       return h;
     }
     h += '<g data-pick-set="' + encodeURIComponent(JSON.stringify({ link: !both })) + '" style="cursor:pointer"><title>' + (both ? '现在两边一起动：拖一个落点，另一个同时走一样远。点一下关掉。' : '现在只动一边：两个落点会分开。点一下打开。') + '</title>' +
       K.rect(20, by, 150, 26, { fill: both ? 'var(--blue)' : '#fff', stroke: 'var(--blue)', r: 13, w: 1.6 }) + K.text(95, by + 17, both ? '两边一起动：开' : '两边一起动：关', { size: 12, weight: 700, fill: both ? '#fff' : 'var(--ink)' }) + '</g>';
     h += eqBtn(182, by, 116, n > 1 ? '两边 ÷ ' + n : '两边 ÷ n', n > 1 ? { qa: s.a / n, qb: s.b / n, qc: s.c / n, qd: s.d / n } : {}, n > 1, n > 1 ? '两边同时除以 ' + n + '：落点和每一下都变成 1/' + n : '四个数没有公因数');
     h += eqBtn(306, by, 170, '两边都少跳一下 x', { qa: s.a - 1, qc: s.c - 1 }, s.a >= 1 && s.c >= 1, '两边同时减 x：各少跳一下');
-    if (s.b < 0) h += eqBtn(486, by, 120, '两边都多跳 ' + -s.b, { qb: 0, qd: s.d - s.b }, s.d - s.b <= BMAX, '两边同时加 ' + -s.b + '：左边往回跳的那一截补回来，右边也多跳 ' + -s.b);
+    // 往回跳的补回来（2026-12-06：右边减几、往回跳几下 x 也有）：先补 x，再补数
+    if (s.a < 0 || s.c < 0) { const L = s.a < 0, v = -(L ? s.a : s.c); h += eqBtn(486, by, 120, '两边都多跳 ' + v + ' 下 x', L ? { qa: 0, qc: s.c + v } : { qc: 0, qa: s.a + v }, (L ? s.c : s.a) + v <= 10, '两边同时加 ' + (v === 1 ? '' : v) + 'x：' + (L ? '左边' : '右边') + '往回跳的 x 补回来，另一边也多跳 ' + v + ' 下 x'); }
+    else if (s.b < 0) h += eqBtn(486, by, 120, '两边都多跳 ' + -s.b, { qb: 0, qd: s.d - s.b }, s.d - s.b <= BMAX, '两边同时加 ' + -s.b + '：左边往回跳的那一截补回来，右边也多跳 ' + -s.b);
+    else if (s.d < 0) h += eqBtn(486, by, 120, '两边都多跳 ' + -s.d, { qd: 0, qb: s.b - s.d }, s.b - s.d <= BMAX, '两边同时加 ' + -s.d + '：右边往回跳的那一截补回来，左边也多跳 ' + -s.d);
     h += K.text(20, 346, '拖 g 试一个数；拖落点往左或起点往右：' + (both ? '两边一起少走（差不变）。' : '只这一边少走。'), { size: 12, anchor: 'start' });
     return h;
   }
@@ -241,7 +288,7 @@
     out.push({ id: 'g', x: m.gX(m.g), y: GY, r: 9, text: 'g', cursor: 'ew-resize', tip: '左右拖：试一个数 g',
       drag: (c0, q) => { const m0 = eqModel(c0.props); return { g: clamp(Math.round(m0.ginv(q.x)), 0, m0.G) }; }, say: (c1) => { const m1 = eqModel(c1.props); return 'g = ' + m1.g + '：左边落在 ' + m1.L + '，右边落在 ' + m1.R; } });
     const say = (c1) => { const m1 = eqModel(c1.props); return '左边落在 ' + m1.L + '，右边落在 ' + m1.R; }, tip = linked(p) ? '往左拖：两边一起少跳' : '往左拖：只这一边少跳';
-    if (m.s.k > 1 || m.s.m > 1) return out;   // 括号还没打开：落点不能拖（用按钮打开括号或两边 ÷ k）
+    if (m.s.k !== 1 || m.s.m > 1) return out;   // 括号还没打开：落点不能拖（用按钮打开括号或两边 ÷ k）
     const dg = c.drag && (c.drag.grip === 'L0' || c.drag.grip === 'R0') ? eqDrag(c.drag.p0, c.drag.grip, c.drag) : null, tip0 = linked(p) ? '往右拖：两边都从起点少走' : '往右拖：只这一边从起点少走';
     // 起点的把手（竖条，在起点 0 上）：往右拖是从起点那头少走；拖着的时候跟着鼠标。先画，落点离起点很近时落点的把手在上面
     //   2026-12-05：竖条画在数轴上面一点（中心在数轴上方 START_UP 像素），下端不碰刻度下面的“0”（以前竖条盖住“0”的上半截）；竖条还是 28 像素高
@@ -433,10 +480,11 @@
           a: I(-SPANMAX, SPANMAX, 0, '起点', { qmin: -20, qmax: 40 }), s: I(-SMAX, SMAX, 1, '每一步跳几（负数往左）', { qmin: -10, qmax: 10 }), n: I(0, NMAX, 0, '跳了几步'),
           d: I(1, 12, 4, '每一格切成几份'), k: I(0, 480, 0, '从左端数第几小格'),
           steps: { type: 'text', label: '最少跳几下：能跳的步长（逗号分开）', default: '3,5', write: true }, jt: I(-10, 40, 23, '最少跳几下：目标'), path: { type: 'text', label: '最少跳几下：跳过的（自动）', default: '', write: true },
-          qa: I(0, 10, 2, '两边各走：左边几个 x'), qb: I(-BMAX, BMAX, 3, '两边各走：左边再跳几（负的是往回跳）', { qmin: 0, qmax: 60 }), qc: I(0, 10, 0, '两边各走：右边几个 x'), qd: I(0, BMAX, 11, '两边各走：右边再跳几', { qmax: 60 }),
+          qa: I(-10, 10, 2, '两边各走：左边几个 x（负的是往回跳几下）', { qmin: 0 }), qb: I(-BMAX, BMAX, 3, '两边各走：左边再跳几（负的是往回跳）', { qmin: 0, qmax: 60 }), qc: I(-10, 10, 0, '两边各走：右边几个 x（负的是往回跳几下）', { qmin: 0 }), qd: I(-BMAX, BMAX, 11, '两边各走：右边再跳几（负的是往回跳）', { qmin: 0, qmax: 60 }),
           g: I(0, 20, 0, '两边各走：试的数 g'), link: { type: 'bool', label: '两边各走：两边一起动', default: true, write: true, hidden: true },
-          qk: I(1, 6, 1, '两边各走：左边有几组一样的（括号外面乘几）', { hidden: true }),
+          qk: I(-6, 6, 1, '两边各走：左边有几组一样的（括号外面乘几，负的是往回跳几组）', { hidden: true, qmin: 1 }),
           qe: I(0, BMAX, 0, '两边各走：左边几组后面再跳几（括号外面加几）', { hidden: true }), qm: I(1, 6, 1, '两边各走：右边有几组一样的（右边的括号）', { hidden: true }),
+          qf: I(0, 10, 0, '两边各走：左边几组后面再跳几下 x（括号外面的 x）', { hidden: true }), qh: I(0, BMAX, 0, '两边各走：右边几组后面再跳几（右边括号外面加几）', { hidden: true }),
           lo: I(-SPANMAX, SPANMAX, 1, '区间左端', { qmin: -20, qmax: 40 }), hi: I(-SPANMAX, SPANMAX, 4, '区间右端', { qmin: -20, qmax: 40 }), lc: I(0, 1, 1, '左端含不含（1 含）'), hc: I(0, 1, 1, '右端含不含（1 含）'),
           ia: I(-SPANMAX, SPANMAX, 3, '两边同乘：甲', { qmin: -20, qmax: 20 }), ib: I(-SPANMAX, SPANMAX, 5, '两边同乘：乙', { qmin: -20, qmax: 20 }), ops: { type: 'text', label: '两边同乘：做过的步子（自动）', default: '', write: true, hidden: true },
           e1: I(-SPANMAX, SPANMAX, 0, '不等式组：第 1 个的端点', { qmin: -20, qmax: 20 }), d1: I(0, 1, 1, '不等式组：第 1 个往右（1）还是往左（0）'), c1: I(0, 1, 0, '不等式组：第 1 个含端点（1 含）'),
@@ -476,11 +524,19 @@
     },
   });
   // 联动组（docs/essence-forms.md）：数轴的“两边各走”是等式 a·x + b = c·x + d 的一种样子。不用藏着的 x0（会泄露答案），用孩子拖的 g
+  //   2026-12-06：f ↔ qf、h ↔ qh、k < 0、a、c、d < 0 也认（wide）；往回跳会跳到 0 的左边、g 一个都取不了时画不出
   if (U.Forms) U.Forms.adapt('lineq', 'numlinebench', {
-    toState: (p) => { const s = lq(p); if (s.k === 1) delete s.k; if (!s.e) delete s.e; if (s.m === 1) delete s.m; return s; },   // 没有括号时不写 k、e、m（联动组按 1、0、1 算）
-    fromState: (s, p, step) => Object.assign({ mode: 4, qk: s.k || 1, qe: s.e || 0, qm: s.m || 1, qa: s.a, qb: s.b, qc: s.c, qd: s.d }, step ? {} : { g: 0 }),
-    can: (s) => ((s.k || 1) > 6 || (s.m || 1) > 6 ? '数轴上最多画 6 组括号' : (s.k || 1) * s.a > 10 || (s.m || 1) * s.c > 10 ? '数轴上每边最多跳 10 下 x' : s.a > 10 || s.c > 10 ? '数轴上每边最多跳 10 下 x'
-      : Math.abs(s.b) > BMAX || s.d > BMAX || (s.e || 0) > BMAX ? '数轴上再跳最多跳 ' + BMAX : eqRange(s).to > EQ_TO ? '数轴太长了（最多到 ' + EQ_TO + '）' : null),
+    wide: true,
+    toState: (p) => { const s = lq(p); if (s.k === 1) delete s.k; if (!s.e) delete s.e; if (s.m === 1) delete s.m; if (!s.f) delete s.f; if (!s.h) delete s.h; return s; },   // 没有括号时不写 k、e、m（联动组按 1、0、1 算）
+    fromState: (s, p, step) => Object.assign({ mode: 4, qk: s.k || 1, qe: s.e || 0, qm: s.m || 1, qf: s.f || 0, qh: s.h || 0, qa: s.a, qb: s.b, qc: s.c, qd: s.d }, step ? {} : { g: 0 }),
+    can: (s) => {
+      const k = s.k || 1, m = s.m || 1;
+      if (Math.abs(k) > 6 || m > 6) return '数轴上最多画 6 组括号';
+      if (Math.abs(k * s.a) + (s.f || 0) > 10 || Math.abs(m * s.c) > 10 || Math.abs(s.a) > 10 || Math.abs(s.c) > 10) return '数轴上每边最多跳 10 下 x';
+      if (Math.abs(s.b) > BMAX || Math.abs(s.d) > BMAX || (s.e || 0) > BMAX || (s.h || 0) > BMAX) return '数轴上再跳最多跳 ' + BMAX;
+      const R0 = eqRange(s); if (R0.to > EQ_TO) return '数轴太长了（最多到 ' + EQ_TO + '）';
+      return gSpan(s, R0.G) ? null : '数轴上往回跳会跳到 0 的左边，画不出来';
+    },
   });
-  U.NumLineBench = { model, forms, MODES, eqModel, eqRange, eqSay, eqDrag, cmpModel, sysModel, OPS5 };
+  U.NumLineBench = { model, forms, MODES, eqModel, eqRange, eqSay, eqDrag, cmpModel, sysModel, OPS5, route, gSpan };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

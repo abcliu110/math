@@ -19,9 +19,11 @@
   const askY = (p) => 186 + DY * (Math.min(SHOW, rowsOf(p).length) - 1);   // 追问从这里往下画：最下面那句话的下面（跟着写了几行往下移）
   const asksOf = (p) => RS().parseAsk(p.ask, p.pick, rowsOf(p).length > 1);
   // 2026-12-05：括号外面的数 e（k(ax + b) + e）、右边的括号 m（m(cx + d)）、左边的数可以是负的（括号里的减号 k(x − 3)，去括号以后 2x − 6）
-  const st = (p) => ({ a: p.a, b: p.b, c: p.c, d: p.d, x0: p.x0, k: Math.max(1, Math.min(KMAX, +p.k || 1)), e: Math.max(0, +p.e || 0), m: Math.max(1, Math.min(KMAX, +p.m || 1)) });
-  const key = (s) => [s.a, s.b, s.c, s.d].concat(s.k > 1 || s.e || s.m > 1 ? [s.k] : []).concat(s.e || s.m > 1 ? [s.e || 0, s.m || 1] : []).join(',');
-  const parseRows = (t) => String(t || '').split(';').filter(Boolean).map((r) => { const [n, label] = r.split('|'), a = n.split(',').map(Number); return (a.length === 4 || a.length === 5 || a.length === 7) && a.every((v, i) => Number.isInteger(v) && (v >= 0 || i === 1)) ? { a: a[0], b: a[1], c: a[2], d: a[3], k: a[4] || 1, e: a[5] || 0, m: a[6] || 1, label: label || '' } : null; }).filter(Boolean);
+  // 2026-12-06（H3）：括号外面的 x（f：2(x + 3) + x）、右边括号外面的数（h：3(x − 1) + 4）、括号前面是负数（k < 0：15 − 2(x − 1)）、x 前面是减号（a、c < 0：5 − x）、右边减几（d < 0）
+  const kOf = (p) => { const k = Math.max(-KMAX, Math.min(KMAX, Math.round(+p.k || 1))); return k || 1; };
+  const st = (p) => ({ a: p.a, b: p.b, c: p.c, d: p.d, x0: p.x0, k: kOf(p), e: Math.max(0, +p.e || 0), m: Math.max(1, Math.min(KMAX, +p.m || 1)), f: Math.max(0, +p.f || 0), h: Math.max(0, +p.h || 0) });
+  const key = (s) => [s.a, s.b, s.c, s.d].concat(s.k !== 1 || s.e || s.m > 1 || s.f || s.h ? [s.k] : []).concat(s.e || s.m > 1 || s.f || s.h ? [s.e || 0, s.m || 1] : []).concat(s.f || s.h ? [s.f || 0, s.h || 0] : []).join(',');
+  const parseRows = (t) => String(t || '').split(';').filter(Boolean).map((r) => { const [n, label] = r.split('|'), a = n.split(',').map(Number); return [4, 5, 7, 9].includes(a.length) && a.every((v) => Number.isInteger(v)) ? { a: a[0], b: a[1], c: a[2], d: a[3], k: a[4] || 1, e: a[5] || 0, m: a[6] || 1, f: a[7] || 0, h: a[8] || 0, label: label || '' } : null; }).filter(Boolean);
   // 括号 k(ax + b) 时自己算相等、写式子；没有括号时和联动组的 lineq 一样
   const KMAX = 9;
   const bal = (s) => LQ().balanced(s);
@@ -54,7 +56,7 @@
   // 写下新的一行（和上一行一样就不写）
   function append(p, s, label) {
     const r = rowsOf(p); if (key(r[r.length - 1]) === key(s)) return p.rows || '';
-    r.push({ a: s.a, b: s.b, c: s.c, d: s.d, k: s.k || 1, e: s.e || 0, m: s.m || 1, label });
+    r.push({ a: s.a, b: s.b, c: s.c, d: s.d, k: s.k || 1, e: s.e || 0, m: s.m || 1, f: s.f || 0, h: s.h || 0, label });
     return r.slice(-12).map((x) => key(x) + '|' + x.label).join(';');
   }
   // 做一步：新的状态 → 属性补丁（这一行写的话由 U.Forms 的步子表来，和联动组用的是同一句）。认不出、不合规矩的步子返回 {}（按钮是灰的）
@@ -64,29 +66,51 @@
     if (FORM().check(s)) return {};
     const step = FORM().diff(s0, s);
     if (!step || step.why) return {};
-    return { a: s.a, b: s.b, c: s.c, d: s.d, k: s.k, e: s.e, m: s.m, rows: append(p, s, FORM().label(step)), sel: '' };
+    return { a: s.a, b: s.b, c: s.c, d: s.d, k: s.k, e: s.e, m: s.m, f: s.f, h: s.h, rows: append(p, s, FORM().label(step)), sel: '' };
   }
-  // 两边同时除以 n：括号外面乘的数能除就除它（括号里不动），没有括号的一边每一项都除；左边括号没了时外面的数并进括号里的数
+  // 两边同时除以 n：括号外面乘的数能除就除它（括号里不动，括号外面的 x、数也除），没有括号的一边每一项都除；乘的数除到 1 时外面的并进括号里
   function divBy(s, n) {
     const o = {};
-    if (s.k > 1) { if (s.k % n || s.e % n) return null; if (s.k / n > 1) Object.assign(o, { k: s.k / n, e: s.e / n }); else Object.assign(o, { k: 1, e: 0, b: s.b + s.e / n }); }
+    if (s.k !== 1) { if (s.k % n || s.e % n || s.f % n) return null; if (s.k / n !== 1) Object.assign(o, { k: s.k / n, e: s.e / n, f: s.f / n }); else Object.assign(o, { k: 1, e: 0, f: 0, a: s.a + s.f / n, b: s.b + s.e / n }); }
     else { if (s.a % n || s.b % n) return null; Object.assign(o, { a: s.a / n, b: s.b / n }); }
-    if (s.m > 1) { if (s.m % n) return null; o.m = s.m / n; } else { if (s.c % n || s.d % n) return null; Object.assign(o, { c: s.c / n, d: s.d / n }); }
+    if (s.m > 1) { if (s.m % n || s.h % n) return null; if (s.m / n > 1) Object.assign(o, { m: s.m / n, h: s.h / n }); else Object.assign(o, { m: 1, h: 0, d: s.d + s.h / n }); }
+    else { if (s.c % n || s.d % n) return null; Object.assign(o, { c: s.c / n, d: s.d / n }); }
     return o;
   }
   const has = (o) => Object.keys(o).length > 0;
   const xs = (k) => (k === 1 ? 'x' : k + 'x');
   // 一行式子拆成可点的几项：[{ id, tx }]，id 是 Lx/Lc/Rx/Rc（0 的项不出现，除非这一边什么都没有）
   //   括号是一整项（Lk、Rk），括号外面的数是 Le；左边的数是负的时前面写“−”，这一项是 Lc（neg）
+  //   2026-12-06：括号外面的 x 是 Lf、右边括号外面的数是 Rh；x 前面是减号（5 − x）时这一项是 Lx（neg），写在数的后面；括号前面是负数时写成 15 − 2(x − 1)
   function terms(s) {
-    const side = (x, c, L) => { const t = []; if (x) t.push({ id: L + 'x', tx: xs(x) }); if (c > 0 || (!x && c >= 0)) t.push({ tx: '+' }, { id: L + 'c', tx: String(c), zero: !c }); if (c < 0) t.push({ tx: '−' }, { id: L + 'c', tx: String(-c), neg: true }); return t[0] && t[0].tx === '+' && !t[0].id ? t.slice(1) : t; };
-    const S = LQ().side, out = [];
-    if (s.k > 1) { out.push({ id: 'Lk', tx: s.k + '(' + S(s.a, s.b) + ')' }); if (s.e) out.push({ tx: '+' }, { id: 'Le', tx: String(s.e) }); } else out.push(...side(s.a, s.b, 'L'));
+    const side = (x, c, L) => {
+      if (x < 0) {   // 5 − x、−2x − 6、−x
+        const t = c > 0 ? [{ id: L + 'c', tx: String(c) }] : [];
+        t.push({ tx: '−' }, { id: L + 'x', tx: xs(-x), neg: true });
+        if (c < 0) t.push({ tx: '−' }, { id: L + 'c', tx: String(-c), neg: true });
+        return t;
+      }
+      const t = []; if (x) t.push({ id: L + 'x', tx: xs(x) }); if (c > 0 || (!x && c >= 0)) t.push({ tx: '+' }, { id: L + 'c', tx: String(c), zero: !c }); if (c < 0) t.push({ tx: '−' }, { id: L + 'c', tx: String(-c), neg: true }); return t[0] && t[0].tx === '+' && !t[0].id ? t.slice(1) : t;
+    };
+    const S = LQ().side, out = [], br = (k, x, c) => (k === 1 || k === -1 ? '' : Math.abs(k)) + '(' + S(x, c) + ')';
+    if (s.k > 1) { out.push({ id: 'Lk', tx: br(s.k, s.a, s.b) }); if (s.f) out.push({ tx: '+' }, { id: 'Lf', tx: xs(s.f) }); if (s.e) out.push({ tx: '+' }, { id: 'Le', tx: String(s.e) }); }
+    else if (s.k < 0) {   // 括号外面的写在前面：x + 15 − 2(x − 1)；前面什么都没有时括号写成 −2(x − 1)
+      if (s.f) out.push({ id: 'Lf', tx: xs(s.f) });
+      if (s.e) { if (s.f) out.push({ tx: '+' }); out.push({ id: 'Le', tx: String(s.e) }); }
+      if (out.length) out.push({ tx: '−' }, { id: 'Lk', tx: br(s.k, s.a, s.b) }); else out.push({ id: 'Lk', tx: '−' + br(s.k, s.a, s.b) });
+    } else out.push(...side(s.a, s.b, 'L'));
     out.push({ tx: bal(s) ? '=' : '≠', eq: true });
-    if (s.m > 1) out.push({ id: 'Rk', tx: s.m + '(' + S(s.c, s.d) + ')' });
-    else out.push(...side(s.c, s.d, 'R').map((t) => (s.k > 1 && t.id ? { tx: t.tx } : t)));   // 左边有括号时右边的项不能点（和以前一样）
+    if (s.m > 1) { out.push({ id: 'Rk', tx: br(s.m, s.c, s.d) }); if (s.h) out.push({ tx: '+' }, { id: 'Rh', tx: String(s.h) }); }
+    else out.push(...side(s.c, s.d, 'R').map((t) => (s.k !== 1 && t.id ? { tx: t.tx } : t)));   // 左边有括号时右边的项不能点（和以前一样）
     return out;
   }
+  // 括号外面（没有括号的一边就是整边）的一项对应哪个数，另一边同一类（x 或数）的是哪个（右边有括号时右边没有 x 这一项：null）
+  const outer = (s, id) => {
+    const isX = id === 'Lx' || id === 'Lf' || id === 'Rx', L = id[0] === 'L';
+    const me = { Lx: 'a', Lc: 'b', Lf: 'f', Le: 'e', Rx: 'c', Rc: 'd', Rh: 'h' }[id];
+    const lk = isX ? (s.k !== 1 ? 'f' : 'a') : (s.k !== 1 ? 'e' : 'b'), rk = isX ? (s.m > 1 ? null : 'c') : (s.m > 1 ? 'h' : 'd');
+    return { me, ot: L ? rk : lk, isX, L };
+  };
   const tw = (tx, size) => tx.length * size * 0.6 + (tx.length > 1 ? 4 : 8);
   const btn = (x, y, w, label, patch, on, tip, bad) => '<g' + (on ? ' data-pick-set="' + encodeURIComponent(JSON.stringify(patch)) + '" style="cursor:pointer"' : ' opacity="0.4"') + '><title>' + K.esc(tip) + '</title>' +
     K.rect(x, y, w, 26, { fill: '#fff', stroke: on ? (bad ? 'var(--bad)' : 'var(--blue)') : '#8a94a8', r: 8, w: 1.6 }) + K.text(x + w / 2, y + 17, label, { size: 12, weight: 700, fill: bad && on ? 'var(--bad)' : 'var(--ink)' }) + '</g>';
@@ -117,41 +141,37 @@
     });
     // 这一项能做的事
     const ay = Y0 + last * DY + 22;
-    const ids = terms(s).filter((t) => t.id && !t.zero).map((t) => t.id), sel = ids.includes(p.sel) ? p.sel : '', L = sel[0] === 'L', isX = sel[1] === 'x';
-    const mine = /^[LR][xc]$/.test(sel) ? (L ? (isX ? s.a : s.b) : (isX ? s.c : s.d)) : 0, other = /^[LR][xc]$/.test(sel) ? (L ? (isX ? s.c : s.d) : (isX ? s.a : s.b)) : 0;
+    const ids = terms(s).filter((t) => t.id && !t.zero).map((t) => t.id), sel = ids.includes(p.sel) ? p.sel : '';
     const S = LQ().side, neg = (v) => (v < 0 ? '−' + -v : String(v));
+    const O = sel && sel[1] !== 'k' ? outer(s, sel) : null, mine = O ? s[O.me] : 0, other = O && O.ot ? s[O.ot] : 0;
     if (sel === 'Lk' || sel === 'Rk') {
+      // 去括号：k 乘括号里的每一项，括号外面的 x、数不乘、并进去；只乘 x（漏乘）；两边 ÷ k（k 是负数时不给：这里不除以负数）
       const R = sel === 'Rk', k = R ? s.m : s.k, ia = R ? s.c : s.a, ib = R ? s.d : s.b;
-      const ex = stepTo(p, R ? { m: 1, c: k * ia, d: k * ib } : { k: 1, e: 0, a: k * ia, b: k * ib + s.e });
-      const bad = stepTo(p, R ? { m: 1, c: k * ia } : { k: 1, e: 0, a: k * ia, b: ib + s.e });
-      const dv = divBy(s, k), dp = dv ? stepTo(p, dv) : {};
-      h += btn(16, ay, 150, '去括号：' + k + ' 乘进去', ex, has(ex), k + ' 乘括号里的每一项：' + k + '(' + S(ia, ib) + ') = ' + S(k * ia, k * ib));
-      if (ib) h += btn(174, ay, 150, '去括号：只乘 x', bad, has(bad), '只把 x 乘了 ' + k + '，后面的 ' + neg(ib) + ' 没乘：两边不再相等', true);
-      h += btn(332, ay, 120, '两边 ÷ ' + k, dp, has(dp), has(dp) ? '两边同时除以 ' + k + '：括号外面的 ' + k + ' 没了' : (R ? '左边' : '右边') + '不能被 ' + k + ' 整除');
-    } else if (sel === 'Le') {   // 括号外面的数：两边都减、只这边减
-      const both = (v) => stepTo(p, { e: s.e - v, d: s.d - v }), lone = (v) => stepTo(p, { e: s.e - v });
+      const ex = stepTo(p, R ? { m: 1, h: 0, c: k * ia, d: k * ib + s.h } : { k: 1, e: 0, f: 0, a: k * ia + s.f, b: k * ib + s.e });
+      // 漏乘：括号里先写 x 的（x − 3）只乘了 x；先写数的（5 − x）只乘了数
+      const nx = ia < 0, bad = stepTo(p, R ? (nx ? { m: 1, h: 0, c: ia, d: k * ib + s.h } : { m: 1, h: 0, c: k * ia, d: ib + s.h }) : (nx ? { k: 1, e: 0, f: 0, a: ia + s.f, b: k * ib + s.e } : { k: 1, e: 0, f: 0, a: k * ia + s.f, b: ib + s.e }));
+      h += btn(16, ay, 150, '去括号：' + neg(k) + ' 乘进去', ex, has(ex), neg(k) + ' 乘括号里的每一项：' + (k === -1 ? '−' : neg(k)) + '(' + S(ia, ib) + ') = ' + S(k * ia, k * ib));
+      if (ib && nx) h += btn(174, ay, 150, '去括号：只乘 ' + ib, bad, has(bad), '只把 ' + ib + ' 乘了 ' + neg(k) + '，后面的 −' + xs(-ia) + ' 没乘：两边不再相等', true);
+      else if (ib) h += btn(174, ay, 150, '去括号：只乘 x', bad, has(bad), '只把 x 乘了 ' + neg(k) + '，后面的 ' + neg(ib) + ' 没乘：两边不再相等', true);
+      if (k > 1) { const dv = divBy(s, k), dp = dv ? stepTo(p, dv) : {}; h += btn(332, ay, 120, '两边 ÷ ' + k, dp, has(dp), has(dp) ? '两边同时除以 ' + k + '：括号外面的 ' + k + ' 没了' : (R ? '左边' : '右边') + '不能被 ' + k + ' 整除'); }
+    } else if (O && mine < 0) {   // 减几、减几个 x（2x − 6、15 − 3x）：两边都加回来
+      const v = -mine, nm = O.isX ? xs(v) : String(v), both = O.ot ? stepTo(p, { [O.me]: 0, [O.ot]: s[O.ot] + v }) : {}, lone = stepTo(p, { [O.me]: 0 });
+      h += btn(16, ay, 132, '两边都加 ' + nm, both, has(both), has(both) ? '两边同时加上同一个：还相等，' + (O.L ? '左边' : '右边') + '的 −' + nm + ' 没了' : (O.L ? '右边' : '左边') + '还有括号：先去括号');
+      h += btn(156, ay, 132, '只这边加 ' + nm, lone, has(lone), '只动一边：两边不再相等', true);
+    } else if (O && mine > 0) {   // 两边都减、只这边减（括号外面的 x、数也一样）
+      const nm = (k) => (O.isX ? xs(k) : String(k));
+      const both = (k) => (O.ot ? stepTo(p, { [O.me]: mine - k, [O.ot]: other - k }) : {});
+      const lone = (k) => stepTo(p, { [O.me]: mine - k });
       let bx = 16;
-      h += btn(bx, ay, 132, '两边都减 ' + s.e, both(s.e), has(both(s.e)), has(both(s.e)) ? '两边同时减去同一个：还相等' : '右边不够减 ' + s.e); bx += 140;
-      if (s.e > 1) { h += btn(bx, ay, 116, '两边都减 1', both(1), has(both(1)), '两边同时减去同一个：还相等'); bx += 124; }
-      h += btn(bx, ay, 132, '只这边减 ' + s.e, lone(s.e), true, '只动一边：两边不再相等', true);
-    } else if (sel === 'Lc' && s.b < 0) {   // 左边减几（2x − 6）：两边都加回来
-      const v = -s.b, both = stepTo(p, { b: 0, d: s.d + v }), lone = stepTo(p, { b: 0 });
-      h += btn(16, ay, 132, '两边都加 ' + v, both, has(both), '两边同时加上同一个：还相等，左边的 −' + v + ' 没了');
-      h += btn(156, ay, 132, '只这边加 ' + v, lone, has(lone), '只动一边：两边不再相等', true);
-    } else if (sel && mine > 0) {
-      const kx = isX ? 'a' : 'b', ky = isX ? 'c' : 'd', nm = (k) => (isX ? xs(k) : String(k));
-      const both = (k) => stepTo(p, { [kx]: s[kx] - k, [ky]: s[ky] - k });
-      const lone = (k) => stepTo(p, { [L ? kx : ky]: (L ? s[kx] : s[ky]) - k });
-      let bx = 16;
-      const b1 = both(mine), b2 = both(1);
-      h += btn(bx, ay, 132, '两边都减 ' + nm(mine), b1, other >= mine && has(b1), other >= mine && has(b1) ? '两边同时减去同一个：还相等' : s.m > 1 ? '右边还有括号：先去括号' : '另一边不够减 ' + nm(mine) + '（这里没有负数）'); bx += 140;
-      if (mine > 1) { h += btn(bx, ay, 116, '两边都减 ' + nm(1), b2, other >= 1 && has(b2), other >= 1 && has(b2) ? '两边同时减去同一个：还相等' : '另一边没有可以减的'); bx += 124; }
+      const b1 = both(mine), b2 = both(1), why = !O.ot ? (O.L ? '右边' : '左边') + '还有括号：先去括号' : '另一边不够减 ' + nm(mine) + '（这里没有负数）';
+      h += btn(bx, ay, 132, '两边都减 ' + nm(mine), b1, other >= mine && has(b1), other >= mine && has(b1) ? '两边同时减去同一个：还相等' : why); bx += 140;
+      if (mine > 1) { h += btn(bx, ay, 116, '两边都减 ' + nm(1), b2, other >= 1 && has(b2), other >= 1 && has(b2) ? '两边同时减去同一个：还相等' : !O.ot ? why : '另一边没有可以减的'); bx += 124; }
       h += btn(bx, ay, 132, '只这边减 ' + nm(mine), lone(mine), true, '只动一边：两边不再相等', true); bx += 140;
-      if (mv) h += btn(bx, ay, 130, '移到' + (L ? '右边' : '左边') + '（变号）', both(mine), other >= mine, '移项：' + nm(mine) + ' 移到另一边变成 −' + nm(mine) + '，就是两边都减 ' + nm(mine));
-    } else h += K.text(16, ay + 17, s.k > 1 || s.m > 1 ? '点上面的括号，对它做一步' : '点上面一行里的一项，对它做一步', { size: 12, anchor: 'start', fill: '#4a5568' });
+      if (mv && LQ().plain(s)) h += btn(bx, ay, 130, '移到' + (O.L ? '右边' : '左边') + '（变号）', b1, other >= mine, '移项：' + nm(mine) + ' 移到另一边变成 −' + nm(mine) + '，就是两边都减 ' + nm(mine));
+    } else h += K.text(16, ay + 17, s.k !== 1 || s.m > 1 ? '点上面的括号，对它做一步' : '点上面一行里的一项，对它做一步', { size: 12, anchor: 'start', fill: '#4a5568' });
     // 两边 ÷ n
     const dy = ay + 34, divs = [];
-    if (s.a + s.c > 0 && LQ().plain(s) && s.b >= 0) for (let n = 2; n <= NMAX && divs.length < 3; n++) if ([s.a, s.b, s.c, s.d].every((v) => v % n === 0)) divs.push(n);
+    if ((s.a || s.c) && LQ().plain(s) && s.b >= 0 && s.d >= 0) for (let n = 2; n <= NMAX && divs.length < 3; n++) if ([s.a, s.b, s.c, s.d].every((v) => v % n === 0)) divs.push(n);
     divs.forEach((n, i) => { h += btn(16 + i * 112, dy, 104, '两边 ÷ ' + n, stepTo(p, { a: s.a / n, b: s.b / n, c: s.c / n, d: s.d / n }), true, '两边同时除以 ' + n + '：还相等'); });
     // 说一句
     const ny = dy + 52;
@@ -174,13 +194,14 @@
         alias: ['式子', '方程', '解方程', '等式的性质', '一步一步', '两边同时'],
         props: {
           // a、b、c、d 是出题人设的（或联动组摆的），孩子在卡片上点项做步子，不在属性面板里填：hidden
-          a: I(0, NMAX, 2, '左边几个 x', { hidden: true }), b: I(-NMAX, NMAX, 3, '左边的数（负的是减几）', { hidden: true, qmin: 0 }), c: I(0, NMAX, 0, '右边几个 x', { hidden: true }), d: I(0, NMAX, 11, '右边的数', { hidden: true }),
+          a: I(-NMAX, NMAX, 2, '左边几个 x（负的是减几个 x）', { hidden: true, qmin: 0 }), b: I(-NMAX, NMAX, 3, '左边的数（负的是减几）', { hidden: true, qmin: 0 }), c: I(-NMAX, NMAX, 0, '右边几个 x（负的是减几个 x）', { hidden: true, qmin: 0 }), d: I(-NMAX, NMAX, 11, '右边的数（负的是减几）', { hidden: true, qmin: 0 }),
           x0: I(1, XMAX, 4, 'x 的真实值（出题人设）', { hidden: true }),
           sel: { type: 'text', label: '选中的项（自动）', default: '', write: true, hidden: true, view: true },   // view：只是界面上点中了哪一项，改它不进撤销（js/ui/app.js 的 tx）
           rows: { type: 'text', label: '每一行（自动记录）', default: '', write: true, hidden: true },
           ask: { type: 'text', label: '追问（题干|选项|*对的选项）', default: '', write: true, hidden: true },
-          k: I(1, KMAX, 1, '左边括号外面乘几（1 是没有括号）', { hidden: true }),
+          k: I(-KMAX, KMAX, 1, '左边括号外面乘几（1 是没有括号，负的是减去几组）', { hidden: true, qmin: 1 }),
           e: I(0, NMAX, 0, '左边括号外面再加几', { hidden: true }), m: I(1, KMAX, 1, '右边括号外面乘几（1 是没有括号）', { hidden: true }),
+          f: I(0, NMAX, 0, '左边括号外面还有几个 x', { hidden: true }), h: I(0, NMAX, 0, '右边括号外面再加几', { hidden: true }),
           mv: { type: 'bool', label: '写成移项的样子（出题人开）', default: false, write: true, hidden: true },
           pick: { type: 'text', label: '追问选了第几个', default: '', write: true, hidden: true },
         },
@@ -199,8 +220,8 @@
         compute: (c) => {
           const s = st(c.props), ok = bal(s), sol = solvedOf(s), X = U.Poly.variable('x'), C = (n) => U.Poly.const(Q(n)), f = LQ().flat(s);
           const apart = LQ().plain(s) && ok && ((s.b === 0 && s.c === 0 && s.a > 0) || (s.d === 0 && s.a === 0 && s.c > 0));
-          const o = { stage: num(sol !== null ? 2 : apart ? 1 : 0), okn: num(ok ? 1 : 0), moves: num(rowsOf(c.props).length - 1), xsides: num((s.a > 0 ? 1 : 0) + (s.c > 0 ? 1 : 0)),
-            eq: U.val('eqn', U.Eqn.make(U.Poly.add(U.Poly.mul(C(f[0]), X), C(f[1])), U.Poly.add(U.Poly.mul(C(f[2]), X), C(f[3])), '=')), brk: num(s.k > 1 || s.m > 1 ? 1 : 0) };
+          const o = { stage: num(sol !== null ? 2 : apart ? 1 : 0), okn: num(ok ? 1 : 0), moves: num(rowsOf(c.props).length - 1), xsides: num((f[0] ? 1 : 0) + (f[2] ? 1 : 0)),
+            eq: U.val('eqn', U.Eqn.make(U.Poly.add(U.Poly.mul(C(f[0]), X), C(f[1])), U.Poly.add(U.Poly.mul(C(f[2]), X), C(f[3])), '=')), brk: num(s.k !== 1 || s.m > 1 ? 1 : 0) };
           if (sol !== null) o.solved = num(sol);
           asksOf(c.props).forEach((a, i) => { if (a.pick) o['q' + (i + 1)] = num(a.pick); });
           return o;
@@ -213,9 +234,11 @@
   // 括号（2026-11-29）：联动组的 lineq 也认 k 了，k(ax + b) 原样进组；在这一台上点括号做的三步（去括号、只乘 x、两边 ÷ k）别的台跟着做
   U.Forms.adapt('lineq', 'eqstepbench', {
     // 2026-12-05：括号外面的数 e、右边的括号 m、左边减几也原样进组（e、m 是默认值时不写，和以前读出来的一样）
-    toState: (p) => Object.assign({ k: Math.max(1, +p.k || 1), a: p.a, b: p.b, c: p.c, d: p.d }, +p.e ? { e: +p.e } : {}, +p.m > 1 ? { m: +p.m } : {}),
-    fromState: (s, p, step) => { const k = s.k || 1, e = s.e || 0, m = s.m || 1; return step ? { a: s.a, b: s.b, c: s.c, d: s.d, x0: s.x0, k, e, m, rows: append(p, Object.assign({}, s, { k, e, m }), FORM().label(step)), sel: '' } : { a: s.a, b: s.b, c: s.c, d: s.d, x0: s.x0, k, e, m, rows: '', sel: '' }; },
-    can: (s) => ((s.k || 1) > KMAX || (s.m || 1) > KMAX ? '式子台括号外面最多乘 ' + KMAX : [s.a, Math.abs(s.b), s.c, s.d, s.e || 0].every((v) => v <= NMAX) && !(s.x0 > XMAX) ? null : '式子台里的数最多到 ' + NMAX),
+    //   2026-12-06：括号外面的 x（f）、右边括号外面的数（h）、k 是负数、x 前面是减号也原样进组（wide：认这些写法）
+    wide: true,
+    toState: (p) => Object.assign({ k: kOf(p), a: p.a, b: p.b, c: p.c, d: p.d }, +p.e ? { e: +p.e } : {}, +p.m > 1 ? { m: +p.m } : {}, +p.f ? { f: +p.f } : {}, +p.h ? { h: +p.h } : {}),
+    fromState: (s, p, step) => { const k = s.k || 1, e = s.e || 0, m = s.m || 1, f = s.f || 0, h = s.h || 0; return step ? { a: s.a, b: s.b, c: s.c, d: s.d, x0: s.x0, k, e, m, f, h, rows: append(p, Object.assign({}, s, { k, e, m, f, h }), FORM().label(step)), sel: '' } : { a: s.a, b: s.b, c: s.c, d: s.d, x0: s.x0, k, e, m, f, h, rows: '', sel: '' }; },
+    can: (s) => (Math.abs(s.k || 1) > KMAX || (s.m || 1) > KMAX ? '式子台括号外面最多乘 ' + KMAX : [s.a, s.b, s.c, s.d, s.e || 0, s.f || 0, s.h || 0].every((v) => Math.abs(v) <= NMAX) && !(s.x0 > XMAX) ? null : '式子台里的数最多到 ' + NMAX),
   });
   U.EqStepBench = { st, rowsOf, append, stepTo, terms, mvOf, bal, txt };
 })(typeof globalThis !== 'undefined' ? globalThis : window);
