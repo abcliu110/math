@@ -56,6 +56,8 @@
     c.flash = gd ? null : SG.flashOf(e);   // 联动组里别的台刚做了一步：这一台把刚变的部分闪一下（见 flashOf）
     let body = '', badge = '';
     try { body = SG.isWsDef(e.type) ? SG.wsBody(e, g.w, cH) : fitBody(d.draw(c), g.w) + gripsSvg(d, c); } catch (x) { body = K.text(g.w / 2, cH / 2, '画不出来', { fill: 'var(--bad)' }); }
+    // 拖过档换档时的过渡（2026-12-06 H2，stage-core.js 的 rescaleGeom）：图以把手为中心从原来的大小缩（放）到新的大小，g.k 是这一刻放大几倍
+    if (g.k && g.k !== 1 && g.gc) body = '<g data-rescale-anim="1" transform="translate(' + g.gc.x + ' ' + g.gc.y + ') scale(' + g.k.toFixed(4) + ') translate(' + -g.gc.x + ' ' + -g.gc.y + ')">' + body + '</g>';
     // 工作区的标题步数只数学生做的步骤（和下面的步骤清单是同一批）
     try { badge = SG.isWsDef(e.type) ? (SG.wsSteps(e).length ? SG.wsSteps(e).length + ' 步' : '') : d.badge ? d.badge(c) : ''; } catch (x) { badge = ''; }
     // 联动组“放大一台”时的小图（stage-forms.js 的 thumbOf）：CSS 缩小，只能看，点一下换它放大

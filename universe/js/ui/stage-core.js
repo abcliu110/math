@@ -22,14 +22,32 @@
   //   opt.drag.young：1、2 年级的题（和 c.young 同一个判断），面积模型低年级小长方形格子画大，拖着时卡片要按它算
   //   sizeOf(e, p0)：按冻结的属性 p0 算卡片大小（p0 为空就是平时的大小）
   const gripDragOf = (e) => (SG.drag && SG.drag.kind === 'grip' && SG.drag.id === e.id && SG.drag.moved ? SG.drag : null);
+  //   opt.young（2026-12-06 H2）：不在拖的时候也给（面积模型低年级一格 44，卡片按它算大小）；高年级的题不给，和以前一样
   const sizeOf = (e, p0) => {
-    const bo = UI.isBench && UI.isBench(e.id) ? BENCH_OPT : undefined, gd = gripDragOf(e);
-    return def(e).size(e, p0 ? Object.assign({}, bo, { drag: { p0, grip: gd && gd.grip, young: !!(UI.YoungAid && UI.S && UI.YoungAid.isLow(UI.S.problem)) || undefined } }) : bo);
+    const bo = UI.isBench && UI.isBench(e.id) ? BENCH_OPT : undefined, gd = gripDragOf(e), young = !!(UI.YoungAid && UI.S && UI.YoungAid.isLow(UI.S.problem)) || undefined;
+    return def(e).size(e, p0 ? Object.assign({}, bo, { drag: { p0, grip: gd && gd.grip, young } }) : young ? Object.assign({}, bo, { young }) : bo);
   };
   // 拖着图太大了（2026-12-05 G2）：stage-drag.js 的 gripMove 把比例尺按现在的值重新冻结（SG.drag.fz），图整体缩一档；为了把手不从鼠标下面跑开，
   //   画的东西在屏幕上挪 (dx, dy)（缩的时候以把手为中心）。往右、往下挪：卡片左上角不动，往右、往下长（最多长到 CARD_MAX，再多就整张卡片挪）；往左、往上挪：整张卡片挪
+  // 2026-12-06（H2）：声明了 dragRescale 的器材拖着时换一种算法（rescaleGeom）：标题栏、按钮留在按下时的位置（卡片左上角不往把手那边挪），
+  //   换档时图以把手为中心从原来的大小在 ANIM_MS 毫秒里缩（放）到新的大小（gd.anim，见 stage-drag.js 的 rescale），卡片框按新的大小（图由小变大时跟着动画长）
+  const ANIM_MS = 200;
+  const animK = (gd) => { const a = gd && gd.anim; if (!a) return 1; const t = Math.min(1, (performance.now() - a.t0) / ANIM_MS); if (t >= 1) { gd.anim = null; return 1; } const u = 1 - Math.pow(1 - t, 3); return a.k0 + (1 - a.k0) * u; };
+  // 拖着（dragRescale）：画的东西（画布原点在 (e.x + dx, e.y + dy + HD)）占 [bx0, bx1] × [by0, by1]；动画中以把手 gd.gc 为中心放大 k 倍；
+  //   卡片左上角取按下时的位置 (e.x, e.y) 和图的左上角里靠左上的那个（图往左上长才跟着挪），右下角就是图的右下角
+  const rescaleGeom = (e, gd, sz) => {
+    const k = animK(gd), dx = +gd.dx || 0, dy = +gd.dy || 0;
+    const [sw, sh, sox, soy] = sz;
+    let bx0 = e.x + dx - (+sox || 0), by0 = e.y + dy - (+soy || 0) + HD, bx1 = bx0 + sw, by1 = by0 + sh - HD;
+    // 卡片框只在图由小变大时跟着动画变（不会超出松手那一档的框）；图由大变小时框直接是新的大小，多出来的那一点被卡片裁掉，卡片不会一下子大出去、露出台面
+    if (k < 1 && gd.gc) { const gx = e.x + dx + gd.gc.x, gy = e.y + dy + HD + gd.gc.y, S = (v, c) => c + k * (v - c); bx0 = S(bx0, gx); bx1 = S(bx1, gx); by0 = S(by0, gy); by1 = S(by1, gy); }
+    //   只有图缩了以后左上空出来的地方加上图超过 CARD_MAX 时（顶着台面边拖了很远），卡片左上角才往右下挪，卡片不超过 CARD_MAX
+    const M = K.big.CARD_MAX, x = Math.max(Math.min(e.x, Math.floor(bx0)), Math.min(Math.floor(bx0), Math.ceil(bx1 - M[0]))), y = Math.max(Math.min(e.y, Math.floor(by0 - HD)), Math.min(Math.floor(by0 - HD), Math.ceil(by1 - M[1])));
+    return { x, y, w: Math.ceil(bx1 - x), h: Math.ceil(by1 - y), ox: e.x + dx - x, oy: e.y + dy - y, k, gc: gd.gc };
+  };
   const geom = (e) => {
     const gd = gripDragOf(e), sz = sizeOf(e, gd ? gd.fz || gd.p0 : null), fw = !(e.w > 0), fh = !(e.h > 0), M = K.big.CARD_MAX;
+    if (gd && fw && fh && def(e).dragRescale) return rescaleGeom(e, gd, sz);
     // 拖着的时候器材可以往左、往上长（size 的第 3、4 个数，U.kit.big.grow 给出）：卡片往左上挪这么多，画布原点跟着挪（viewBox 从负数开始），画的东西在屏幕上不动
     const dx = gd && fw ? +gd.dx || 0 : 0, dy = gd && fh ? +gd.dy || 0 : 0, px = Math.max(0, Math.min(dx, M[0] - sz[0])), py = Math.max(0, Math.min(dy, M[1] - sz[1]));
     const ox = gd && fw ? (+sz[2] || 0) + px : 0, oy = gd && fh ? (+sz[3] || 0) + py : 0;
@@ -70,5 +88,5 @@
   const pickOf = (v) => v.name || '#' + v.key;
   // 找回选中的对象：'#' 开头的按键找（实体 id 和口），其余按稳定名字找。返回和 U.Names.resolve 一样的形状
   const resolvePick = (name) => { if (name[0] !== '#') return U.Names.resolve(UI.S.scene, name); const [id, port] = name.slice(1).split('.'); const e = UI.S.scene.entities[id]; if (!e) return 'missing: ' + name; const node = (UI.S.D || {})[id]; return { name, id, port, ent: e, value: (node && node.out[port]) || null }; };
-  Object.assign(SG, { def, BENCH_OPT, geom, sizeOf, dbl, SIGLV, defOf, roleOf, WS_COL, LINE_DASH, colIdx, escA, numOf, isWsDef, wsCfg, inWs, wsKids, wsNames, pickOf, resolvePick });
+  Object.assign(SG, { def, BENCH_OPT, geom, animK, ANIM_MS, sizeOf, dbl, SIGLV, defOf, roleOf, WS_COL, LINE_DASH, colIdx, escA, numOf, isWsDef, wsCfg, inWs, wsKids, wsNames, pickOf, resolvePick });
 })(window);

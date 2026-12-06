@@ -66,24 +66,118 @@
   function gripDown(e, el, ev) {
     const svg = el.closest('svg'); if (!svg) return;
     const pv = Preview.begin([e.id]);
-    SG.drag = { kind: 'grip', id: e.id, grip: el.dataset.grip, svg, p0: pv.p0[e.id], pv, sx: ev.clientX, sy: ev.clientY, moved: false };
+    SG.drag = { kind: 'grip', id: e.id, grip: el.dataset.grip, svg, p0: pv.p0[e.id], pv, sx: ev.clientX, sy: ev.clientY, moved: false, pe: { clientX: ev.clientX, clientY: ev.clientY } };
     SG.render();
   }
+  // 按鼠标在屏幕上的 pt 算出这一下的属性（器材的 drag），放进预览；dragRescale 的器材再看要不要换档（rescale）、记下把手在画布上的位置 d.gc（换档动画以它为中心）。
+  //   c0、r、g 是这一下开始时的（上一帧画出来的卡片）。返回改了的属性，器材说不改就返回 null
+  function applyAt(e, def, d, gr, c0, pt, r, g) {
+    const p = UI.Space.screenToCanvas(pt, r, c0.w, c0.h);
+    if (g.ox || g.oy) { p.x -= g.ox; p.y -= g.oy; }   // 拖着时卡片往左上长了（viewBox 从负数开始）：换回器材的画布坐标
+    d.q = { x: p.x, y: p.y };   // 鼠标现在在卡片画布的哪里：器材画“正在拖”的样子时要用（见 stage-cards.js 的 c.drag）
+    let patch = null; try { patch = gr.drag(c0, p); } catch (x) { patch = null; }
+    if (!patch) return null;
+    const clean = {};
+    for (const k of Object.keys(patch)) { const P = def.props[k]; if (!P) continue; const cv = U.coerceProp(P, patch[k]); if (cv.ok) clean[k] = cv.v; }
+    Preview.reset(d.pv); Object.assign(e.props, clean);
+    d.grew = false;
+    if (def.dragRescale) { rescale(e, def, d, clean); d.gc = gripPos(e, def, d, d.fz || d.p0, e.props); }
+    return clean;
+  }
+  // 拖着的器材按冻结的比例尺 p0、属性 props 画时，这个把手在画布上的哪里
+  function gripPos(e, def, d, p0, props) {
+    const c = gripCtx(e, props); c.drag = { grip: d.grip, x: d.q ? d.q.x : 0, y: d.q ? d.q.y : 0, p0 };
+    let g = null; try { g = (def.grips(c) || []).find((x) => x.id === d.grip); } catch (x) { g = null; }
+    return g ? { x: g.x, y: g.y } : null;
+  }
+  // 试探用：一次 applyAt 会改掉的拖动状态，先存下来，试完还原
+  const keep = (d) => ({ fz: d.fz, dx: d.dx, dy: d.dy, q: d.q, anim: d.anim, gc: d.gc });
+  const back = (d, s) => Object.assign(d, s);
+  // 卡片（不算换档动画，按松手以后的那一档）在台面上各边露出去多少（屏幕像素），以及卡片左上 a、右下 b2（台面里的坐标）
+  const EDGE = 3, CATCH = 5, STUCK = 0.001, WIDER = 2;   // STUCK：二分下来一点都走不动；WIDER：换档后卡片在把手外侧宽出这么多像素算“换档让它露出去”
+  function pokeOf(e, d) {
+    const S = UI.S, Sp = UI.Space, an = d.anim; d.anim = null; const g = SG.geom(e); d.anim = an;
+    const r = SG.stageEl.getBoundingClientRect(), a = Sp.stageToLocal(S.view, { x: g.x, y: g.y }), b = Sp.stageToLocal(S.view, { x: g.x + g.w, y: g.y + g.h });
+    const x1 = r.width - EDGE, y1 = r.height - UI.Layout.bottomReserve(SG.stageEl, L.BAR.fabGap) - EDGE;
+    return { l: Math.max(0, EDGE - a.x), r: Math.max(0, b.x - x1), t: Math.max(0, EDGE - a.y), b: Math.max(0, b.y - y1), a, b2: b };
+  }
+  // 卡片在把手（鼠标 pt）外侧还有多宽（露出去的那几边里最宽的）：换档以后这一截变宽了，说明是换档让卡片露出去的，不是把手顶到了边
+  function extOf(pk, pt, sides) {
+    const m = UI.Space.stageLocal(pt); let w = 0;
+    for (const sd of sides) w = Math.max(w, sd === 'r' ? pk.b2.x - m.x : sd === 'l' ? m.x - pk.a.x : sd === 'b' ? pk.b2.y - m.y : m.y - pk.a.y);
+    return w;
+  }
+  // 以卡片标题那一角（顶到右、下边时是左上角，顶到左、上边时是右下角）为中心缩多少倍，露出去的 pk 正好收回台面里；缩不到 0.5 倍或台面最小缩放就返回 0
+  function fitCorner(pk, sides) {
+    const a = pk.a, b = pk.b2, an = { x: sides.includes('l') ? b.x : a.x, y: sides.includes('t') ? b.y : a.y }; let f = 1;
+    if (pk.r > 0 && b.x > an.x) f = Math.min(f, (b.x - pk.r - an.x) / (b.x - an.x));
+    if (pk.l > 0 && a.x < an.x) f = Math.min(f, (an.x - a.x - pk.l) / (an.x - a.x));
+    if (pk.b > 0 && b.y > an.y) f = Math.min(f, (b.y - pk.b - an.y) / (b.y - an.y));
+    if (pk.t > 0 && a.y < an.y) f = Math.min(f, (an.y - a.y - pk.t) / (an.y - a.y));
+    f *= 0.99;
+    const lim = { min: L.ZOOM.min, max: L.ZOOM.max }, v = UI.Space.zoomView(UI.S.view, f, an, lim);
+    return f >= 0.5 && v.z > lim.min ? { f, an } : 0;
+  }
+  // 以鼠标 pt 为中心缩多少倍，露出去的 pk 正好收回台面里；缩不到 0.5 倍或台面最小缩放就返回 0（不缩）
+  function fitAround(pk, pt) {
+    const m = UI.Space.stageLocal(pt), a = pk.a, b = pk.b2; let f = 1;
+    if (pk.r > 0 && b.x > m.x) f = Math.min(f, (b.x - pk.r - m.x) / (b.x - m.x));
+    if (pk.l > 0 && a.x < m.x) f = Math.min(f, (m.x - a.x - pk.l) / (m.x - a.x));
+    if (pk.b > 0 && b.y > m.y) f = Math.min(f, (b.y - pk.b - m.y) / (b.y - m.y));
+    if (pk.t > 0 && a.y < m.y) f = Math.min(f, (m.y - a.y - pk.t) / (m.y - a.y));
+    f *= 0.99;
+    const lim = { min: L.ZOOM.min, max: L.ZOOM.max }, v = UI.Space.zoomView(UI.S.view, f, m, lim);
+    return f >= 0.5 && v.z > lim.min ? f : 0;
+  }
+  const worse = (p, q) => ['l', 'r', 't', 'b'].filter((s) => p[s] > q[s] + 0.5);
+  const lerpPt = (a, b, t) => ({ clientX: a.clientX + (b.clientX - a.clientX) * t, clientY: a.clientY + (b.clientY - a.clientY) * t });
   function gripMove(ev) {
     const S = UI.S, d = SG.drag, e = S.scene.entities[d.id]; if (!e) return;
     if (!d.moved && Math.hypot(ev.clientX - d.sx, ev.clientY - d.sy) < L.DRAG_SLOP) return;
     d.moved = true;
     const def = SG.def(e), c0 = gripCtx(e, d.fz || d.p0), gr = (def.grips(c0) || []).find((x) => x.id === d.grip); if (!gr || !gr.drag) return;
-    const svg = [...document.querySelectorAll('.card[data-id="' + d.id + '"] svg.bdy')][0] || d.svg, r = svg.getBoundingClientRect();
-    const p = UI.Space.screenToCanvas(ev, r, c0.w, c0.h), g = SG.geom(e);
-    if (g.ox || g.oy) { p.x -= g.ox; p.y -= g.oy; }   // 拖着时卡片往左上长了（viewBox 从负数开始）：换回器材的画布坐标
-    d.q = { x: p.x, y: p.y };   // 鼠标现在在卡片画布的哪里：器材画“正在拖”的样子时要用（见 stage-cards.js 的 c.drag）
-    let patch = null; try { patch = gr.drag(c0, p); } catch (x) { patch = null; }
-    if (!patch) return;
-    const clean = {};
-    for (const k of Object.keys(patch)) { const P = def.props[k]; if (!P) continue; const cv = U.coerceProp(P, patch[k]); if (cv.ok) clean[k] = cv.v; }
-    Preview.reset(d.pv); Object.assign(e.props, clean);
-    S.D = W.evaluate(S.scene); if (def.dragRescale) rescale(e, def, d, clean); SG.render(); if (def.dragRescale) keepInStage(e, ev, d);   // 只对声明了 dragRescale 的器材（圆、三角形、面积推导、面积模型）
+    const svg = [...document.querySelectorAll('.card[data-id="' + d.id + '"] svg.bdy')][0] || d.svg, r = svg.getBoundingClientRect(), g = SG.geom(e);
+    const raw = { clientX: ev.clientX, clientY: ev.clientY };
+    let clean = null;
+    if (def.dragRescale && SG.stageEl && S.view) {
+      // 卡片不出台面（2026-12-06 H2，代替以前的“台面以鼠标为中心缩小、最多 0.6 倍”）：先按鼠标的位置试一下，卡片比上一帧多露出台面了，
+      //   就从上一帧的位置往鼠标那边二分，找卡片刚好不露出去的那一点（把手停在那里）。鼠标比它多走的（d.over）交给 edgeLoop：台面以卡片另一头为中心慢慢缩小，接着长
+      //   鼠标往回带（朝把手那边走）：不再让台面缩、数也不再长
+      const pr = d.raw, back0 = !!pr && ((raw.clientX - pr.clientX) * (pr.clientX - d.pe.clientX) + (raw.clientY - pr.clientY) * (pr.clientY - d.pe.clientY)) < 0;
+      d.raw = raw;
+      //   把手落在鼠标后面（上一下顶到了边）时一下最多追 CATCH 像素，不一下子跳一大截（图缩小了以后一像素管的数多）
+      const s0 = keep(d), base = pokeOf(e, d), lag = Math.hypot(raw.clientX - d.pe.clientX, raw.clientY - d.pe.clientY), tgt = d.over > 1 && lag > CATCH ? lerpPt(d.pe, raw, CATCH / lag) : raw;
+      clean = applyAt(e, def, d, gr, c0, tgt, r, g);
+      let eff = tgt; d.edgeSides = null;
+      if (clean) {
+        const pk = pokeOf(e, d), bad = worse(pk, base);
+        // 这一下换了档、图一下子变大了（比如低年级长方形从 11 拖回 10，一格从 17 变 44）：不挡着，台面以鼠标为中心缩到放得下（数不变，把手还在鼠标下面）
+        const fit = bad.length && d.grew ? fitAround(pk, tgt) : 0;
+        if (fit) { S.view = UI.Space.zoomView(S.view, fit, UI.Space.stageLocal(tgt), { min: L.ZOOM.min, max: L.ZOOM.max }); d.viewMoved = true; }
+        else if (bad.length) {
+          let lo = 0, hi = 1;
+          for (let i = 0; i < 8; i++) { const t = (lo + hi) / 2; back(d, s0); const cc = applyAt(e, def, d, gr, c0, lerpPt(d.pe, tgt, t), r, g); if (cc && !worse(pokeOf(e, d), base).length) lo = t; else hi = t; }
+          // 一点都走不动、而且再走一下就换档（比如低年级长方形 10 → 11，一格从 44 变 17，卡片最小宽度让把手右边空出一大截）：不挡着，台面以鼠标为中心缩到放得下
+          let fit2 = 0;
+          if (lo < STUCK) {
+            back(d, s0); const cc = applyAt(e, def, d, gr, c0, tgt, r, g);
+            if (cc && d.fz !== s0.fz) { const pk2 = pokeOf(e, d); if (extOf(pk2, tgt, bad) > extOf(base, d.pe, bad) + WIDER) fit2 = fitCorner(pk2, bad); }
+            if (fit2) {   // 以卡片标题那一角为中心缩：标题不动，把手跟着台面缩回来一点，再往鼠标那边追
+              clean = cc; const v0 = S.view, at = UI.Space.screenToStage(tgt, v0);
+              S.view = UI.Space.zoomView(v0, fit2.f, fit2.an, { min: L.ZOOM.min, max: L.ZOOM.max }); d.viewMoved = true;
+              const sp = UI.Space.stageToScreen(at); eff = { clientX: sp.x, clientY: sp.y }; d.edgeSides = bad;
+            }
+          }
+          if (!fit2) { eff = lerpPt(d.pe, tgt, lo); back(d, s0); clean = applyAt(e, def, d, gr, c0, eff, r, g); d.edgeSides = bad; }
+        }
+      }
+      if (back0) d.edgeSides = null;
+      if (!d.edgeSides) d.edgeStuck = false;
+      d.pe = eff; d.over = Math.hypot(raw.clientX - eff.clientX, raw.clientY - eff.clientY);
+    } else clean = applyAt(e, def, d, gr, c0, raw, r, g);
+    if (!clean) return;
+    S.D = W.evaluate(S.scene); SG.render();
+    if (def.dragRescale) { edgeLoop(e, d); animLoop(d); }
     if (gr.say) { let s = ''; try { s = gr.say(gripCtx(e, e.props)); } catch (x) { s = ''; } if (s) showTip(ev.clientX, ev.clientY, s, true); }
   }
   // 拖过档时图整体缩一档、以把手为中心（2026-12-05 G2，U.kit.big）：比例尺冻结在 d.fz（起先是按下那一刻的属性 p0）。每拖一下，看按现在的值换档以后
@@ -91,33 +185,60 @@
   //   把手前后的位置差记进 d.dx、d.dy（stage-core.js 的 geom 把画的东西挪这么多）：把手还在鼠标下面，换算也接着用新的比例尺。
   //   这样拖着的时候图总是按松手以后的那一档画，卡片不会长得很大（以前圆半径拖到 30 还按 17 像素一格画，卡片 1100 多像素宽），右边的算式一直在卡片里；
   //   往回拖也一样换回大一档。器材声明 dragRescale: true 才这样做（比例尺靠 U.kit.big.frozen 的那几台）。换了返回 true
+  //   2026-12-06（H2）：换档不再一下子跳：量出新旧两档差几倍（把这一下改的数各加 1，看把手在两档里各挪多远），d.anim 记下从几倍开始，
+  //   stage-core.js 的 rescaleGeom 在 ANIM_MS 毫秒里以把手为中心缩（放）回 1 倍；动画中又换档就从现在的倍数接着算，拖着重画不会把它打断
   function rescale(e, def, d, clean) {
     if (e.w > 0 || e.h > 0 || !def.grips) return false;
     const z = d.fz || d.p0, fz = Object.assign({}, z);
     for (const k of Object.keys(clean)) if (typeof clean[k] === 'number') fz[k] = clean[k];
-    const at = (p0) => { const c = gripCtx(e, e.props); c.drag = { grip: d.grip, x: d.q ? d.q.x : 0, y: d.q ? d.q.y : 0, p0 }; let g = null; try { g = (def.grips(c) || []).find((x) => x.id === d.grip); } catch (x) { g = null; } return g; };
-    const g1 = at(z), g2 = at(fz); if (!g1 || !g2) return false;
-    const ddx = g1.x - g2.x, ddy = g1.y - g2.y; if (Math.abs(ddx) < 0.5 && Math.abs(ddy) < 0.5) return false;
+    const g1 = gripPos(e, def, d, z, e.props), g2 = gripPos(e, def, d, fz, e.props); if (!g1 || !g2) return false;
+    if (Math.abs(g1.x - g2.x) < 0.5 && Math.abs(g1.y - g2.y) < 0.5) return false;
+    const pp = Object.assign({}, e.props);
+    for (const k of Object.keys(clean)) if (typeof clean[k] === 'number') { const P = def.props[k] || {}; pp[k] = clean[k] + (P.max !== undefined && clean[k] + 1 > P.max ? -1 : 1); }
+    const h1 = gripPos(e, def, d, z, pp), h2 = gripPos(e, def, d, fz, pp), s1 = h1 ? Math.hypot(h1.x - g1.x, h1.y - g1.y) : 0, s2 = h2 ? Math.hypot(h2.x - g2.x, h2.y - g2.y) : 0;
+    const kr = s1 > 0.01 && s2 > 0.01 ? s1 / s2 : 1;
+    // 把手和鼠标之间取整差的那一点（旧的一格大，最多差半格）也按新旧倍数缩：不然换到小一档后这点差超过半格，下一下又算回原来的数，来回跳（低年级长方形 10 ↔ 11）
+    const q = d.q, at = (a) => (q && Math.abs(g1[a] - q[a]) <= s1 ? q[a] + (g1[a] - q[a]) / kr : g1[a]), ddx = at('x') - g2.x, ddy = at('y') - g2.y;
+    const k0 = Math.max(0.5, Math.min(2, SG.animK(d) * kr));   // 一下子跳了很多（比如顶到边以后追上来）也只从 2 倍以内开始
+    d.anim = Math.abs(k0 - 1) > 0.01 ? { t0: performance.now(), k0 } : null;
+    d.grew = kr < 0.99;   // 换到了大一档（图变大）
     d.fz = fz; d.dx = (d.dx || 0) + ddx; d.dy = (d.dy || 0) + ddy;
     if (d.q) d.q = { x: d.q.x - ddx, y: d.q.y - ddy };   // 鼠标在挪过的画布上的位置
     return true;
   }
-  // 拖着卡片长出了台面（2026-12-05 G2）：台面以鼠标为中心缩小一点（鼠标下面的把手不动），卡片整张回到台面里；松手后台面重新适应（d.viewMoved）
-  function keepInStage(e, ev, d) {
-    const S = UI.S, Sp = UI.Space; if (!SG.stageEl || !S.view) return false;
-    const r = SG.stageEl.getBoundingClientRect(), g = SG.geom(e), a = Sp.stageToLocal(S.view, { x: g.x, y: g.y }), b = Sp.stageToLocal(S.view, { x: g.x + g.w, y: g.y + g.h }), m = Sp.stageLocal(ev);
-    const x0 = 2, y0 = 2, x1 = r.width - 2, y1 = r.height - UI.Layout.bottomReserve(SG.stageEl, L.BAR.fabGap);
-    let f = 1;
-    if (a.x < x0 && m.x > x0) f = Math.min(f, (m.x - x0) / (m.x - a.x));
-    if (b.x > x1 && m.x < x1) f = Math.min(f, (x1 - m.x) / (b.x - m.x));
-    if (a.y < y0 && m.y > y0) f = Math.min(f, (m.y - y0) / (m.y - a.y));
-    if (b.y > y1 && m.y < y1) f = Math.min(f, (y1 - m.y) / (b.y - m.y));
-    if (f >= 0.999) return false;
-    // 一次拖动台面最多缩到按下时的 0.6 倍：鼠标顶到台面边上时不一下子缩得很小（那时卡片在鼠标外侧的那一点可能露出台面，松手就回来）
-    if (!d.z0) d.z0 = S.view.z;
-    const lim = { min: Math.max(L.ZOOM.min, 0.6 * d.z0), max: L.ZOOM.max }; if (S.view.z <= lim.min + 1e-6) return false;
-    S.view = Sp.zoomView(S.view, f * 0.99, m, lim); d.viewMoved = true; SG.render();
-    return true;
+  // 换档动画（d.anim）：鼠标不动时也一帧一帧重画到放完；鼠标动了照常重画（倍数按时间算，不会被打断）
+  function animLoop(d) {
+    if (!d.anim || d.animRaf) return;
+    const step = () => { d.animRaf = 0; if (SG.drag !== d || !d.anim) return; SG.render(); if (d.anim) d.animRaf = requestAnimationFrame(step); };
+    d.animRaf = requestAnimationFrame(step);
+  }
+  // 鼠标顶到台面边上（卡片再长就露出去了，d.over > 0）：台面以卡片另一头为中心慢慢缩小（标题栏不动），腾出地方，把手接着往鼠标那边长；
+  //   鼠标顶得越远缩得越快。鼠标退回来、长到头（0.6 秒没长）或台面缩到最小就停。松手后台面重新适应（d.viewMoved）
+  function edgeLoop(e, d) {
+    if (d.edgeRaf || d.edgeStuck || !(d.over > 1)) return;
+    let last = performance.now();
+    const step = () => {
+      d.edgeRaf = -1;   // 正在走这一帧：里面调的 gripMove 不再另起一个
+      const S = UI.S, Sp = UI.Space; if (SG.drag !== d || !d.raw || !(d.over > 1) || !S.scene.entities[d.id]) { d.edgeRaf = 0; return; }
+      const now = performance.now(), dt = Math.min(0.05, (now - last) / 1000); last = now;
+      const key = JSON.stringify(e.props), sd = d.edgeSides;
+      if (sd) {   // 顶着边：台面缩一点（没顶着、只是把手还没追上鼠标，就只追）
+        const pk = pokeOf(e, d), st = SG.stageEl.getBoundingClientRect();
+        const an = { x: sd.includes('l') ? pk.b2.x : pk.a.x, y: sd.includes('t') ? pk.b2.y : pk.a.y };   // 顶到右、下边（或没顶到这一向）以卡片左上角为中心：标题栏在屏幕上不动
+        an.x = Math.max(0, Math.min(st.width, an.x)); an.y = Math.max(0, Math.min(st.height, an.y));
+        const rate = Math.min(0.6, 0.15 + 0.004 * d.over), v0 = S.view, hold = Sp.screenToStage(d.pe, v0);   // 上一帧把手停的地方（台面坐标）
+        S.view = Sp.zoomView(S.view, Math.exp(-rate * dt), an, { min: L.ZOOM.min, max: L.ZOOM.max });
+        if (Math.abs(S.view.z - v0.z) < 1e-6) { d.edgeRaf = 0; return; }   // 台面缩到最小了
+        d.viewMoved = true;
+        const hp = Sp.stageToScreen(hold); d.pe = { clientX: hp.x, clientY: hp.y };   // 上一帧把手停的地方跟着台面一起缩
+        SG.render();
+      }
+      gripMove(d.raw);
+      if (JSON.stringify(e.props) !== key) d.edgeT = now; else if (now - d.edgeT > 600) { d.edgeRaf = 0; d.edgeStuck = true; return; }   // 0.6 秒都没长：长到头了（鼠标退回来以前不再缩）
+      d.edgeRaf = d.over > 1 ? requestAnimationFrame(step) : 0;
+    };
+    d.edgeT = performance.now();
+    d.edgeRaf = requestAnimationFrame(step);
   }
   function gripUp(d) {
     const S = UI.S, e = S.scene.entities[d.id]; showTip(0, 0, '');

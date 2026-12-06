@@ -99,6 +99,8 @@ const ok = (c, m) => { if (c) { pass++; console.log('  ok   ' + m); } else { fai
   { // 2026-12-05 起：拖过 10 时图以把手为中心缩一档（把手还在鼠标下面），之后一格 8.5 像素：一点一点拖到 12
     await closeDlg(); const g = await gripAt('r'); let x = g.x; await p.mouse.move(g.x, g.y); await p.mouse.down();
     for (let i = 0; i < 80 && (await ent('circlebench')).r < 12; i++) { x += 2; await p.mouse.move(x, g.y); await p.waitForTimeout(20); }
+    // 2026-12-06（H2）：卡片顶到台面边时把手停下、台面缩着让数接着长，可能多长一点：鼠标回到把手上，再一点一点往回拖到 12
+    if ((await ent('circlebench')).r > 12) { const g1 = await gripAt('r'); x = g1.x; await p.mouse.move(x, g.y); await p.waitForTimeout(60); for (let i = 0; i < 120 && (await ent('circlebench')).r > 12; i++) { x -= 1; await p.mouse.move(x, g.y); await p.waitForTimeout(20); } }
     await p.mouse.up(); await p.waitForTimeout(250);
   }
   ok((await ent('circlebench')).r === 12, '从 10 拖到 12（过了 10 图缩一档，把手跟着鼠标）');

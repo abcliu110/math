@@ -5191,9 +5191,8 @@ console.log('收尾 G2（2026-12-05）：拖过档时图缩一档（卡片不变
       eq(gs.map((g) => g.id), ['w', 'h', 'vnew', 'hnew'], w + ' × ' + h);
       for (let i = 0; i < gs.length; i++) for (let j = 0; j < i; j++) truthy(Math.hypot(gs[i].x - gs[j].x, gs[i].y - gs[j].y) >= 44, w + ' × ' + h + '：' + gs[i].id + ' 和 ' + gs[j].id + ' 挤在一起');
       const wg = gs[0], cell = (wg.x - 46) / w;
-      truthy(cell >= 17 && cell <= 44 && w * cell <= 176, w + ' × ' + h + ' 一格 ' + cell);
-      if (Math.max(w, h) <= 4) eq(cell, 44, w + ' × ' + h + ' 一格 44');
-      const sz = A.size({ props: c.props }); truthy(sz[0] >= 46 + w * cell + 44 + 22 && sz[1] >= 44 + h * cell + 60, '卡片放得下：' + sz);
+      eq(cell, 44, w + ' × ' + h + ' 一格 44（2026-12-06 H2：长、宽都在 10 以内一律 44）');
+      const sz = A.size({ props: c.props }, { young: true }); truthy(sz[0] >= 46 + w * cell + 44 + 22 && sz[1] >= 44 + h * cell + 60, '卡片放得下：' + sz);
       const vn = gs[2], hn = gs[3];
       if (w >= 2) eq(vn.drag(c, { x: 46 + Math.floor(w / 2) * cell + 3, y: 44 + 10 }).vcuts, String(Math.floor(w / 2)), w + ' × ' + h + ' 竖着切');
       if (h >= 2) eq(hn.drag(c, { x: 46 + 10, y: 44 + Math.floor(h / 2) * cell - 3 }).hcuts, String(Math.floor(h / 2)), w + ' × ' + h + ' 横着切');
@@ -5206,6 +5205,35 @@ console.log('收尾 G2（2026-12-05）：拖过档时图缩一档（卡片不变
     // 高年级不变（一格 17，剪刀在左上角）
     const hi = A.grips(C('areamodel', { mode: 0, w: 4, h: 2, vcuts: '', hcuts: '' }));
     eq(hi.map((g) => [g.id, g.x, g.y]), [['w', 46 + 68, 44 + 17], ['h', 46 + 34, 44 + 34], ['vnew', 46, 26], ['hnew', 28, 44]]);
+  });
+}
+console.log('补做 H2（2026-12-06）：低年级面积模型长、宽 5 到 10 也一格 44（相邻两刀的把手隔开 44）、长或宽是 1 时拖剪刀说切不开');
+{
+  const defP = (type) => { const o = {}; for (const [k, v] of Object.entries(U.types[type].props)) o[k] = v.default; return o; };
+  const C = (props, young) => { const p = Object.assign(defP('areamodel'), { mode: 0 }, props); return { ent: { props: p }, props: p, d: {}, out: {}, w: 700, h: 400, young }; };
+  const A = U.types.areamodel;
+  t('低年级 5 × 5 到 10 × 10 切满：每格 44，所有把手两两横着或竖着隔开 ≥ 44；卡片放得下又不超过 CARD_MAX；高年级不变', () => {
+    const M = U.kit.big.CARD_MAX;
+    for (const [w, h] of [[5, 5], [7, 5], [6, 4], [10, 10], [10, 3], [2, 9]]) {
+      const all = (n) => Array.from({ length: n - 1 }, (_, i) => i + 1).join(',');
+      const c = C({ w, h, vcuts: all(w), hcuts: all(h) }, true), gs = A.grips(c);
+      eq((gs[0].x - 46) / w, 44, w + ' × ' + h + ' 一格');
+      for (let i = 0; i < gs.length; i++) for (let j = 0; j < i; j++) truthy(Math.abs(gs[i].x - gs[j].x) >= 44 || Math.abs(gs[i].y - gs[j].y) >= 44, w + ' × ' + h + '：' + gs[i].id + ' 和 ' + gs[j].id + ' 挤在一起 ' + JSON.stringify([gs[i].x, gs[i].y, gs[j].x, gs[j].y]));
+      const sz = A.size({ props: c.props }, { young: true }), xs = gs.map((g) => g.x), ys = gs.map((g) => g.y);
+      truthy(sz[0] >= Math.max(...xs) + 22 && sz[1] >= 44 + h * 44 + 60 && sz[0] <= M[0] && sz[1] <= M[1], w + ' × ' + h + ' 卡片 ' + sz + '，把手最右 ' + Math.max(...xs));
+    }
+    // 11 以上和高年级照旧（一格 17 以下）
+    eq((A.grips(C({ w: 11, h: 4, vcuts: '', hcuts: '' }, true))[0].x - 46) / 11, 17);
+    eq((A.grips(C({ w: 7, h: 5, vcuts: '', hcuts: '' }))[0].x - 46) / 7, 17);
+    eq(A.size({ props: C({ w: 7, h: 5 }).props }), A.size({ props: C({ w: 7, h: 5 }).props }, undefined));
+  });
+  t('长或宽是 1：拖剪刀时提示“只有 1 格，切不开”，切不出刀；长、宽不是 1 照常说切在哪', () => {
+    const g1 = A.grips(C({ w: 1, h: 1, vcuts: '', hcuts: '' }, true)), vn = g1.find((g) => g.id === 'vnew'), hn = g1.find((g) => g.id === 'hnew');
+    const c1 = C({ w: 1, h: 1, vcuts: '', hcuts: '' }, true);
+    eq(vn.drag(c1, { x: 46 + 30, y: 60 }).vcuts, ''); eq(hn.drag(c1, { x: 60, y: 44 + 30 }).hcuts, '');
+    eq(vn.say(c1), '长只有 1 格，竖着切不开'); eq(hn.say(c1), '宽只有 1 格，横着切不开');
+    const c2 = C({ w: 1, h: 3, vcuts: '', hcuts: '1' }, true), g2 = A.grips(c2);
+    eq(g2.find((g) => g.id === 'vnew').say(c2), '长只有 1 格，竖着切不开'); eq(g2.find((g) => g.id === 'hnew').say(c2), '横着切在 1');
   });
 }
 console.log('\n' + pass + ' 通过，' + fail + ' 失败');
