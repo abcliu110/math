@@ -26,7 +26,9 @@
   const W = 680, BH = 172, BX = 210, ARM = 110, PW = 170, BMAX = 12, CMAX = 999, XMAX = 200, OLDC = 30;   // OLDC：砝码不超过这么多还一个一个画（和以前一样）
   // 把手 / 托盘 id 里的字母 → [第几种（0 圆盒、1 方盒、2 砝码）, 一次几个]
   const KJ = { x: [0, 1], y: [1, 1], c: [2, 1], t: [2, 10], h: [2, 100] };
-  const HS = 11, TW = 4, TH = 14, OS = 7;   // 大数时：一百一块 HS × HS，十个一条 TW × TH，一个 OS × OS
+  // 大数时：一百一块 HS × HS，十个一条 TW × TH，一个 OS × OS。2026-12-05 放大（以前 11、4 × 14、7：一个砝码只有 7 像素）：
+  //   平时按这个大小画；一盘摞得比横梁还高（横梁下面 SROOM 像素）就按 SK 一档一档画小，最小一档就是以前的大小
+  const HS = 16, TW = 6, TH = 20, OS = 10, SK = [1, 0.85, 0.7], SROOM = 56;
   const bigOf = (e) => Math.max(e[2], e[5]) > OLDC;
   const top = (i) => 14 + i * BH;
   const parse = (t) => { const a = String(t || '').split(/[,，]/).map((s) => Number(s.trim())); return a.length === 6 && a.every((n) => Number.isInteger(n) && n >= 0) ? a : [0, 0, 0, 0, 0, 0]; };   // [左x, 左y, 左砝码, 右x, 右y, 右砝码]
@@ -84,9 +86,9 @@
   const boxX = (x, y) => K.circle(x + 11, y + 11, 11, { fill: '#f5c26b', stroke: '#8a5a00', w: 1.6 }) + K.text(x + 11, y + 16, 'x', { size: 13, weight: 700, fill: '#5a3a00' });
   const boxY = (x, y) => K.rect(x, y, 22, 22, { fill: '#8fd19e', stroke: '#1f6a34', r: 3, w: 1.6 }) + K.text(x + 11, y + 16, 'y', { size: 13, weight: 700, fill: '#123f1e' });
   const wt = (x, y) => K.rect(x, y, 11, 11, { fill: '#9fb7d9', stroke: '#2f4a73', r: 2, w: 1 });
-  const one = (x, y) => K.rect(x, y, OS, OS, { fill: '#9fb7d9', stroke: '#2f4a73', r: 1.5, w: 0.9 });
-  const ten = (x, y) => { let s = K.rect(x, y, TW, TH, { fill: '#9fb7d9', stroke: '#2f4a73', r: 1, w: 0.9 }); for (let j = 2; j < 10; j += 2) s += K.line(x, y + j * TH / 10, x + TW, y + j * TH / 10, { stroke: '#2f4a73', w: 0.4 }); return '<g data-ten="1">' + s + '</g>'; };
-  const hund = (x, y) => { let s = K.rect(x, y, HS, HS, { fill: '#9fb7d9', stroke: '#2f4a73', r: 1, w: 1 }); for (let j = 2; j < 10; j += 2) s += K.line(x, y + j * HS / 10, x + HS, y + j * HS / 10, { stroke: '#2f4a73', w: 0.3 }) + K.line(x + j * HS / 10, y, x + j * HS / 10, y + HS, { stroke: '#2f4a73', w: 0.3 }); return '<g data-hund="1">' + s + '</g>'; };
+  const one = (x, y, os) => K.rect(x, y, os || OS, os || OS, { fill: '#9fb7d9', stroke: '#2f4a73', r: 1.5, w: 0.9 });
+  const ten = (x, y, tw, th) => { const W1 = tw || TW, H1 = th || TH; let s = K.rect(x, y, W1, H1, { fill: '#9fb7d9', stroke: '#2f4a73', r: 1, w: 0.9 }); for (let j = 2; j < 10; j += 2) s += K.line(x, y + j * H1 / 10, x + W1, y + j * H1 / 10, { stroke: '#2f4a73', w: 0.4 }); return '<g data-ten="1">' + s + '</g>'; };
+  const hund = (x, y, hs) => { const B1 = hs || HS; let s = K.rect(x, y, B1, B1, { fill: '#9fb7d9', stroke: '#2f4a73', r: 1, w: 1 }); for (let j = 2; j < 10; j += 2) s += K.line(x, y + j * B1 / 10, x + B1, y + j * B1 / 10, { stroke: '#2f4a73', w: 0.3 }) + K.line(x + j * B1 / 10, y, x + j * B1 / 10, y + B1, { stroke: '#2f4a73', w: 0.3 }); return '<g data-hund="1">' + s + '</g>'; };
   // 盘里每样东西放在哪
   //   盒子一共多于 6 个：多于 2 个的那种只画一个，旁边写“×几”（fx / fy 是写字的位置）
   //   big：砝码像计数块那样画，从下往上 100 一块（hs）、10 一条（ts）、1 一个（cs，小一点）
@@ -102,22 +104,27 @@
       return o;
     }
     const h = Math.floor(nc / 100), t = Math.floor(nc / 10) % 10, u = nc % 10;
-    let yy = y - 2;
-    const hc = Math.max(1, Math.floor((A + 1) / (HS + 1)));
-    for (let i = 0; i < h; i++) o.hs.push({ x: x + (i % hc) * (HS + 1), y: yy - HS - Math.floor(i / hc) * (HS + 1) });
-    if (h) yy -= Math.ceil(h / hc) * (HS + 1) + 3;
-    const tc = Math.max(1, Math.floor((A + 1) / (TW + 1)));
-    for (let i = 0; i < t; i++) o.ts.push({ x: x + (i % tc) * (TW + 1), y: yy - TH - Math.floor(i / tc) * (TH + 1) });
-    if (t) yy -= Math.ceil(t / tc) * (TH + 1) + 3;
-    const uc = Math.max(1, Math.floor((A + 1) / (OS + 1)));
-    for (let i = 0; i < u; i++) o.cs.push({ x: x + (i % uc) * (OS + 1), y: yy - OS - Math.floor(i / uc) * (OS + 1) });
+    for (const f of SK) {   // 一档一档试：摞得不比横梁高就用这一档（最小一档不管高不高都用）
+      const hs = Math.round(HS * f), tw = Math.max(4, Math.round(TW * f)), th = Math.round(TH * f), os = Math.max(7, Math.round(OS * f)), L = { hs: [], ts: [], cs: [] };
+      let yy = y - 2;
+      const hc = Math.max(1, Math.floor((A + 1) / (hs + 1)));
+      for (let i = 0; i < h; i++) L.hs.push({ x: x + (i % hc) * (hs + 1), y: yy - hs - Math.floor(i / hc) * (hs + 1) });
+      if (h) yy -= Math.ceil(h / hc) * (hs + 1) + 3;
+      const tc = Math.max(1, Math.floor((A + 1) / (tw + 1)));
+      for (let i = 0; i < t; i++) L.ts.push({ x: x + (i % tc) * (tw + 1), y: yy - th - Math.floor(i / tc) * (th + 1) });
+      if (t) yy -= Math.ceil(t / tc) * (th + 1) + 3;
+      const uc = Math.max(1, Math.floor((A + 1) / (os + 1)));
+      for (let i = 0; i < u; i++) L.cs.push({ x: x + (i % uc) * (os + 1), y: yy - os - Math.floor(i / uc) * (os + 1) });
+      const topY = Math.min(y, ...L.hs.map((q) => q.y), ...L.ts.map((q) => q.y), ...L.cs.map((q) => q.y));
+      if (y - topY <= SROOM || f === SK[SK.length - 1]) return Object.assign(o, L, { hsz: hs, tw, th, os, f });
+    }
     return o;
   }
   const things = (cx, y, nx, ny, nc, big) => {
     const l = layout(cx, y, nx, ny, nc, big);
     let s = l.xs.map((q) => boxX(q.x, q.y)).join('') + l.ys.map((q) => boxY(q.x, q.y)).join('');
     for (const f of [l.fx, l.fy]) if (f) s += '<g data-box-fold="' + f.n + '">' + K.text(f.x + 11, f.y, '×' + f.n, { size: 12, weight: 700, fill: '#5a3a00' }) + '</g>';
-    return s + l.hs.map((q) => hund(q.x, q.y)).join('') + l.ts.map((q) => ten(q.x, q.y)).join('') + l.cs.map((q) => (big ? one(q.x, q.y) : wt(q.x, q.y))).join('');
+    return s + l.hs.map((q) => hund(q.x, q.y, l.hsz)).join('') + l.ts.map((q) => ten(q.x, q.y, l.tw, l.th)).join('') + l.cs.map((q) => (big ? one(q.x, q.y, l.os) : wt(q.x, q.y))).join('');
   };
   const pan = (cx, y, nx, ny, nc, big) => K.rect(cx - PW / 2, y, PW, 6, { fill: 'var(--ink)', r: 3 }) + things(cx, y, nx, ny, nc, big);
   const PANX = [BX - ARM, BX + ARM], PY = (i) => top(i) + 104, TRAY = top(2) + 18, TEN_X = 336;   // TEN_X：大数时托盘里“10”那一条
@@ -236,10 +243,10 @@
       [0, 1].forEach((a) => {
         const e = es[i], big = bigOf(e), l = layout(PANX[a], panY(i, a, lean(e, w)), e[a * 3], e[a * 3 + 1], e[a * 3 + 2], big), last = [l.xs[l.xs.length - 1], l.ys[l.ys.length - 1], l.cs[l.cs.length - 1]];
         const id = (k) => 'i' + i + (a ? 'R' : 'L') + k;
-        last.forEach((q, j) => { if (q) { const hw = j < 2 ? 11 : big ? OS / 2 : 5.5; mk(id(KIND[j]), q.x + hw, q.y + hw, j < 2 ? 12 : 7, { ghost: true, tip: sy ? '拖出来：两个盘各拿走一个' + KNAME[j] : '拖出来：只拿走这个' + KNAME[j] + '；拖到另一个盘：挪过去' }); } });
+        last.forEach((q, j) => { if (q) { const hw = j < 2 ? 11 : big ? l.os / 2 : 5.5; mk(id(KIND[j]), q.x + hw, q.y + hw, j < 2 ? 12 : big ? Math.max(7, Math.round(l.os / 2) + 2) : 7, { ghost: true, tip: sy ? '拖出来：两个盘各拿走一个' + KNAME[j] : '拖出来：只拿走这个' + KNAME[j] + '；拖到另一个盘：挪过去' }); } });
         const lt = l.ts[l.ts.length - 1], lh = l.hs[l.hs.length - 1];
-        if (lt) mk(id('t'), lt.x + TW / 2, lt.y + TH / 2, 7, { ghost: true, tip: sy ? '拖出来：两个盘各拿走 10 个砝码' : '拖出来：只拿走这 10 个砝码；拖到另一个盘：挪过去' });
-        if (lh) mk(id('h'), lh.x + HS / 2, lh.y + HS / 2, 7, { ghost: true, tip: sy ? '拖出来：两个盘各拿走 100 个砝码' : '拖出来：只拿走这 100 个砝码；拖到另一个盘：挪过去' });
+        if (lt) mk(id('t'), lt.x + l.tw / 2, lt.y + l.th / 2, 7, { ghost: true, tip: sy ? '拖出来：两个盘各拿走 10 个砝码' : '拖出来：只拿走这 10 个砝码；拖到另一个盘：挪过去' });
+        if (lh) mk(id('h'), lh.x + l.hsz / 2, lh.y + l.hsz / 2, Math.max(7, Math.round(l.hsz / 2) + 1), { ghost: true, tip: sy ? '拖出来：两个盘各拿走 100 个砝码' : '拖出来：只拿走这 100 个砝码；拖到另一个盘：挪过去' });
       });
     });
     [[0, 236], [1, 276], [2, 312]].forEach(([j, x]) => mk('t' + KIND[j], x, TRAY + 12, j < 2 ? 12 : 7, { ghost: true, tip: sy ? '拖到一架天平上：两个盘各加一个' + KNAME[j] : '拖到一个盘里：只加这一个' + KNAME[j] }));
