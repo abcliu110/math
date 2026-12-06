@@ -213,6 +213,7 @@ async function checkDist() {
   if (!runScript('tests/ui-tail-forms.js', 'tests/ui-tail-forms.js', pwEnv)) bail();   // 联动组小尾巴（真实鼠标）：线段图左端、数轴起点也能剪；四种样子 1024×768 一屏放下、把手 ≥ 14 像素，更矮时做的那台滚进来；天平每一步从开场记；括号 2(x + 3) = 14 四块联动
   if (!runScript('tests/ui-g1-bars.js', 'tests/ui-g1-bars.js', pwEnv)) bail();   // 收尾一轮 G1（真实鼠标）：行程用了半小时界面上不出现 5/2（读数写 2.5）；台面底下缩放、时钟、为什么、步骤栏四条在 1024×768（左栏展开、收起）、1280、1440、760 宽都不重叠，窄时时钟条收紧（倍速点一下换一档）或上去一行
   if (!runScript('tests/ui-gallery-tail.js', 'tests/ui-gallery-tail.js', pwEnv)) bail();   // 收尾一轮 G5（真实鼠标）：比一比认出实际做法（换一换、天平）、春游三站一站接一站动手做、连一连滑条、集合圈按块、零对 12 份、公因数到 100、摸球 6 种颜色、十个一条换这一条
+  if (!runScript('tests/ui-bracket2.js', 'tests/ui-bracket2.js', pwEnv)) bail();   // 括号的更多写法（G3，真实鼠标）：2(x + 3) + 1、3(x + 2) = 2(x + 5)、2(x − 3) = 8 几块一起变；天平 6 袋每袋 30 个放得下；两架天平一个砝码 10 像素；数轴起点把手不盖住 0
   if (fs.existsSync(path.join(root, 'tests', 'ui-probes.js'))) {
     if (!runScript('tests/ui-probes.js', 'tests/ui-probes.js', pwEnv)) bail();
   }

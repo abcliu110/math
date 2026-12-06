@@ -12,6 +12,8 @@
  *   下面的按钮是快捷方式：两条都剪掉 1、两条都剪掉一段 x、两条都平分成 n 份留一份。
  *   2026-11-29：左端也有把手，往右拖 k 格 = 从左端剪掉 k（剪着时那条往右挪画，右端不动；和从右端剪是同一步：两边同时减 k）。
  *   括号（属性 kq，联动组 lineq 的 k）：上面一条是 kq 组一样的“ka 段 x 和一截 ea”，每组套紫色虚线框；没有剪的把手，按钮是“打开括号：几组排在一起”“两条都平分成 kq 份留一份”。
+ *   2026-12-05：括号外面还有一截 eo（k(ax + b) + e，接在几组后面）；下面一条也能是 kr 组（右边的括号 m(cx + d)）；
+ *     括号里的减号 k(x − 3)：每组画成一段“x − 3”（比 x 短 3）；去括号以后 2x − 6 是两段 x、最后剪掉 6（红虚线框），按钮“两条都接上 6”。
  * 这一版的边界（如实写）：只有两条线段；每条最多 12 段；一段的长是 1 到 9999 的整数，多出来的一截 −9999 到 9999（2026-11-27 起；以前 8 段、40、60）；
  *   按真实比例画：最长的一条占满 440 像素，有目标时比例尺也放得下对上目标的线段；一段不到 4 像素也画 4 像素宽，段里写不下的数写在线段上面；
  *   一像素不到一个单位时，拖一段的长度按 2、5、10……取整，旁边出 ±1、±10 微调按钮。多出来的一截由出题人给，学生不能拖；“几倍少几”的少的那一截画成从最后一段里剪掉的虚线框。 */
@@ -24,9 +26,10 @@
   function model(p) {
     const ka = clamp(p.ka, 0, KMAX), kb = clamp(p.kb, 0, KMAX), u = clamp(p.u, 1, UMAX), ea = clamp(p.ea, -EMAX, EMAX), eb = clamp(p.eb, -EMAX, EMAX);
     const kq = eqm(p) ? clamp(Math.round(+p.kq || 1), 1, KQMAX) : 1;   // 等式模式的括号：上面一条是 kq 组一样的“ka 段 x 和一截 ea”
-    const a = kq * (ka * u + ea), b = kb * u + eb, sum = a + b, diff = Math.abs(a - b), tk = p.tk, tv = p.tv;
+    const eo = eqm(p) ? clamp(Math.round(+p.eo || 0), 0, EMAX) : 0, kr = eqm(p) ? clamp(Math.round(+p.kr || 1), 1, KQMAX) : 1;   // 括号外面的一截、下面一条几组（2026-12-05）
+    const a = kq * (ka * u + ea) + eo, b = kr * (kb * u + eb), sum = a + b, diff = Math.abs(a - b), tk = p.tk, tv = p.tv;
     const cur = tk === 0 ? sum : tk === 1 ? diff : null, hit = cur !== null && cur === tv ? 1 : 0;
-    return { ka, kb, u, ea, eb, kq, a, b, sum, diff, tk, tv, cur, hit };
+    return { ka, kb, u, ea, eb, kq, eo, kr, a, b, sum, diff, tk, tv, cur, hit };
   }
   // 按真实比例画（2026-11-27）：长短和数成比例；一段太短（不到 MINSEG 像素）也画 MINSEG 宽，数写在上面。
   // 有目标（一共 / 相差）时，比例尺也要放得下“对上目标”时的线段，所以拖一段的长度时比例尺不变、拖得到（不露答案：只影响比例尺）
@@ -47,7 +50,7 @@
   const grainOf = (sc) => (sc >= 1 ? 1 : K.big.grain(sc, 3));
   const eqm = (p) => p.eqm === true || p.eqm === 1;
   const cut2 = (p) => p.cut2 !== false && p.cut2 !== 0;
-  const gcd = (a, b) => (b ? gcd(b, a % b) : a);
+  const gcd = (a, b) => (b ? gcd(b, a % b) : Math.abs(a));
   function plan(p0, gid, q) {
     const m0 = model(p0), sc = scaleOf(m0);
     if (gid === 'u') return { patch: { u: clamp(K.big.snap((q.x - X0) / sc, grainOf(sc)), 1, UMAX) }, sc };
@@ -78,11 +81,11 @@
 
   const btn = (x, y, w, label, patch, on, tip) => '<g' + (on ? ' data-pick-set="' + encodeURIComponent(JSON.stringify(patch)) + '" style="cursor:pointer"' : ' opacity="0.4"') + '><title>' + K.esc(tip) + '</title>' +
     K.rect(x, y, w, 26, { fill: '#fff', stroke: on ? 'var(--blue)' : '#8a94a8', r: 8, w: 1.6 }) + K.text(x + w / 2, y + 17, label, { size: 12, weight: 700 }) + '</g>';
-  const lqOf = (m) => ({ k: m.kq, a: m.ka, b: m.ea, c: m.kb, d: m.eb, x0: m.u });
-  const sideTx = (k, e) => (k ? k + ' 段 x' : '') + (e ? (k ? ' 和一截 ' : '一截 ') + e : '') + (!k && !e ? '0' : '');
+  const lqOf = (m) => ({ k: m.kq, a: m.ka, b: m.ea, c: m.kb, d: m.eb, x0: m.u, e: m.eo, m: m.kr });
+  const sideTx = (k, e) => (k ? k + ' 段 x' : '') + (e > 0 ? (k ? ' 和一截 ' : '一截 ') + e : e < 0 ? '、剪掉 ' + -e : '') + (!k && !e ? '0' : '');
   // 等式模式（联动组里）：段上写 x 不写数；没有目标那一行；一段的长不能拖；拖右端剪掉一截
   function drawEq(c) {
-    if (model(c.props).kq > 1) return drawEqK(c);
+    if (model(c.props).kq > 1 || model(c.props).kr > 1) return drawEqK(c);
     const p = c.props, m = model(p), na = p.na || '左边', nb = p.nb || '右边', both = cut2(p);
     const dg = c.drag ? plan(c.drag.p0, c.drag.grip, c.drag) : null, sc = dg ? dg.sc : scaleOf(m), m0 = c.drag ? model(c.drag.p0) : null;
     const ok = m.a === m.b, sol = U.Forms.LQ.solved(lqOf(m));
@@ -94,6 +97,7 @@
       if (lk) h += '<rect data-cut="1" x="' + X0 + '" y="' + (y - 3) + '" width="' + lk * sc + '" height="' + (BH + 6) + '" fill="none" stroke="var(--blue)" stroke-dasharray="4 3" stroke-width="1.6"/>' + K.text(X0 + lk * sc / 2, y - 7, '剪掉 ' + lk, { size: 11, weight: 700, fill: 'var(--blue)' });
       for (let i = 0; i < k; i++) { h += seg(x, y, pw(m.u, sc), 'x', 'u'); x += pw(m.u, sc); }
       if (e > 0) { h += seg(x, y, pw(e, sc), String(e), 'x'); x += pw(e, sc); }
+      if (e < 0) { const w = Math.min(-e * sc, x - X0); x -= w; h += '<g data-minus="1"><rect x="' + x + '" y="' + (y - 3) + '" width="' + w + '" height="' + (BH + 6) + '" fill="#fde2e0" fill-opacity="0.85" stroke="var(--bad)" stroke-dasharray="4 3" stroke-width="1.4"/>' + (w >= 20 ? K.text(x + w / 2, y + BH / 2 + 5, '−' + -e, { size: 12, weight: 700, fill: 'var(--bad)' }) : '') + '</g>'; }   // 减几（2026-12-05）：从最后一段 x 里剪掉
       if (!k && e <= 0) h += K.text(X0 + 6, y + BH / 2 + 5, '0', { size: 12, anchor: 'start', fill: '#8a94a8' });
       if (m0 && !(dg && dg.left)) {   // 正在拖：剪掉的那一截画成虚线框，看得见变短了多少
         const end0 = X0 + barPx(m0, sc, k0, e0);
@@ -125,36 +129,56 @@
     const by = 204, n = m.ka + m.kb > 0 ? [m.ka, m.ea, m.kb, m.eb].reduce((g, v) => gcd(g, v), 0) : 0;
     s += '<g data-pick-set="' + encodeURIComponent(JSON.stringify({ cut2: !both })) + '" style="cursor:pointer"><title>' + (both ? '现在两条一起剪：拖一条的右端，另一条同时剪掉一样长。点一下关掉。' : '现在只剪一条：两条会对不齐。点一下打开。') + '</title>' +
       K.rect(20, by, 150, 26, { fill: both ? 'var(--blue)' : '#fff', stroke: 'var(--blue)', r: 13, w: 1.6 }) + K.text(95, by + 17, both ? '两条一起剪：开' : '两条一起剪：关', { size: 12, weight: 700, fill: both ? '#fff' : 'var(--ink)' }) + '</g>';
-    s += btn(182, by, 116, '两条都剪掉 1', { ea: m.ea - 1, eb: m.eb - 1 }, m.ea >= 1 && m.eb >= 1, '两条右端各剪掉 1：还一样长');
+    if (m.ea < 0) s += btn(182, by, 116, '两条都接上 ' + -m.ea, { ea: 0, eb: m.eb - m.ea }, m.eb - m.ea <= EMAX, '两条右端各接上 ' + -m.ea + '：上面剪掉的补回来，还一样长');
+    else s += btn(182, by, 116, '两条都剪掉 1', { ea: m.ea - 1, eb: m.eb - 1 }, m.ea >= 1 && m.eb >= 1, '两条右端各剪掉 1：还一样长');
     s += btn(306, by, 150, '两条都剪掉一段 x', { ka: m.ka - 1, kb: m.kb - 1 }, m.ka >= 1 && m.kb >= 1, '两条各剪掉一段 x：还一样长');
-    s += btn(464, by, 216, n > 1 ? '两条都平分成 ' + n + ' 份留一份' : '两条都平分成几份留一份', n > 1 ? { ka: m.ka / n, ea: m.ea / n, kb: m.kb / n, eb: m.eb / n } : {}, n > 1, n > 1 ? '两条都平分成 ' + n + ' 份，各留一份：还一样长' : '段数和那一截没有公因数，平分不成整数');
+    s += btn(464, by, 216, n > 1 ? '两条都平分成 ' + n + ' 份留一份' : '两条都平分成几份留一份', n > 1 ? { ka: m.ka / n, ea: m.ea / n, kb: m.kb / n, eb: m.eb / n } : {}, n > 1 && m.ka % n === 0 && m.kb % n === 0, n > 1 ? '两条都平分成 ' + n + ' 份，各留一份：还一样长' : '段数和那一截没有公因数，平分不成整数');
     s += K.text(20, 256, '拖右端的把手往左、左端的把手往右：剪掉一截。' + (both ? '两条一起剪开着：另一条同时剪掉一样长。' : '两条一起剪关着：只剪这一条。'), { size: 12, anchor: 'start' });
     return s;
   }
   // 等式模式的括号（lineq 的 k > 1，2026-11-29）：上面一条是 kq 组一样的“ka 段 x 和一截 ea”，每组套一个紫色虚线框、上面写 (x + 3)。
   //   能做的：打开括号（几组排在一起：x 段放前面，数并成一截，长度不变）；两条都平分成 kq 份留一份（下面一条要分得开）。括号没打开时不能剪（没有把手）。
+  //   2026-12-05：下面一条也能是几组（kr，右边的括号）；上面几组后面还能接一截 eo（括号外面的数）；括号里是减号（ea < 0）时每组画成一段“x − 3”。
+  //   按钮：打开上面的括号、打开下面的括号、两条都平分成 n 份留一份（n 是两边括号外面的数都能分的）、两条都剪掉外面那一截 eo。
+  // 两条都平分成 n 份：有括号的一条少几组（外面那一截也分），没括号的一条段数和那一截都分；分不成整的返回 null
+  function divK(m, n) {
+    const o = {};
+    if (m.kq > 1) { if (m.kq % n || m.eo % n) return null; if (m.kq / n > 1) Object.assign(o, { kq: m.kq / n, eo: m.eo / n }); else Object.assign(o, { kq: 1, eo: 0, ea: m.ea + m.eo / n }); }
+    else { if (m.ka % n || m.ea % n) return null; Object.assign(o, { ka: m.ka / n, ea: m.ea / n }); }
+    if (m.kr > 1) { if (m.kr % n) return null; o.kr = m.kr / n; } else { if (m.kb % n || m.eb % n) return null; Object.assign(o, { kb: m.kb / n, eb: m.eb / n }); }
+    return o;
+  }
   function drawEqK(c) {
-    const p = c.props, m = model(p), na = p.na || '左边', nb = p.nb || '右边', kq = m.kq, LQ = U.Forms.LQ;
-    const sc = Math.min(14, SPAN / Math.max(m.a, m.b, 1)), ok = m.a === m.b;
+    const p = c.props, m = model(p), na = p.na || '左边', nb = p.nb || '右边', kq = m.kq, kr = m.kr, LQ = U.Forms.LQ;
+    const sc = Math.min(14, SPAN / Math.max(m.a, m.b, m.kq * m.ka * m.u, m.kr * m.kb * m.u, 1)), ok = m.a === m.b;
     let s = K.text(X0 - 12, YA + BH / 2 + 5, na, { size: 14, weight: 700, anchor: 'end' }) + K.text(X0 - 12, YB + BH / 2 + 5, nb, { size: 14, weight: 700, anchor: 'end' });
-    let x = X0;
-    for (let g = 0; g < kq; g++) {
-      const gx = x;
-      for (let i = 0; i < m.ka; i++) { s += seg(x, YA, pw(m.u, sc), 'x', 'u'); x += pw(m.u, sc); }
-      if (m.ea > 0) { s += seg(x, YA, pw(m.ea, sc), String(m.ea), 'x'); x += pw(m.ea, sc); }
-      s += '<g data-bracket="' + (g + 1) + '">' + K.rect(gx + 1, YA - 5, x - gx - 2, BH + 10, { stroke: '#7a4fb5', r: 6, w: 1.8, dash: '5 3' }) + (x - gx >= 40 ? K.text((gx + x) / 2, YA - 9, '(' + LQ.side(m.ka, m.ea) + ')', { size: 11, weight: 700, fill: '#7a4fb5' }) : '') + '</g>';
-    }
-    const endA = x; x = X0;
-    for (let i = 0; i < m.kb; i++) { s += seg(x, YB, pw(m.u, sc), 'x', 'u'); x += pw(m.u, sc); }
-    if (m.eb > 0) { s += seg(x, YB, pw(m.eb, sc), String(m.eb), 'x'); x += pw(m.eb, sc); }
-    const endB = x;
+    // 一条：n 组一样的“k 段 x 和一截 e”（n = 1 不画框）；e < 0 时一组画成一段“x − 3”
+    const bar = (y, n, k, e, tail) => {
+      let x = X0, h = '';
+      for (let g = 0; g < n; g++) {
+        const gx = x;
+        if (e < 0) { const w = pw(k * m.u + e, sc); h += '<g data-minus="1">' + seg(x, y, w, LQ.side(k, e), 'u') + '</g>'; x += w; }
+        else { for (let i = 0; i < k; i++) { h += seg(x, y, pw(m.u, sc), 'x', 'u'); x += pw(m.u, sc); } if (e > 0) { h += seg(x, y, pw(e, sc), String(e), 'x'); x += pw(e, sc); } }
+        if (n > 1) h += '<g data-bracket="' + (y === YA ? '' : 'R') + (g + 1) + '">' + K.rect(gx + 1, y - 5, x - gx - 2, BH + 10, { stroke: '#7a4fb5', r: 6, w: 1.8, dash: '5 3' }) + (x - gx >= 40 ? K.text((gx + x) / 2, y - 9, '(' + LQ.side(k, e) + ')', { size: 11, weight: 700, fill: '#7a4fb5' }) : '') + '</g>';
+      }
+      if (tail > 0) { h += '<g data-tail="1">' + seg(x, y, pw(tail, sc), String(tail), 'x') + '</g>'; x += pw(tail, sc); }
+      return { h, end: x };
+    };
+    const A = bar(YA, kq, m.ka, m.ea, m.eo), B = bar(YB, kr, m.kb, m.eb, 0), endA = A.end, endB = B.end;
+    s += A.h + B.h;
     if (!ok) { const lo = Math.min(endA, endB), hi = Math.max(endA, endB), y = m.a > m.b ? YB : YA; s += '<g data-gap="1"><rect x="' + lo + '" y="' + (y + 4) + '" width="' + (hi - lo) + '" height="' + (BH - 8) + '" fill="#fde2e0" fill-opacity="0.6" stroke="var(--bad)" stroke-dasharray="4 3"/></g>'; }
-    s += K.text(20, 28, na + '：' + kq + ' 组一样的（' + sideTx(m.ka, m.ea) + '）　' + nb + '：' + sideTx(m.kb, m.eb), { size: 14, weight: 700, anchor: 'start' });
+    const desc = (n, k, e, tail) => (n > 1 ? n + ' 组一样的（' + (e < 0 ? LQ.side(k, e) : sideTx(k, e)) + '）' + (tail ? '，再接一截 ' + tail : '') : sideTx(k, e));
+    s += K.text(20, 28, na + '：' + desc(kq, m.ka, m.ea, m.eo) + '　' + nb + '：' + desc(kr, m.kb, m.eb, 0), { size: 14, weight: 700, anchor: 'start' });
     s += '<g data-read="1">' + K.text(20, 54, ok ? '两条一样长：' + LQ.text(lqOf(m)) : '两条不一样长了', { size: 13, weight: 700, anchor: 'start', fill: ok ? 'var(--good)' : 'var(--bad)' }) + '</g>';
-    const by = 204, open = { kq: 1, ka: m.ka * kq, ea: m.ea * kq }, canDiv = m.kb % kq === 0 && m.eb % kq === 0;
-    s += btn(20, by, 230, '打开括号：' + kq + ' 组排在一起', open, m.ka * kq <= KMAX, '去括号：' + kq + ' 组里的 x 段放在一起、数并成一截，长度不变');
-    s += btn(262, by, 236, '两条都平分成 ' + kq + ' 份留一份', canDiv ? { kq: 1, kb: m.kb / kq, eb: m.eb / kq } : {}, canDiv, canDiv ? '上面 ' + kq + ' 组留一组，下面也分成 ' + kq + ' 份留一份：还一样长' : '下面一条分不成 ' + kq + ' 份整的');
-    s += K.text(20, 256, '上面一条是 ' + kq + ' 组一样的（括号）：先打开括号，或者两条都平分成 ' + kq + ' 份。', { size: 12, anchor: 'start' });
+    const by = 204;
+    let bx = 20;
+    const add = (w, label, patch, on, tip) => { s += btn(bx, by, w, label, on ? patch : {}, on, tip); bx += w + 10; };
+    if (kq > 1) add(kr > 1 ? 196 : 230, '打开括号：' + kq + ' 组排在一起', { kq: 1, ka: m.ka * kq, ea: m.ea * kq + m.eo, eo: 0 }, m.ka * kq <= KMAX, '去括号：' + kq + ' 组里的 x 段放在一起、数并成一截' + (m.eo ? '（再和外面的 ' + m.eo + ' 合起来）' : '') + '，长度不变');
+    if (kr > 1) add(196, '打开下面的括号', { kr: 1, kb: m.kb * kr, eb: m.eb * kr }, m.kb * kr <= KMAX, '去括号：下面 ' + kr + ' 组里的 x 段放在一起、数并成一截，长度不变');
+    const n = [kq > 1 ? kq : 0, kr > 1 ? kr : 0].filter(Boolean).reduce((g, v) => gcd(g, v), 0), dv = n > 1 ? divK(m, n) : null;
+    add(kr > 1 ? 196 : 236, '两条都平分成 ' + (n > 1 ? n : '几') + ' 份留一份', dv, !!dv, dv ? '两条都分成 ' + n + ' 份，各留一份：还一样长' : n > 1 ? (kq > 1 && m.eo % n ? '上面外面那一截分不成 ' + n + ' 份整的' : '下面一条分不成 ' + n + ' 份整的') : '两边括号外面乘的数没有公因数');
+    if (m.eo > 0 && kr === 1) add(150, '两条都剪掉 ' + m.eo, { eo: 0, eb: m.eb - m.eo }, m.eb >= m.eo, m.eb >= m.eo ? '两条右端各剪掉 ' + m.eo + '：上面括号外面那一截没了，还一样长' : '下面一条不够剪 ' + m.eo);
+    s += K.text(20, 256, (kq > 1 && kr > 1 ? '两条都是几组一样的（括号）' : (kq > 1 ? '上面' : '下面') + '一条是 ' + Math.max(kq, kr) + ' 组一样的（括号）') + '：先打开括号，或者两条都平分。', { size: 12, anchor: 'start' });
     return s;
   }
 
@@ -209,7 +233,7 @@
   function grips(c) {
     const p = c.props, m = model(p), sc = scaleOf(m);
     if (eqm(p)) {   // 等式模式：每条右端那一截一个把手，往左拖是剪掉；左端也一个把手，往右拖是从左端剪掉（括号没打开时没有把手）
-      if (m.kq > 1) return [];
+      if (m.kq > 1 || m.kr > 1) return [];
       const out = [], say = (c1) => U.Forms.LQ.text(lqOf(model(c1.props)));
       const one = (id, y, k, e) => { if (e > 0) out.push({ id, x: X0 + barPx(m, sc, k, e), y: y + BH / 2, shape: 'bar-v', cursor: 'ew-resize', tip: cut2(p) ? '往左拖：两条一起剪掉一截' : '往左拖：只剪这一条', drag: (c0, q) => plan(c0.props, id, q).patch, say }); };
       one('cb', YA, m.ka, m.ea); one('cd', YB, m.kb, m.eb);
@@ -243,6 +267,7 @@
           eqm: { type: 'bool', label: '等式模式（和天平、式子连成一组时自动打开）', default: false, write: true, hidden: true },
           cut2: { type: 'bool', label: '等式模式：两条一起剪', default: true, write: true, hidden: true },
           kq: I(1, KQMAX, 1, '等式模式：上面一条有几组一样的（括号外面乘几）', { hidden: true }),
+          eo: I(0, EMAX, 0, '等式模式：上面几组后面再接一截（括号外面加几）', { hidden: true }), kr: I(1, KQMAX, 1, '等式模式：下面一条有几组一样的（右边的括号）', { hidden: true }),
         },
         outputs: {
           a: { dim: null, kind: 'num', label: '甲是多少' }, b: { dim: null, kind: 'num', label: '乙是多少' }, sum: { dim: null, kind: 'num', label: '一共' }, diff: { dim: null, kind: 'num', label: '相差' },
@@ -260,9 +285,12 @@
   });
   // 联动组（docs/essence-forms.md）：线段图是等式 a·x + b = c·x + d 的一种样子。上面一条 = a 段 x + 一截 b，下面一条 = c 段 x + 一截 d；一段 x 的长 = 藏着的 x0
   if (U.Forms) U.Forms.adapt('lineq', 'tapebench', {
-    toState: (p) => { const k = eqm(p) ? Math.max(1, Math.round(+p.kq || 1)) : 1; return Object.assign(k > 1 ? { k } : {}, { a: p.ka, b: p.ea, c: p.kb, d: p.eb }); },   // 没有括号时不写 k（联动组按 1 算）
-    fromState: (s) => ({ kq: s.k || 1, ka: s.a, ea: s.b, kb: s.c, eb: s.d, u: s.x0, eqm: true, tk: 2, na: '左边', nb: '右边' }),
-    can: (s) => ((s.k || 1) > KQMAX ? '线段图最多画 ' + KQMAX + ' 组括号' : (s.k || 1) * s.a > KMAX ? '线段图每条最多 ' + KMAX + ' 段 x' : s.a > KMAX || s.c > KMAX ? '线段图每条最多 ' + KMAX + ' 段 x' : s.b > EMAX || s.d > EMAX ? '线段图多出来的一截最多 ' + EMAX : s.x0 < 1 || s.x0 > UMAX ? '线段图一段 x 的长要在 1 到 ' + UMAX + ' 之间' : null),
+  //   2026-12-05：括号外面的一截（e ↔ eo）、下面一条的组数（m ↔ kr）、减号（b < 0：每组 / 最后一段 x 剪掉一截）
+    toState: (p) => { const q = eqm(p), k = q ? Math.max(1, Math.round(+p.kq || 1)) : 1, e = q ? Math.max(0, Math.round(+p.eo || 0)) : 0, m = q ? Math.max(1, Math.round(+p.kr || 1)) : 1; return Object.assign(k > 1 ? { k } : {}, { a: p.ka, b: p.ea, c: p.kb, d: p.eb }, e ? { e } : {}, m > 1 ? { m } : {}); },   // 没有括号时不写 k（联动组按 1 算）
+    fromState: (s) => ({ kq: s.k || 1, eo: s.e || 0, kr: s.m || 1, ka: s.a, ea: s.b, kb: s.c, eb: s.d, u: s.x0, eqm: true, tk: 2, na: '左边', nb: '右边' }),
+    can: (s) => ((s.k || 1) > KQMAX || (s.m || 1) > KQMAX ? '线段图最多画 ' + KQMAX + ' 组括号' : (s.k || 1) * s.a > KMAX || (s.m || 1) * s.c > KMAX ? '线段图每条最多 ' + KMAX + ' 段 x' : s.a > KMAX || s.c > KMAX ? '线段图每条最多 ' + KMAX + ' 段 x'
+      : Math.abs(s.b) > EMAX || s.d > EMAX || (s.e || 0) > EMAX ? '线段图多出来的一截最多 ' + EMAX : s.x0 < 1 || s.x0 > UMAX ? '线段图一段 x 的长要在 1 到 ' + UMAX + ' 之间'
+      : s.b < 0 && s.a * s.x0 + s.b < 0 ? '线段图剪不出比 0 还短的线段' : null),
   });
   U.TapeBench = { model, plan, scaleOf };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

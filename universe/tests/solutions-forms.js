@@ -63,4 +63,37 @@ module.exports = {
     if (h.props(b).lx !== 1 || h.props(b).rc !== 4 || h.props(t).eb !== 4) throw new Error('三块没跟着 ÷ 2');
     h.set(e, 'pick', '1');
   },
+  // 括号的更多写法（problems/zz-bracket2.js，2026-12-05）：括号外面的数、两边都有括号、括号里的减号
+  'ef4-brk-out-15'(h) {
+    const b = h.role('b'), e = h.role('e'), t = h.role('t'), n = h.role('n');
+    if (h.props(e).e !== 1 || h.props(t).eo !== 1 || h.props(n).qe !== 1 || h.props(b).lc !== 1 || h.props(b).bags !== 2) throw new Error('开场四块没摆成 2(x + 3) + 1');
+    h.set(b, 'lc', 0); h.set(b, 'rc', 14); h.act({ t: 'settle' });   // 天平：两个盘各拿走 1 个砝码（袋子外面那一个）
+    if (h.props(e).e !== 0 || h.props(e).k !== 2 || h.props(e).d !== 14 || h.props(t).eo !== 0 || h.props(n).qd !== 14) throw new Error('另外三块没跟着两边减 1');
+    h.set(t, 'kq', 1); h.set(t, 'eb', 7); h.act({ t: 'settle' });   // 线段图：两条都平分成 2 份留一份
+    if (h.props(e).k !== 1 || h.props(e).d !== 7 || h.props(b).bags !== 0 || h.props(b).lx !== 1 || h.props(b).lc !== 3) throw new Error('另外三块没跟着 ÷ 2');
+    h.set(n, 'qb', 0); h.set(n, 'qd', 4); h.act({ t: 'settle' });   // 数轴：两边都少跳 3
+    h.set(e, 'pick', '1');
+  },
+  'ef4-brk-both'(h) {
+    const b = h.role('b'), e = h.role('e'), t = h.role('t'), n = h.role('n');
+    if (h.props(b).rbags !== 2 || h.props(e).m !== 2 || h.props(t).kr !== 2 || h.props(n).qm !== 2) throw new Error('开场右边没摆成括号');
+    h.set(b, 'bags', 0); h.set(b, 'lx', 3); h.set(b, 'lc', 6); h.act({ t: 'settle' });   // 天平：打开左盘的袋子
+    if (h.props(e).k !== 1 || h.props(e).a !== 3 || h.props(e).b !== 6 || h.props(t).kq !== 1 || h.props(n).qa !== 3) throw new Error('另外三块没跟着去左边的括号');
+    h.set(e, 'm', 1); h.set(e, 'c', 2); h.set(e, 'd', 10); h.act({ t: 'settle' });   // 式子：右边去括号
+    if (h.props(b).rbags !== 0 || h.props(b).rx !== 2 || h.props(b).rc !== 10 || h.props(t).kr !== 1 || h.props(t).eb !== 10) throw new Error('另外三块没跟着去右边的括号');
+    h.set(t, 'ka', 1); h.set(t, 'kb', 0); h.act({ t: 'settle' });   // 线段图：两条各剪掉两段 x
+    h.set(n, 'qb', 0); h.set(n, 'qd', 4); h.act({ t: 'settle' });   // 数轴：两边都少跳 6
+    if (h.props(b).lx !== 1 || h.props(b).rc !== 4) throw new Error('天平没跟着解出来');
+    h.set(e, 'pick', '1');
+  },
+  'ef3-brk-minus'(h) {
+    const e = h.role('e'), t = h.role('t'), n = h.role('n');
+    if (h.props(t).ea !== -3 || h.props(n).qb !== -3 || h.props(e).b !== -3) throw new Error('开场没摆成 2(x − 3)');
+    h.set(e, 'k', 1); h.set(e, 'a', 2); h.set(e, 'b', -6); h.act({ t: 'settle' });   // 式子：去括号，−3 也乘 2
+    if (h.props(t).kq !== 1 || h.props(t).ka !== 2 || h.props(t).ea !== -6 || h.props(n).qb !== -6) throw new Error('线段图、数轴没跟着去括号');
+    h.set(t, 'ea', 0); h.set(t, 'eb', 14); h.act({ t: 'settle' });   // 线段图：两条都接上 6
+    h.set(n, 'qa', 1); h.set(n, 'qd', 7); h.act({ t: 'settle' });   // 数轴：两边 ÷ 2
+    if (h.props(e).a !== 1 || h.props(e).d !== 7) throw new Error('式子没跟着 ÷ 2');
+    h.set(e, 'pick', '1');
+  },
 };
