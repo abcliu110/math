@@ -139,9 +139,10 @@
     add: {
       label: 'add',
       fn(A, p, ctx) {
-        const r = A({ t: 'add', type: p.type, x: p.x, y: p.y });
+        const r = A({ t: 'add', type: p.type, x: p.x, y: p.y, props: p.props });   // p.props：器材画的“在台上放一台……”按钮带着摆好的属性（2026-12-06）
         ctx.id = r.id;
         if (isPointType(p.type)) A({ t: 'set', id: r.id, k: 'mark', v: nextPointName(UI.S.scene) });
+        if (p.free) { const sp = UI.Stage.freeSpot(p.x, p.y, p.type, r.id); if (sp.x !== p.x || sp.y !== p.y) A({ t: 'move', id: r.id, x: sp.x, y: sp.y }); }   // 不落在鼠标下：找一个不重叠的空位
         if (!p.ev) return;
         const tgt = UI.Stage.dropTarget(p.ev, r.id);
         if (tgt) return putTarget(A, r.id, tgt);

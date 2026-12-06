@@ -215,6 +215,7 @@ async function checkDist() {
   if (!runScript('tests/ui-gallery-tail.js', 'tests/ui-gallery-tail.js', pwEnv)) bail();   // 收尾一轮 G5（真实鼠标）：比一比认出实际做法（换一换、天平）、春游三站一站接一站动手做、连一连滑条、集合圈按块、零对 12 份、公因数到 100、摸球 6 种颜色、十个一条换这一条
   if (!runScript('tests/ui-bracket2.js', 'tests/ui-bracket2.js', pwEnv)) bail();   // 括号的更多写法（G3，真实鼠标）：2(x + 3) + 1、3(x + 2) = 2(x + 5)、2(x − 3) = 8 几块一起变；天平 6 袋每袋 30 个放得下；两架天平一个砝码 10 像素；数轴起点把手不盖住 0
   if (!runScript('tests/ui-g2-bigdrag.js', 'tests/ui-g2-bigdrag.js', pwEnv)) bail();   // 收尾 G2（真实鼠标）：圆 3 拖到 30、圆柱高 3 拖到 40、面积模型 30 × 20 和 60 × 40，每一帧卡片不超过上限、在台面里、算式在卡片里、把手跟手；低年级 1 × 1、4 × 2、2 × 3 有剪刀、点得到、切得对
+  if (!runScript('tests/ui-h5-compare.js', 'tests/ui-h5-compare.js', pwEnv)) bail();   // 补“没做到”H5（真实鼠标）：比一比认先算好还是拖着试、天平题在台上放线段图 / 两架天平再做一次、春游下一站读上一站台面
   if (fs.existsSync(path.join(root, 'tests', 'ui-probes.js'))) {
     if (!runScript('tests/ui-probes.js', 'tests/ui-probes.js', pwEnv)) bail();
   }

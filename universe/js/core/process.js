@@ -434,12 +434,41 @@ const easy = (n) => n < 10 || n % 10 === 0;
   // 换一换：trail 一个字是一下：1 换了一只（点一个、±1、拖一格）、t 一次十只（±10、点一条）、j 一下换好几只（拖把手、点一条剩下的）、L 每个都少算、s 写成两架天平。
   //   做法的编号对着换一换的默认选项：1 一只一只换、2 十只十只换、3 先算差几只，一下换到、4 写成两架天平。
   const SWAP_WAYS = ['一只一只换', '十只十只换', '先算差几只，一下换到', '写成两架天平'];
+  // 认出来的做法比能选的多一种：第 5 种“拖着试出来”（一下拖的，可是拖过了头又拖回来、中途往回拖）——不在选项里，只用来说“台上看起来是……”
+  const SWAP_SEEN = SWAP_WAYS.concat(['拖着试出来']);
+  // 一次拖动的证据（2026-12-06，H5）：“心里先算好再一下拖到”和“随手拖到”只从台面能看到的证据认，认不准就如实说看不出。
+  //   e = { from, to, path: 拖的路上经过的每个值（按顺序，最后一个就是松手的值）, idle: 按下之前停了几毫秒（离上一次改台面）, wrote: 拖之前台上别处已经写出了这个数 }
+  //   返回 { code, plan, say }：code 一个字母记进 trail —— W 台上先算出来了、P 停下来想过又一路直奔、O 拖过了头又拖回来（或中途往回拖）、U 看不出；
+  //   plan 1 像是先算好的、0 像是试出来的、null 看不出。门槛：停 PAUSE 毫秒以上算“停下来想过”；拖过头、往回拖超过 tol（跨度的 5%，至少 2）才算，手抖的一两格不算。
+  const PAUSE = 3000;
+  const DRAG_SAY = { W: '拖之前台上已经算出了这个数', P: '拖之前停下来想了一会儿，一路直接拖到，没有来回', O: '拖过了头又拖回来', U: '台上看不出你是先算好的还是试出来的' };
+  function dragMethod(e) {
+    if (!e) return null;
+    const from = +e.from, to = +e.to, dir = Math.sign(to - from); if (!dir) return null;
+    const path = (e.path || []).map(Number).filter((v) => Number.isFinite(v)), tol = Math.max(2, Math.round(Math.abs(to - from) * 0.05));
+    if (e.wrote) return { code: 'W', plan: 1, say: '拖之前台上已经算出了 ' + to };
+    // 拖过头：路上最远到过哪；往回拖：按 tol 的回差数方向变了几次（先往反方向拖也算一次）
+    let far = to, turns = 0, d = dir, ext = from;
+    for (const v of path) {
+      if ((v - far) * dir > 0) far = v;
+      if ((v - ext) * d > 0) ext = v; else if ((ext - v) * d > tol) { turns++; d = -d; ext = v; }
+    }
+    if ((far - to) * dir > tol) return { code: 'O', plan: 0, say: '拖过了头又拖回来（最远到过 ' + far + '）' };
+    if (turns) return { code: 'O', plan: 0, say: '中途往回拖过' + (turns > 1 ? ' ' + turns + ' 次' : '') };
+    if ((+e.idle || 0) >= PAUSE) return { code: 'P', plan: 1, say: '拖之前停了 ' + Math.round(+e.idle / 1000) + ' 秒，一路直接拖到 ' + to + '，没有来回' };
+    return { code: 'U', plan: null, say: '一路拖到 ' + to + '，可拖之前没停下来，台上也没先算：台上看不出你是先算好的还是试出来的' };
+  }
   function swapMethod(trail) {
     const t = String(trail || ''), n = (c) => t.split(c).length - 1, n1 = n('1'), nt = n('t'), nj = n('j'), moves = n1 + nt + nj;
     if (t.includes('s')) return { way: 4, name: SWAP_WAYS[3], say: '走过了两架天平' };
     if (!moves) return null;
     // 先全当一种再调：一下（或点了“每个都少算”以后）就换到了，后面最多再微调两下
-    if ((nj || nt) && moves <= 3 && (t[0] === 'j' || t.includes('L') || (nt && moves <= 2))) return { way: 3, name: SWAP_WAYS[2], say: '一下换了好几只，' + moves + ' 下就凑到了' };
+    if ((nj || nt) && moves <= 3 && (t[0] === 'j' || t.includes('L') || (nt && moves <= 2))) {
+      // 那一大下是拖的：看拖的证据（trail 里 j 后面跟的字母）。拖过头、来回拖 → 拖着试出来；停下来想过、台上先算出来 → 先算好的；别的 → 看不出
+      const at = t.indexOf('j'), ev = at >= 0 && /[WPOU]/.test(t[at + 1] || '') ? t[at + 1] : '';
+      if (ev === 'O') return { way: 5, name: SWAP_SEEN[4], ev, plan: 0, say: '一下拖的，可是' + DRAG_SAY.O };
+      return { way: 3, name: SWAP_WAYS[2], ev, plan: ev === 'W' || ev === 'P' ? 1 : null, unsure: ev === 'U', say: '一下换了好几只，' + moves + ' 下就凑到了' + (ev ? '；' + DRAG_SAY[ev] : '') };
+    }
     if (nt && 10 * nt >= n1 + nj) return { way: 2, name: SWAP_WAYS[1], say: '多半是十只十只地换（' + nt + ' 下十只，' + (n1 + nj) + ' 下微调）' };
     return { way: 1, name: SWAP_WAYS[0], say: '一点一点地试（换了 ' + moves + ' 下' + (nj ? '，' + nj + ' 下是拖的' : '') + '）' };
   }
@@ -459,10 +488,13 @@ const easy = (n) => n < 10 || n % 10 === 0;
     if (!chosen || !seen || !seen.length) return null;
     const ok = seen.some((s) => s.way === chosen.way || (s.also || []).includes(chosen.way));
     const names = [...new Set(seen.map((s) => '“' + s.name + '”'))].join('和');
-    return ok ? { same: 1, say: '你选的“' + chosen.name + '”，台上也看得出来：' + seen.find((s) => s.way === chosen.way || (s.also || []).includes(chosen.way)).say + '。' }
+    // 对得上的几次里有一次认得准（不是“看不出”）才说“台上也看得出来”；全是看不出的，如实说（2026-12-06）
+    const hits = seen.filter((s) => s.way === chosen.way || (s.also || []).includes(chosen.way)), sure = hits.find((s) => !s.unsure);
+    if (ok && !sure) return { same: 1, unsure: 1, say: '你选的“' + chosen.name + '”：' + hits[0].say + '。' };
+    return ok ? { same: 1, say: '你选的“' + chosen.name + '”，台上也看得出来：' + sure.say + '。' }
       : { same: 0, say: '你说用了“' + chosen.name + '”，台上看起来是' + names + '。选哪种都行；想比一比，就真的用它再做一次。' };
   }
-  const METHOD = { SWAP_WAYS, swap: swapMethod, balance: balanceMethod, say: methodSay };
+  const METHOD = { SWAP_WAYS, SWAP_SEEN, PAUSE, DRAG_SAY, drag: dragMethod, swap: swapMethod, balance: balanceMethod, say: methodSay };
 
   U.Process = { TALK, FLAG, cleanLabel, nameOf, targetOf, hintNow, readings, why, whyText, history, stepSay, curMilestone, METHOD };
 })(typeof globalThis !== 'undefined' ? globalThis : window);
