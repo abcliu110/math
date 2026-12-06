@@ -138,21 +138,23 @@
     const d = U.types[type]; if (!d || TSKIP[type] === '*') return [];
     try { return reachable(type, Object.assign(U.defaultProps(d, {}), props || {})); } catch (e) { return []; }
   }
-  function scanAll(type, props, port, LIMIT) {
+  // 2026-12-06（H4）：LIMIT 超过 8000 时（出题人要分享、开题之前“在更大范围再搜一次”），多试一档“开场附近 ±300”（属性的 min–max 里）；MS 是最多算几毫秒（默认 800）
+  function scanAll(type, props, port, LIMIT, MS) {
     const d = U.types[type]; if (!d || TSKIP[type] === '*') return null;
     const F = Object.assign(U.defaultProps(d, {}), props || {}), ks = allKeys(type, F); if (!ks.length) return null;
-    const ck = type + '|' + port + '|' + JSON.stringify(F) + '|' + (LIMIT || 8000); if (ck in SCANC) return SCANC[ck];
+    const ck = type + '|' + port + '|' + JSON.stringify(F) + '|' + (LIMIT || 8000) + '|' + (MS || 800); if (ck in SCANC) return SCANC[ck];
     const nm = (k) => (TNAME[type] && TNAME[type][k]) || cleanLab(d.props[k].label);
     const ranges = (mode) => ks.map((k) => {
       const P = d.props[k], v = Number.isFinite(+F[k]) ? +F[k] : 0;
       if (mode === 'full') return P.min !== undefined && P.max !== undefined && Number.isFinite(+P.min) && Number.isFinite(+P.max) ? { k, lo: +P.min, hi: +P.max, name: nm(k) } : null;
+      if (mode === 'wide') { const lo = Number.isFinite(+P.min) ? Math.max(+P.min, v - 300) : v - 300, hi = Number.isFinite(+P.max) ? Math.min(+P.max, v + 300) : v + 300; return { k, lo, hi, name: nm(k) }; }
       const w = mode === 'near' ? 30 : 10;
       let lo = P.qmin !== undefined ? P.qmin : P.min, hi = P.qmax !== undefined ? P.qmax : P.max;
       if (mode === 'tight' || lo === undefined || hi === undefined || hi - lo > 2 * w) { lo = Math.max(lo === undefined ? v - w : lo, v - w); hi = Math.min(hi === undefined ? v + w : hi, v + w); }
       return { k, lo, hi, name: nm(k) };
     });
     let out = null;
-    for (const mode of ['full', 'near', 'tight']) {
+    for (const mode of (LIMIT || 8000) > 8000 ? ['full', 'wide', 'near', 'tight'] : ['full', 'near', 'tight']) {
       const keys = ranges(mode); if (keys.some((x) => !x)) continue;
       const total = keys.reduce((a, x) => a * (x.hi - x.lo + 1), 1); if (total > (LIMIT || 8000)) continue;
       const byVal = {}, cur = keys.map((x) => x.lo), t0 = Date.now(); let slow = false;
@@ -160,7 +162,7 @@
         const patch = {}; keys.forEach((x, j) => { patch[x.k] = cur[j]; });
         let o = null; try { o = sim(type, Object.assign({}, F, patch)); } catch (e) { o = null; }
         if (o && o[port] !== undefined) { const y = norm(o[port]); (byVal[y] = byVal[y] || []).push(patch); }
-        if ((i & 63) === 63 && Date.now() - t0 > 800) { slow = true; break; }   // 算得太慢（每种都要真算一遍）：换小一点的范围
+        if ((i & 63) === 63 && Date.now() - t0 > (MS || 800)) { slow = true; break; }   // 算得太慢（每种都要真算一遍）：换小一点的范围
         for (let j = keys.length - 1; j >= 0; j--) { if (cur[j] < keys[j].hi) { cur[j]++; break; } cur[j] = keys[j].lo; }
       }
       if (slow) continue;
@@ -169,10 +171,65 @@
     return (SCANC[ck] = out);
   }
   // 返回 { keys: [{ k, lo, hi, name }], hits: [属性补丁…], n, complete }；数不过来（台上没有能改的数、哪个范围都太大）返回 null。
+  //   2026-12-06（H4）：只数了一段、可是能证明范围外面没有的（proveAll），就换成证明过的整个范围：complete 为真，proof 是那一句为什么。
   function findAll(type, props, port, value, LIMIT) {
     const S = scanAll(type, props, port, LIMIT); if (!S) return null;
     const hits = S.byVal[norm(String(value))] || [];
+    if (!S.complete) { const P = proveAll(type, props, port, value); if (P) return { keys: P.keys, hits: P.hits, n: P.hits.length, complete: true, proof: P.proof }; }
     return { keys: S.keys, hits, n: hits.length, complete: S.complete };
+  }
+  // 证明范围外面没有（2026-12-06，H4）：范围放不下、只能数一段的台，有的读数“跟着台上的数只会变大（或只会变小）”。
+  //   MONO[台][读数] 写着每个能改的数的方向：1 是这个数越大读数越大（或不变），−1 是越大读数越小（或不变），0 是根本不影响这个读数。
+  //   每一条都是照器材的算法看出来的（旁边写了算法），tests/run.js 还在整个范围里一格一格查过方向对不对。
+  //   有了方向就能把整个能取的范围（属性的 min–max）都算到：从“让读数最小”的那头一个一个往另一头试，读数一超过目标就停（再往后只会更大）；
+  //   读数在这一行最大也到不了目标的，这一行跳过；最后一个数用“对半找”找出正好等于目标的那一段。
+  //   台上能改的数都写了方向、每一格都算得出来、找到的不超过 CAP 种、算得不太慢，才算证明了：返回 { keys（整个范围）, hits, proof（写给孩子看的一句）}；否则 null。
+  const MONO = {
+    tapebench: { a: { ka: 1, kb: 0, u: 1 }, b: { ka: 0, kb: 1, u: 1 }, sum: { ka: 1, kb: 1, u: 1 } },   // 甲 = 组数 ×（甲的段数 × 一段 + 一截）+ 一截，段数 ≥ 0、一段 ≥ 1、组数 ≥ 1；一共 = 甲 + 乙
+    gapbench: { trees: { gap: -1, len: 1 }, gaps: { gap: -1, len: 1 } },   // 间隔数 = 路长 ÷ 每隔多远（取整），棵数 = 间隔数加减两头
+    areamodel: { area: { w: 1, h: 1, when: (p) => !+p.mode }, perim: { w: 1, h: 1, when: (p) => !+p.mode } },   // 长方形（第一种用法）：面积 = 长 × 宽，周长 = 2 ×（长 + 宽）
+    gaussbench: { last: { a: 1, d: 1, n: 1 } },   // 最后一个数 = 第一个 +（个数 − 1）× 每次加几，个数 ≥ 2、每次加 ≥ 1
+    chipbench: { value: { neg: -1, pos: 1 }, pairs: { neg: 1, pos: 1 } },   // 台面上的数 = +1 的个数 − −1 的个数；零对 = 两个里少的那个
+  };
+  const PROVC = {};
+  function proveAll(type, props, port, value, CAP) {
+    const d = U.types[type], M = MONO[type] && MONO[type][port]; if (!d || !M) return null;
+    const F = Object.assign(U.defaultProps(d, {}), props || {}); if (M.when && !M.when(F)) return null;
+    const ks = allKeys(type, F); if (!ks.length || ks.some((k) => !(k in M))) return null;
+    const ck = type + '|' + port + '|' + value + '|' + JSON.stringify(F); if (ck in PROVC) return PROVC[ck];
+    const nm = (k) => (TNAME[type] && TNAME[type][k]) || cleanLab(d.props[k].label), on = (TNAME[type] && TNAME[type]['>' + port]) || cleanLab(d.outputs[port].label);
+    const keys = ks.map((k) => { const P = d.props[k]; return Number.isFinite(+P.min) && Number.isFinite(+P.max) ? { k, lo: +P.min, hi: +P.max, name: nm(k), dir: M[k] } : null; });
+    if (keys.some((x) => !x)) return (PROVC[ck] = null);
+    const mono = keys.filter((x) => x.dir).sort((a, b) => (a.hi - a.lo) - (b.hi - b.lo)), flat = keys.filter((x) => !x.dir); if (!mono.length) return (PROVC[ck] = null);
+    const order = flat.concat(mono), V = Number(value), t0 = Date.now(), max = CAP || 1000; let sims = 0, bad = false;
+    const at = (x, t) => (x.dir > 0 ? x.lo + t : x.hi - t);   // 第 t 格：t 越大，读数越大（或不变）
+    const f = (p) => { sims++; let o = null; try { o = sim(type, Object.assign({}, F, p)); } catch (e) { o = null; } let y = NaN; try { y = o && o[port] !== undefined ? Q.num(Q.parse(o[port])) : NaN; } catch (e) { y = NaN; } if (!Number.isFinite(y)) bad = true; return y; };
+    const ends = (p, j, hi) => { const q = Object.assign({}, p); for (let i = j; i < order.length; i++) q[order[i].k] = at(order[i], hi ? order[i].hi - order[i].lo : 0); return q; };
+    const near = (a, b) => Math.abs(a - b) < 1e-9, hits = [];
+    const stop = () => bad || hits.length > max || sims > 60000 || Date.now() - t0 > 2000;
+    function rec(j, p) {
+      if (stop()) { bad = true; return; }
+      const x = order[j], n = x.hi - x.lo;
+      if (j === order.length - 1) {
+        const g = (t) => f(Object.assign({}, p, { [x.k]: at(x, t) }));
+        const first = (gt) => { let lo = 0, hi = n + 1; while (lo < hi) { const m = (lo + hi) >> 1, y = g(m); if (gt ? y > V && !near(y, V) : y > V || near(y, V)) hi = m; else lo = m + 1; } return lo; };
+        const a = first(false), b = first(true);
+        for (let t = a; t < b; t++) { if (hits.length > max) { bad = true; return; } hits.push(Object.assign({}, p, { [x.k]: at(x, t) })); }
+        return;
+      }
+      for (let t = 0; t <= n; t++) {
+        const q = Object.assign({}, p, { [x.k]: at(x, t) });
+        if (x.dir) { const lo = f(ends(q, j + 1, false)); if (lo > V && !near(lo, V)) break; const hi = f(ends(q, j + 1, true)); if (hi < V && !near(hi, V)) continue; }
+        rec(j + 1, q); if (bad) return;
+      }
+    }
+    rec(0, {});
+    if (bad) return (PROVC[ck] = null);
+    const q = (xs) => xs.map((x) => '「' + x.name + '」').join('');
+    const ups = mono.filter((x) => x.dir > 0), dns = mono.filter((x) => x.dir < 0);
+    const proof = [ups.length ? q(ups) + '越大' : '', dns.length ? q(dns) + '越小' : ''].filter(Boolean).join('、') + '，「' + on + '」只会越大（或者不变）' + (flat.length ? '，' + q(flat) + '不影响它' : '') +
+      '。所以从最小的那头一个一个往大里试，「' + on + '」一超过 ' + value + ' 就不用再试了：再往后只会更大，不会再等于 ' + value + '。';
+    return (PROVC[ck] = { keys: keys.map((x) => ({ k: x.k, lo: x.lo, hi: x.hi, name: x.name })), hits, proof, sims });
   }
   // 没做到之前，步骤栏不显示答案：说法里的目标值（和先猜的答案）换成“？”；0、1 这种开关值不换（“赢了”“对了”本来就不是答案）
   function hide(say, value, q) {
@@ -220,7 +277,7 @@
     done(p, props) { const s = build(p.quiz.type, props), D = W.evaluate(s), Wd = U.Judge.makeW(s, D, {}); return p.milestones.map((m) => { try { return !!U.Judge.compile(m.when)(Wd); } catch (e) { return false; } }); },
     hasBug: (type) => !!GENS[type] && !!GENS[type].bug && !!U.types[type],
     types: () => Object.keys(GENS).filter((t) => U.types[t]),
-    make, reached, answerOf, sim, findAll, scanAll, allKeys,
+    make, reached, answerOf, sim, findAll, scanAll, allKeys, proveAll, MONO,
     hasGuess: (type) => { if (!(type in GUESS)) GUESS[type] = !!GENS[type] && !!U.types[type] && !!make(type, 900001, 6); return GUESS[type]; },
     id: (type, seed, level) => 'quiz:' + type + ':' + (seed >>> 0) + ':' + (level || 1),
     fromId(id) { const m = /^quiz:([a-z0-9_-]+):(\d+):([1-9])$/.exec(String(id)); return m ? make(m[1], +m[2], +m[3]) : null; },

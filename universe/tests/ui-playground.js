@@ -334,6 +334,78 @@ const STUB = () => {
   ok(await p.locator('#dlg [data-pg-pair="shift|shifted"]').count() === 1, '再定目标：找规律列出“改「小数点挪了几位」看「挪了以后」”（等比也认）');
   await closeDlg();
   ok(errs.length === 0, '第 6 段控制台 0 报错' + (errs.length ? '：' + errs[0] : ''));
+
+  console.log('7. 补“没做到”（H4）：打包器材的看图演示、爬楼梯找规律、证明范围外面没有、只搜一段先问出题人');
+  const h4shot = (name) => p.screenshot({ path: path.join(SHOTS, 'h4-' + name + '.png') });
+  await closeDlg();
+  await p.evaluate((mid) => {
+    UI.App.openFree(); UI.Intent.run('clear');
+    UI.App.build((A) => { const n = A({ t: 'add', type: 'num', x: 40, y: 620, props: { n: 2 } }).id, m = A({ t: 'add', type: mid, x: 340, y: 620, props: {} }).id; A({ t: 'link', from: n, fromPort: 'v', to: m, toPort: Object.keys(U.types[mid].inputs)[0] }); }, '放一台魔法盒');
+    UI.Panels.closeDialog();
+  }, mid6);
+  await p.waitForTimeout(250);
+  const mc7 = await p.evaluate((mid) => Object.values(UI.S.scene.entities).find((e) => e.type === mid).id, mid6);
+  if (!(await p.locator('.card[data-id="' + mc7 + '"] .howto').count())) { await p.locator('.card[data-id="' + mc7 + '"] .hd [data-help]').click(); await p.waitForTimeout(200); }
+  const whyTab = p.locator('.card[data-id="' + mc7 + '"] [data-help-mode^="why:"]');
+  ok(/看图/.test(await whyTab.textContent()), '打包器材的第二页是“看图：为什么这样”');
+  await whyTab.click(); await p.waitForTimeout(200);
+  const cap = () => p.locator('.card[data-id="' + mc7 + '"] .howto.demo .dcap').textContent();
+  ok(/打开盒子看里面：4 台、3 根线/.test(await cap()) && await p.locator('.card[data-id="' + mc7 + '"] .howto.demo svg').count() === 1, '看图演示第 1 页：打开盒子看里面，4 台、3 根线（画出里面的台和线）');
+  await h4shot('macro-demo-1');
+  const caps7 = [await cap()];
+  for (let i = 0; i < 8; i++) { const nx = p.locator('.card[data-id="' + mc7 + '"] .howto.demo .dbtn:not(.off)', { hasText: '▶' }); if (!(await nx.count())) break; await nx.click(); await p.waitForTimeout(150); caps7.push(await cap()); if (i === 2) await h4shot('macro-demo-flow'); }
+  ok(caps7.some((c) => /进口接上 2/.test(c)) && caps7.some((c) => /算出 6/.test(c)) && /出来 7/.test(caps7[caps7.length - 1]), '点 ▶ 一页一页：进口接上 2 → 算出 6 → 出口出来 7（' + caps7.join(' / ') + '）');
+  await h4shot('macro-demo-end');
+
+  // 操场：🪜 爬楼梯，找规律拼“前一个 + 再前一个”
+  await p.click('#ltabs [data-tab="lab"]'); await p.locator('#leftbody [data-play-open]').click(); await p.waitForTimeout(200);
+  ok(await p.locator('#dlg [data-pg-preset="stairs"]').count() === 1, '操场第一步多一块“🪜 爬楼梯”');
+  await p.locator('#dlg [data-pg-preset="stairs"]').click(); await p.waitForTimeout(200);
+  await p.locator('#dlg [data-pg-kind="rule"]').click(); await p.waitForTimeout(300);
+  ok(await p.locator('#dlg [data-pg-pair="n|v"]').count() === 1, '找规律列出“改「现在试的 n」看「真的是多少」”（斐波那契式也认）');
+  await p.locator('#dlg [data-pg-pair="n|v"]').click(); await p.waitForTimeout(150);
+  await p.locator('#dlg [data-pg-go]').click(); await p.waitForTimeout(400);
+  await p.evaluate(() => { document.querySelectorAll('#leftbody [data-pred]').forEach((x) => { if (x.dataset.pred === 'up') x.click(); }); document.querySelectorAll('#leftbody [data-pred="skip"]').forEach((x) => x.click()); }); await quiet();
+  ok(await p.locator('#leftbody [data-pg-blk="前一个"]').count() === 1 && await p.locator('#leftbody [data-pg-blk="再前一个"]').count() === 1, '积木多两块“前一个”“再前一个”');
+  for (let i = 0; i < 3; i++) { await cardBtn('下一个 n').click(); await p.waitForTimeout(150); }
+  ok(await done('try'), '在卡片上点“下一个 n”：试了 3 个不同的数');
+  for (const x of ['n']) { await p.locator('#leftbody [data-pg-blk="' + x + '"]').click(); await p.waitForTimeout(120); }
+  ok(/反例：n = 4 时结果是 5/.test(await p.locator('#leftbody .pg-check').textContent()), '先拼“n”：1、2、3 都对，n = 4 是反例（5 种走法）');
+  await p.locator('#leftbody [data-pg-blk="∅"]').click(); await p.waitForTimeout(120);
+  for (const x of ['前一个', '+', '再前一个']) { await p.locator('#leftbody [data-pg-blk="' + x + '"]').click(); await p.waitForTimeout(120); }
+  ok(/都对上了.*照抄/.test(await p.locator('#leftbody .pg-check').textContent()) && await done('rule'), '拼“前一个 + 再前一个”：从第 3 个起都对上了（开头两个照抄），这一步亮');
+  await h4shot('play-fib');
+  await waitDone(); await closeDlg();
+
+  // 找出所有：线段图“一共 = 25”——一段的长能到 9999，数不完，可是能证明外面没有
+  await p.click('#ltabs [data-tab="lab"]'); await p.locator('#leftbody [data-play-open]').click(); await p.waitForTimeout(200);
+  await p.locator('#dlg [data-pg-type="tapebench"]').click(); await p.locator('#dlg [data-pg-kind="all"]').click(); await p.waitForTimeout(150);
+  await p.locator('#dlg [data-pg-port="sum"]').click(); await p.waitForTimeout(200);
+  for (let v = +(await p.locator('#dlg [data-pg-value]').getAttribute('data-pg-value')); v < 25; v++) { await p.locator('#dlg [data-pg-num="1"]').click(); await p.waitForTimeout(120); }
+  const tot = p.locator('#dlg [data-pg-total]');
+  ok(await tot.getAttribute('data-pg-proof') === '1' && /1 到 9999/.test(await tot.textContent()) && /只会越大/.test(await tot.textContent()) && /全部找到了：这台上一共有 8 种/.test(await tot.textContent()), '一共 = 25：一段的长能到 9999 数不完，写出为什么外面没有，全部找到了：一共 8 种');
+  await h4shot('play-proof');
+
+  // 让结果等于几：线段图“相差 = 1003”——只搜了一段、再搜大一点也没找到：问孩子要不要定，点“确定”才开题
+  await p.locator('#dlg [data-pg-kind="hit"]').click(); await p.locator('#dlg [data-pg-port="diff"]').click(); await p.waitForTimeout(200);
+  let dv = +(await p.locator('#dlg [data-pg-value]').getAttribute('data-pg-value'));
+  while (dv + 10 <= 1003) { await p.locator('#dlg [data-pg-num="10"]').click(); dv += 10; }
+  while (dv < 1003) { await p.locator('#dlg [data-pg-num="1"]').click(); dv++; }
+  await p.waitForTimeout(200);
+  ok(+(await p.locator('#dlg [data-pg-value]').getAttribute('data-pg-value')) === 1003, '用 +10、+1 调到 1003');
+  await p.locator('#dlg [data-pg-go]').click(); await p.waitForTimeout(600);
+  const askTx = await p.locator('#dlg [data-pg-ask]').textContent().catch(() => '');
+  ok(/只在 .*1 到 305.* 里找过，没找到/.test(askTx) && /确定要定这个目标吗/.test(askTx) && !(await p.evaluate(() => !!(UI.S.problem && UI.S.problem.play && UI.S.problem.play.goal.value === 1003))), '点“开始”：再搜大一点也没找到，先问“只在 …… 里找过，没找到；确定要定这个目标吗？”，不默默开题');
+  await h4shot('play-ask');
+  await p.locator('#dlg [data-pg-sure]').click(); await p.waitForTimeout(400);
+  ok(await p.evaluate(() => !!(UI.S.problem && UI.S.problem.play && UI.S.problem.play.goal.value === 1003)), '点“确定，就定这个”：开题');
+  // 出给同学：出题人没做到（sol 不是）：一样先问，点“确定要出”才给分享码
+  await p.evaluate(() => UI.Play.share(UI.S.problem.play, UI.S.problem.title)); await p.waitForTimeout(500);
+  ok(/确定要出吗/.test(await p.locator('#dlg [data-pg-ask]').textContent()) && await p.locator('#dlg [data-pg-code]').count() === 0, '出给同学之前：先问“确定要出吗？”，还没给分享码');
+  await p.locator('#dlg [data-pg-sure]').click(); await p.waitForTimeout(200);
+  ok(await p.locator('#dlg [data-pg-code]').count() === 1, '点“确定要出”：给分享码');
+  await closeDlg();
+  ok(errs.length === 0, '第 7 段控制台 0 报错' + (errs.length ? '：' + errs[0] : ''));
   console.log('\n孩子创作和操场测试：' + pass + ' 通过，' + fail + ' 失败');
   await b.close(); process.exit(fail ? 1 : 0);
 })().catch((e) => { console.log('  FAIL 异常：' + e.message); process.exit(1); });

@@ -12,7 +12,8 @@
   const U = G.U, UI = (G.UI = G.UI || {}), esc = U.kit.esc, doc = G.document;
   if (!doc || !U.MacroStore) return;
   // 打包器材的“怎么玩”“原理”自动写进 UI.Howto / UI.Why（卡片标题栏的“? 怎么玩 / 原理”读它们）；登记器材时（打包、刷新、打开分享的台面）就写
-  const regHow = (id) => { if (!U.MACRO_SPECS[id] || !UI.Howto) return; const h = U.MacroStore.howto(id); if (h) UI.Howto[id] = h; UI.Why = UI.Why || {}; UI.Why[id] = () => U.MacroStore.why(id) || []; };
+  //   看图演示（2026-12-06，H4）：按盒子里真的连线自动画（js/ui/demos.js 的 UI.DemoMacro），写进 UI.Demo[id]
+  const regHow = (id) => { if (!U.MACRO_SPECS[id] || !UI.Howto) return; const h = U.MacroStore.howto(id); if (h) UI.Howto[id] = h; UI.Why = UI.Why || {}; UI.Why[id] = () => U.MacroStore.why(id) || []; if (UI.Demo && UI.DemoMacro) { let dm = null; try { dm = UI.DemoMacro(id); } catch (e) { dm = null; } if (dm) UI.Demo[id] = dm; else delete UI.Demo[id]; } };
   U.onMacro = regHow;
   U.MacroStore.loadAll();   // 刷新以后先把打包过的器材登记好：自由台面、存档里用到它们才读得出来
 
@@ -116,7 +117,7 @@
     const rn = c('[data-mt-ren]'); if (rn) { renameId = renameId === rn.dataset.mtRen ? null : rn.dataset.mtRen; openManage(); return; }
     const ok = c('[data-mt-renok]'); if (ok) { const lab = doc.getElementById('mt-label'); if (MS.rename(ok.dataset.mtRenok, lab ? lab.value : '')) { regHow(ok.dataset.mtRenok); renameId = null; openManage(); UI.Panels.renderShelf(); UI.App.refresh(); } else openManage('名字不能是空的'); return; }
     const dl = c('[data-mt-del]'); if (dl) { del(dl.dataset.mtDel); return; }
-    const dk = c('[data-mt-delok]'); if (dk) { MS.remove(dk.dataset.mtDelok); openManage(); UI.Panels.renderShelf(); return; }
+    const dk = c('[data-mt-delok]'); if (dk) { MS.remove(dk.dataset.mtDelok); if (UI.Demo) delete UI.Demo[dk.dataset.mtDelok]; openManage(); UI.Panels.renderShelf(); return; }
   }
   function onChange(e) {
     const t = e.target; if (!plan) return;

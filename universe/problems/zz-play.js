@@ -74,7 +74,18 @@
   const near = (a, b) => Math.abs(a - b) < 1e-9;
   const frac = (v) => { for (let q = 1; q <= 12; q++) { const p = Math.round(v * q); if (near(p / q, v)) return [p, q]; } return null; };
   // 参考规律：一次、二次式（polyRule），或者等比（geoRule：每次乘同一个数，也认“乘同一个数再加几”，比如 2 ^ n − 1）；看不出来是 null
-  function refRule(pts) { return polyRule(pts) || geoRule(pts); }
+  function refRule(pts) { return polyRule(pts) || geoRule(pts) || fibRule(pts); }
+  // 斐波那契式（2026-12-06，H4）：从第 3 个起，每一个都是“前一个 + 再前一个”（也认再加、减一个整数：前一个 + 再前一个 + 1）。
+  //   写成积木“前一个”“再前一个”拼的式子。不变的、一次二次的、等比的前面已经认了；数超过 10 亿的不认（和等比一样）。
+  function fibRule(pts) {
+    if (pts.length < 5) return null;
+    const ys = pts.map((p) => p[1]), x0 = pts[0][0];
+    if (pts.some((p, i) => p[0] !== x0 + i) || ys.some((y) => Math.abs(y) > 1e9) || ys.every((y) => near(y, ys[0]))) return null;
+    const c = ys[2] - ys[1] - ys[0];
+    if (!near(c, Math.round(c)) || !ys.slice(2).every((y, i) => near(y - ys[i + 1] - ys[i], c))) return null;
+    const k = Math.round(c);
+    return U.Blocks.PREV + ' + ' + U.Blocks.PREV2 + (k ? (k > 0 ? ' + ' : ' − ') + Math.abs(k) : '');
+  }
   // 等比（2026-12-05，G4）：相邻两个的“差”每次都乘同一个整数 r（2–10，或者每次除以 r），y = A × r ^ n + B；A、B 是简单分数。
   //   数太大（超过 10 亿）不认：多半是编码（比如积木的“摆法”），不是孩子能看出来的规律。
   function geoRule(pts) {
@@ -109,11 +120,20 @@
     return s;
   }
   // 孩子拼的规律对不对：所有取样都对才算；第一个对不上的就是反例
+  //   用了“前一个”“再前一个”（2026-12-06，H4）：开头一两个照抄（没有前一个），从第 2 / 第 3 个起，前一个、再前一个代真算出来的上一格、上上一格；
+  //   前一格不是正好少 1（中间有算不出的）也不能代，跳过
   function checkRule(type, props, x, port, mine) {
     const c = U.Blocks.compile(mine); if (!c.fn) return { ok: false, why: c.why };
-    const pts = samples(type, props, x, port); if (pts.length < 3) return { ok: false, why: '这台算不出几个结果' };
-    for (const [v, y] of pts) { const f = U.Blocks.eval(c.fn, v); if (!U.Blocks.same(f, y)) return { ok: false, cex: { x: v, y, f }, why: 'n = ' + v + ' 时结果是 ' + U.Blocks.fmt(y) + '，你的公式算出 ' + U.Blocks.fmt(f) }; }
-    return { ok: true, n: pts.length, from: pts[0][0], to: pts[pts.length - 1][0] };
+    const pts = samples(type, props, x, port), back = U.Blocks.back(mine); if (pts.length < 3 + back) return { ok: false, why: '这台算不出几个结果' };
+    let n = 0, from = null;
+    for (let i = back; i < pts.length; i++) {
+      const [v, y] = pts[i]; if (back && pts[i - back][0] !== v - back) continue;
+      const f = U.Blocks.eval(c.fn, v, back ? { a1: pts[i - 1][1], a2: back > 1 ? pts[i - 2][1] : NaN } : null);
+      if (!U.Blocks.same(f, y)) return { ok: false, cex: { x: v, y, f }, why: 'n = ' + v + ' 时结果是 ' + U.Blocks.fmt(y) + '，你的公式算出 ' + U.Blocks.fmt(f) + (back ? '（前一个是 ' + U.Blocks.fmt(pts[i - 1][1]) + (back > 1 ? '，再前一个是 ' + U.Blocks.fmt(pts[i - 2][1]) : '') + '）' : '') };
+      n++; if (from === null) from = v;
+    }
+    if (n < 3) return { ok: false, why: '这台算不出几个结果' };
+    return { ok: true, n, from, to: pts[pts.length - 1][0], back };
   }
 
   const ALLC = {};   // allWays 算过的记下来（同一个目标只算一次）
@@ -131,7 +151,10 @@
     // 找规律能改的数：整数属性、不藏起来、有范围
     xProps: (type) => { const d = U.types[type]; return named(Object.keys(d.props).filter((k) => { const P = d.props[k]; return P.type === 'int' && !P.hidden && P.write !== false && Number.isFinite(+P.min) && Number.isFinite(+P.max) && +P.max > +P.min; }).map((k) => ({ k, label: short(d.props[k].label), full: d.props[k].label }))); },
     defaults: (type) => U.defaultProps(U.types[type], {}),
-    read, wayKey, samples, refRule, polyRule, geoRule, checkRule,
+    read, wayKey, samples, refRule, polyRule, geoRule, fibRule, checkRule,
+    // 操场第一步多放的几块（2026-12-06，H4）：同一台换一种说法，有新的规律可找（爬楼梯：前一个 + 再前一个）
+    PRESETS: [{ id: 'stairs', type: 'conjbench', props: { claim: U.ConjBench ? U.ConjBench.CLAIMS.findIndex((c) => c.id === 'stairs') : 8, pick: 0, n: 1 }   /* 先选好“n”这个公式：没选公式时 n 改不了 */, label: '爬楼梯', icon: '🪜' }],
+    preset: (id) => Play.PRESETS.find((x) => x.id === id) || null,
     // 找出所有：范围里一共有几种做法 { n, keys（做法的指纹）, range（写给孩子看的范围）}；开场那一种不算（和判分一样）；数不过来是 null
     allWays(spec) {
       const g = spec && spec.goal; if (!g || g.kind !== 'all' || !U.types[spec.type] || !U.Quiz || !U.Quiz.findAll) return null;
@@ -143,7 +166,7 @@
       let out = null;
       if (r) {
         const keys = {}; for (const h of r.hits) { const k = wayKey(spec.type, Object.assign({}, base, h)); if (k !== startKey) keys[k] = 1; }
-        out = { n: Object.keys(keys).length, keys, range: Play.rangeSay(r), complete: !!r.complete };
+        out = { n: Object.keys(keys).length, keys, range: Play.rangeSay(r), complete: !!r.complete, proof: r.proof || '' };   // proof（2026-12-06，H4）：范围放不下，可是证明了外面没有
       }
       return (ALLC[id] = out);
     },
@@ -160,7 +183,20 @@
       let V = String(g.value); try { V = U.Q.show(U.Q.parse(V)); } catch (e) { /* 不是数 */ }
       const n = (S.byVal[V] || []).length, v = +g.value;
       const near = Object.keys(S.byVal).map((k) => { try { return U.Q.num(U.Q.parse(k)); } catch (e) { return NaN; } }).filter((x) => Number.isFinite(x) && Number.isInteger(x) && x !== v).sort((a, b) => Math.abs(a - v) - Math.abs(b - v) || a - b).slice(0, 3).sort((a, b) => a - b);
+      // 只搜了一段：能证明范围外面没有的（U.Quiz.proveAll），换成证明过的整个范围（2026-12-06，H4）
+      if (!S.complete && U.Quiz.proveAll) { let Pv = null; try { Pv = U.Quiz.proveAll(spec.type, base, g.port, g.value); } catch (e) { Pv = null; } if (Pv) return { ok: Pv.hits.length > 0, n: Pv.hits.length, range: Play.rangeSay(Pv), complete: true, proof: Pv.proof, near }; }
       return { ok: n > 0, n, range: Play.rangeSay(S), complete: !!S.complete, near };
+    },
+    // 出题人要分享 / 开题，可是只搜了一段、没找到（2026-12-06，H4）：在更大的范围（开场附近 ±300，最多 6 万种、3 秒）再搜一次。
+    //   返回和 hitCheck 一样的样子，多一个 wide: true；还是没找到、也没搜全，界面就问出题人“只在 …… 里找过，没找到；确定要出吗？”
+    hitWide(spec) {
+      const H = Play.hitCheck(spec); if (!H || H.ok || H.complete) return H;
+      const g = spec.goal, base = U.defaultProps(U.types[spec.type], spec.props || {});
+      let S = null; try { S = U.Quiz.scanAll(spec.type, base, g.port, 60000, 3000); } catch (e) { S = null; }
+      if (!S) return Object.assign({}, H, { wide: true });
+      let V = String(g.value); try { V = U.Q.show(U.Q.parse(V)); } catch (e) { /* 不是数 */ }
+      const n = (S.byVal[V] || []).length;
+      return { ok: n > 0, n, range: Play.rangeSay(S), complete: !!S.complete, near: H.near, wide: true };
     },
     // 已经找到的（run.playSeen）里，有几种在范围里：找全看这个
     allFound(spec, seen) { const A = Play.allWays(spec), ks = Object.keys(seen || {}); return { A, got: A ? ks.filter((k) => A.keys[k]).length : ks.length, all: ks.length }; },
@@ -210,19 +246,19 @@
         }
         why = '同一个结果可以有好几种做法。有条理地找（从小到大一个一个试），才知道是不是找全了。';
       } else {
-        const xl = Play.propLabel(type, g.x), ref = Play.ruleFor(type, props, g.x, g.port), geo = !!(ref && /^/.test(ref));
+        const xl = Play.propLabel(type, g.x), ref = Play.ruleFor(type, props, g.x, g.port), fib = !!(ref && ref.indexOf(U.Blocks.PREV) >= 0), geo = !fib && !!(ref && /\^/.test(ref));   // 2026-12-06（H4）：原来写成 /^/（什么都认成等比），改成认“^”
         hook = '改「' + xl + '」，看「' + y + '」怎么跟着变。在左边用积木拼出规律：「' + y + '」= ……（n 代表「' + xl + '」）。';
         milestones = [
           { id: 'try', say: '改「' + xl + '」，试 3 个不同的数', score: 2, when: (w) => { const run = w.run || {}, e = w.byRole(ROLE); if (!e) return false; const xs = run.playXs || (run.playXs = {}); xs[String(w.props(e)[g.x])] = 1; return Object.keys(xs).length >= 3; }, hints: ['在台上改「' + xl + '」。', '每改一次，看「' + y + '」是几。', '至少试 3 个不同的数。'] },
           { id: 'rule', say: '拼出规律，代进去都对', score: 6, when: (w) => { const run = w.run || {}, e = w.byRole(ROLE); if (!e || !run.playMine) return false; const key = run.playMine + '|' + JSON.stringify(w.props(e)), c = run.playRule || (run.playRule = {}); if (!(key in c)) c[key] = checkRule(type, w.props(e), g.x, g.port, run.playMine).ok; return c[key]; },
-            hints: [geo ? '把试过的排成一排：「' + xl + '」每多 1，「' + y + '」是原来的几倍（或者多出来的那一截是上一次的几倍）？' : '把试过的排成一排：「' + xl + '」每多 1，「' + y + '」多几？', geo ? '每次都乘同一个数 r，就用积木“^ 几次方”：r ^ n 是 n 个 r 连乘。' : '用积木：n 是「' + xl + '」，拼出「' + y + '」怎么算。', ref ? '可以这样拼：' + ref : (solSay || '先拼一个，看哪一行对不上。')] },
+            hints: fib ? ['把试过的排成一排：每一个和它前面两个比一比（前一个、再前一个加起来是几？）。', '用积木“前一个”“再前一个”：前一个是上一格的结果，再前一个是上上一格的。开头两个没有前面两个，照抄就行。', ref ? '可以这样拼：' + ref : '前一个 + 再前一个'] : [geo ?'把试过的排成一排：「' + xl + '」每多 1，「' + y + '」是原来的几倍（或者多出来的那一截是上一次的几倍）？' : '把试过的排成一排：「' + xl + '」每多 1，「' + y + '」多几？', geo ? '每次都乘同一个数 r，就用积木“^ 几次方”：r ^ n 是 n 个 r 连乘。' : '用积木：n 是「' + xl + '」，拼出「' + y + '」怎么算。', ref ? '可以这样拼：' + ref : (solSay || '先拼一个，看哪一行对不上。')] },
         ];
         // 先猜再动手：「x」多 1，结果跟着变大、变小还是不变（从开场的数真算出来）
         const x0 = Number(U.defaultProps(t, props)[g.x]), y0 = read(type, props, g.port), y1 = read(type, Object.assign({}, props, { [g.x]: x0 + 1 }), g.port), y2 = read(type, Object.assign({}, props, { [g.x]: x0 - 1 }), g.port);
         const dir = y0 !== null && y1 !== null ? (y1 > y0 ? 'up' : y1 < y0 ? 'down' : 'same') : y0 !== null && y2 !== null ? (y2 < y0 ? 'up' : y2 > y0 ? 'down' : 'same') : null;
         if (dir) predict = { q: '动手之前先猜：「' + xl + '」多 1，「' + y + '」会怎样？', options: [{ v: 'up', label: '跟着变大' }, { v: 'down', label: '反而变小' }, { v: 'same', label: '不变' }], answer: dir };
         if (predict) { const al = predict.options.find((o) => o.v === dir).label; predict.reveal = () => ({ v: dir, label: al }); }
-        why = '规律是“对所有的数都成立”的说法：试过的都对是证据，再想一想“为什么每次都这样”。' + (ref ? '一种写法：「' + y + '」= ' + ref + '（n 是「' + xl + '」）。' : '');
+        why = '规律是“对所有的数都成立”的说法：试过的都对是证据，再想一想“为什么每次都这样”。' + (ref ? '一种写法：「' + y + '」= ' + ref + (fib ? '（前一个、再前一个是「' + xl + '」少 1、少 2 时的「' + y + '」）。' : '（n 是「' + xl + '」）。') : '');
       }
       return {
         id: Play.id(spec), custom: true, play: spec, title: Play.title(spec), grade: (t.grades || [1])[0], domain: '🛝 操场', essence: (t.essence || ['E1']).slice(0, 2),

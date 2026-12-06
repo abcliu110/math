@@ -697,8 +697,22 @@
 
   // 猜想与反例：试了很多都对，也可能有反例
   D.conjbench = {
-    caps: ['n × n + n + 41：n = 1 是 43，质数', 'n = 2、3、4……都是质数', '试到 39，全对！', 'n = 40：1681 = 41 × 41，不是质数'],
+    // 2026-12-06（H4）：后两页是爬楼梯（每次 1 级或 2 级）：1、2、3 像“n”，第 4 个是 5；最后一步走 1 级或 2 级，所以 = 前一个 + 再前一个
+    caps: ['n × n + n + 41：n = 1 是 43，质数', 'n = 2、3、4……都是质数', '试到 39，全对！', 'n = 40：1681 = 41 × 41，不是质数', '爬楼梯：1、2、3 级有 1、2、3 种走法，是“n”吗？', '4 级有 5 种：最后一步走 1 级（3 种）或 2 级（2 种）'],
     draw(st) {
+      if (st >= 4) {
+        let s = ''; const c = 26, x0 = 40, yb = 150;
+        for (let i = 1; i <= 4; i++) s += Rc(x0 + (i - 1) * c, yb - i * c, c, i * c, '#eef3fb', { s: DIM });
+        [[1, 1], [2, 2], [3, 3], [4, st >= 5 ? 5 : '?']].forEach(([n, v], i) => { s += T(220 + i * 30, 60, String(n), { s: 12, f: DIM }) + T(220 + i * 30, 84, String(v), { s: 15, w: 700, f: n === 4 ? (st >= 5 ? RD : P) : INK }); });
+        s += T(190, 60, '级', { s: 12, f: DIM, a: 'end' }) + T(190, 84, '走法', { s: 12, f: DIM, a: 'end' });
+        if (st >= 5) {
+          const top = (i) => [x0 + (i - 0.5) * c, yb - i * c - 4];
+          const [ax, ay] = top(3), [bx, by] = top(4), [cx, cy] = top(2);
+          s += '<path d="M' + ax + ' ' + ay + ' Q' + ((ax + bx) / 2) + ' ' + (by - 16) + ' ' + bx + ' ' + by + '" fill="none" stroke="' + B + '" stroke-width="2.5"/>' + '<path d="M' + cx + ' ' + cy + ' Q' + ((cx + bx) / 2) + ' ' + (by - 34) + ' ' + bx + ' ' + by + '" fill="none" stroke="' + A + '" stroke-width="2.5"/>';
+          s += T(260, 130, '5 = 3 + 2', { s: 16, w: 700, f: P }) + T(260, 152, '前一个 + 再前一个', { s: 13, f: P });
+        } else s += T(260, 130, '1、2、3……下一个是 4 吗？', { s: 13, f: DIM });
+        return s;
+      }
       const k = [1, 4, 39, 40][st]; let s = Ln(30, 120, 330, 120, { w: 3, s: '#c5ccda' });
       for (let i = 1; i <= Math.min(k, 40); i++) { const x = 30 + (i - 1) * 7.5; s += Ci(x, 120, 3, i === 40 ? RD : GR, { s: 'none' }); }
       s += T(180, 60, 'n = ' + k + '：' + (k * k + k + 41) + (k === 40 ? ' = 41 × 41' : ' 是质数'), { s: 15, w: 700, f: k === 40 ? RD : P });
@@ -1217,4 +1231,42 @@
   };
 
   UI.Demo = D;
+
+  // 打包器材的看图演示（2026-12-06，H4）：打包器材是孩子自己搭的，没有一张现成的图，就按盒子里真的连线自动画（U.MacroStore.trace）：
+  //   第 1 页画出盒子里几台和线（进口在左、出口在右）；接着一页一页让数从进口流到出口（用真的例子：进口接 2、3……，每一页亮一层：这一层的台算出几）；
+  //   最后一页出口出来几。进口不全是数的，只画连线那一页和出口那一页。mytools.js 在器材登记时写进 UI.Demo[id]（改名跟着变）。
+  const cut = (s, n) => { const a = Array.from(String(s)); return a.length > n ? a.slice(0, n - 1).join('') + '…' : a.join(''); };
+  UI.DemoMacro = function (id) {
+    const U = G.U, tr = U && U.MacroStore && U.MacroStore.trace ? U.MacroStore.trace(id) : null; if (!tr) return null;
+    const ids = Object.keys(tr.names), nd = Math.max(0, ...ids.map((x) => tr.depth[x])) + 1, cols = [];
+    ids.forEach((x) => { (cols[tr.depth[x]] = cols[tr.depth[x]] || []).push(x); });
+    // 位置：进口在 x = 8–56，出口在 304–352，中间一层一列
+    const X0 = 70, X1 = 290, cw = (X1 - X0) / nd, bw = Math.min(84, cw - 16), bh = 34, pos = {};
+    cols.forEach((col, d) => { const gap = Math.min(46, 130 / Math.max(1, col.length)); col.forEach((x, i) => { pos[x] = [X0 + d * cw + (cw - bw) / 2, 92 - (col.length - 1) * gap / 2 + i * gap - bh / 2]; }); });
+    const shown = (x) => { const o = tr.outs.find((q) => q.id === x), l = tr.links.find((q) => q.from === x), p = o ? o.port : l ? l.fromPort : Object.keys(tr.ents[x])[0]; return p !== undefined && tr.ents[x][p] !== undefined ? tr.ents[x][p] : null; };
+    const flow = tr.ins.length === 0 || tr.ins.every((q) => q.v !== null);
+    const steps = flow ? cols.map((c, d) => d) : [];   // 每一层一页
+    const lastOut = tr.outs[0];
+    const caps = ['打开盒子看里面：' + ids.length + ' 台、' + tr.links.length + ' 根线'];
+    if (flow && tr.ins.length) caps.push('进口接上 ' + tr.ins.map((q) => q.v).join('、') + '：数从左边流进去');
+    steps.forEach((d) => { const c = cols[d].filter((x) => shown(x) !== null); caps.push('第 ' + (d + 1) + ' 步：' + (c.length ? c.slice(0, 2).map((x) => '「' + cut(tr.names[x], 6) + '」' + (tr.links.some((l) => l.to === x) || tr.ins.some((q) => q.id === x) ? '算出 ' : '是 ') + shown(x)).join('，') : '这一层的台算好了')); });
+    caps.push(lastOut ? '出口「' + cut(lastOut.name, 8) + '」' + (flow && lastOut.v !== null ? '出来 ' + lastOut.v : '给出结果') + (flow && tr.ins.length ? '（进口接 ' + tr.ins.map((q) => q.v).join('、') + '）' : '') : '盒子算好了');
+    const pre = 1 + (flow && tr.ins.length ? 1 : 0);
+    return {
+      caps,
+      draw(st) {
+        const lit = st >= pre ? Math.min(st - pre, nd - 1) : -1, end = st === caps.length - 1, inOn = st >= 1 && flow && tr.ins.length;
+        let s = Rc(62, 6, 236, 168, '#f6f8fc', { r: 10, s: DIM, d: '5 4' }) + T(180, 20, '「' + cut(tr.label, 8) + '」的盒子里', { s: 11, f: DIM });
+        for (const l of tr.links) { const a = pos[l.from], b = pos[l.to]; if (!a || !b) continue; const on = lit >= tr.depth[l.to] || end; s += Ar(a[0] + bw, a[1] + bh / 2, b[0] - 2, b[1] + bh / 2, { s: on ? GR : DIM, w: on ? 2.2 : 1.4 }); }
+        tr.ins.forEach((q, i) => { const b = pos[q.id]; if (!b) return; const y = b[1] + bh / 2 + (i - (tr.ins.length - 1) / 2) * 8; s += Ar(40, y, b[0] - 2, y, { s: inOn ? B : DIM, w: inOn ? 2.2 : 1.4 }) + T(30, y - 6, cut(q.name, 4), { s: 9, f: DIM }) + (inOn ? Ci(24, y + 4, 10, B, { o: 0.9 }) + T(24, y + 8, cut(q.v, 4), { s: 11, f: '#fff', w: 700 }) : ''); });
+        ids.forEach((x) => {
+          const [bx, by] = pos[x], on = lit >= tr.depth[x] || end, v = shown(x), hot = lit === tr.depth[x] && !end;
+          s += Rc(bx, by, bw, bh, on ? '#e3f4e6' : '#fff', { r: 6, s: hot ? GR : INK, sw: hot ? 2.2 : 1 }) + T(bx + bw / 2, by + 13, cut(tr.names[x], 7), { s: 10 });
+          if (on && v !== null) s += T(bx + bw / 2, by + 29, cut(v, 8), { s: 13, w: 700, f: P });
+        });
+        tr.outs.forEach((q, i) => { const a = pos[q.id]; if (!a) return; const y = a[1] + bh / 2 + i * 8; s += Ar(a[0] + bw, y, 322, y, { s: end ? A : DIM, w: end ? 2.4 : 1.4 }) + T(336, y - 8, cut(q.name, 4), { s: 9, f: DIM }) + (end && q.v !== null ? Rc(318, y - 2, 40, 18, A, { r: 5, o: 0.9 }) + T(338, y + 11, cut(q.v, 5), { s: 11, f: '#fff', w: 700 }) : ''); });
+        return s;
+      },
+    };
+  };
 })(typeof globalThis !== 'undefined' ? globalThis : window);
