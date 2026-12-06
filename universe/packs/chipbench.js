@@ -3,7 +3,7 @@
  *     相反数：点“全部翻过来”。零对上下对齐画在一起，点“消掉一对”收走；没有零对了才读得出结果。
  *   - 乘法：a × b 是“放进（a 是正数）或拿走（a 是负数）|a| 组，每组 b”。(−3) × (−4)：拿走 3 组 4 个 −1——台面上本来什么也没有，得先放零对。
  *   - 除法：点“每份发一个”，把片平均发到几份里；发完了，每份是多少就是商。
- * 这一版的边界（如实写）：只有整数；每种片最多 999 个，两个数在 −99 到 99 之间，除法最多分 6 份。
+ * 这一版的边界（如实写）：只有整数；每种片最多 999 个，两个数在 −99 到 99 之间，除法最多分 12 份（2026-12-05 以前是 6 份）。
  * 大数（2026-11-28，docs/instrument-design.md 增强 7 第二轮；以前两个数 ±20、每种片 40 个）：
  *   一种片多于 40 个就像计数块那样画：10 个一条、100 个一块；零对一列一列画（上面 +、下面 −，虚线框框住），先画零对再画多出来的；
  *   多了“放进 10 对”“消掉 10 对”“每份发 10 个”的按钮；除法每份多于 16 个时，盒子里十个一条。 */
@@ -11,13 +11,14 @@
   'use strict';
   const U = G.U, Q = U.Q, K = U.kit;
   const num = (n) => U.val('num', Q(n), { dim: null });
+  const KMAX = 12, KOLD = 6;   // 除法最多分几份（2026-12-05 放开到 12；6 份以内的画法一点不变）
   const W = 700, MAX = 999, NMAX = 99, OLD = 40, CP = '#f5c542', CN = '#7fb0e8';   // OLD：每种片不超过这么多还一个一个画（和以前一样）
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, Number.isFinite(+v) ? Math.round(+v) : lo));
   const MODES = ['加减与相反数', '乘法', '除法'], OPS = ['+', '−', '相反数'];
   const fm = (n) => (n < 0 ? '−' + (-n) : String(n));
   const sg = (n) => (n < 0 ? '(−' + (-n) + ')' : String(n));
   function model(p) {
-    const mode = clamp(p.mode, 0, 2), op = clamp(p.op, 0, 2), pos = clamp(p.pos, 0, MAX), neg = clamp(p.neg, 0, MAX), a = clamp(p.a, -NMAX, NMAX), b = clamp(p.b, -NMAX, NMAX), k = clamp(p.k, 1, 6), step = clamp(p.step, 0, NMAX);
+    const mode = clamp(p.mode, 0, 2), op = clamp(p.op, 0, 2), pos = clamp(p.pos, 0, MAX), neg = clamp(p.neg, 0, MAX), a = clamp(p.a, -NMAX, NMAX), b = clamp(p.b, -NMAX, NMAX), k = clamp(p.k, 1, KMAX), step = clamp(p.step, 0, NMAX);
     const dealt = clamp(p.dealt, 0, NMAX), value = pos - neg, pairs = Math.min(pos, neg);
     const each = Math.sign(a) * dealt;
     return { mode, op, pos, neg, a, b, k, step, dealt, value, pairs, each, need: mode === 1 ? Math.abs(a) : 1, big: Math.max(pos, neg) > OLD };
@@ -58,6 +59,22 @@
     }
     return '<g data-bigpile="' + m.pairs + ',' + rest + '">' + s + '</g>';
   }
+  // 多于 6 份（2026-12-05）：一排 4 个小盒子，最多 3 排（60 × 72）；每份 12 个以内一个一个画，多了十个一条
+  function boxesSmall(m, plus) {
+    let s = '';
+    for (let g = 0; g < m.k; g++) {
+      const gx = 440 + (g % 4) * 64, gy = 56 + Math.floor(g / 4) * 78, col = plus ? CP : CN;
+      s += '<g data-box="' + (g + 1) + '">' + K.rect(gx, gy, 60, 72, { fill: '#f6f8fc', stroke: '#c5ccda', r: 7, w: 1 }) + K.text(gx + 30, gy + 68, '第' + (g + 1) + '份 ' + fm(m.each), { size: 9.5, weight: 700 });
+      if (m.dealt <= 12) for (let i = 0; i < m.dealt; i++) s += K.circle(gx + 10 + (i % 4) * 13, gy + 11 + Math.floor(i / 4) * 13, 5, { fill: col, stroke: '#3a4a63', w: 0.8 });
+      else {
+        const tn = Math.floor(m.dealt / 10), un = m.dealt % 10;
+        for (let i = 0; i < tn; i++) s += K.rect(gx + 7, gy + 5 + i * 5, 46, 3.6, { fill: col, stroke: '#3a4a63', r: 1, w: 0.6 });
+        for (let i = 0; i < un; i++) s += K.circle(gx + 9 + i * 5, gy + 54, 2.2, { fill: col, stroke: '#3a4a63', w: 0.6 });
+      }
+      s += '</g>';
+    }
+    return s;
+  }
   const opWord = (m) => (m.op === 0 ? '放进 ' : '拿走 ') + Math.abs(m.b) + ' 个 ' + (m.b < 0 ? '−1' : '+1');
   function draw(c) {
     const p = c.props, m = model(p); let s = '';
@@ -93,7 +110,8 @@
       const plus = m.a > 0, left = plus ? m.pos : m.neg;
       s += btn(260, y, 160, '每份发一个', P(plus ? { pos: m.pos - m.k, dealt: m.dealt + 1 } : { neg: m.neg - m.k, dealt: m.dealt + 1 }), left >= m.k, '给每一份各发一个');
       if (m.big || Math.abs(m.a) > 20) s += btn(426, y, 120, '每份发 10 个', P(plus ? { pos: m.pos - 10 * m.k, dealt: m.dealt + 10 } : { neg: m.neg - 10 * m.k, dealt: m.dealt + 10 }), left >= 10 * m.k, '给每一份各发 10 个');
-      for (let g = 0; g < m.k; g++) {
+      if (m.k > KOLD) s += boxesSmall(m, plus);
+      else for (let g = 0; g < m.k; g++) {
         const gx = 440 + (g % 3) * 84, gy = 60 + Math.floor(g / 3) * 110;
         s += K.rect(gx, gy, 78, 100, { fill: '#f6f8fc', stroke: '#c5ccda', r: 8, w: 1 }) + K.text(gx + 39, gy + 96, '第 ' + (g + 1) + ' 份：' + fm(m.each), { size: 11, weight: 700 });
         if (m.dealt <= 16) for (let i = 0; i < m.dealt; i++) s += K.circle(gx + 12 + (i % 4) * 18, gy + 14 + Math.floor(i / 4) * 18, 7, { fill: plus ? CP : CN, stroke: '#3a4a63', w: 1 });
@@ -122,7 +140,7 @@
           mode: { type: 'choice', label: '做什么', default: 0, choices: MODES, write: true },
           op: { type: 'choice', label: '加减与相反数：算什么', default: 0, choices: OPS, write: true },
           // qmin、qmax：随机出题“找全、倒推”只试到以前的上限（problems/zzz-quiz.js 的 derive），原来的题不变
-          a: I(-NMAX, NMAX, -3, '第一个数（乘法：几组；除法：被除数）', { qmin: -20, qmax: 20 }), b: I(-NMAX, NMAX, 5, '第二个数（乘法：每组是几）', { qmin: -20, qmax: 20 }), k: I(1, 6, 4, '除法：分成几份'),
+          a: I(-NMAX, NMAX, -3, '第一个数（乘法：几组；除法：被除数）', { qmin: -20, qmax: 20 }), b: I(-NMAX, NMAX, 5, '第二个数（乘法：每组是几）', { qmin: -20, qmax: 20 }), k: I(1, KMAX, 4, '除法：分成几份', { qmax: KOLD }),
           pos: I(0, MAX, 0, '+1 有几个', { qmax: OLD }), neg: I(0, MAX, 3, '−1 有几个', { qmax: OLD }), step: I(0, NMAX, 0, '做了几步（自动）', { hidden: true }), dealt: I(0, NMAX, 0, '每份发了几个（自动）', { hidden: true }),
           msg: { type: 'text', label: '提示（自动）', default: '', write: true, hidden: true },
         },
@@ -144,5 +162,5 @@
       },
     },
   });
-  U.ChipBench = { model, MAX, NMAX };
+  U.ChipBench = { model, MAX, NMAX, KMAX };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

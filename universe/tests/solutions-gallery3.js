@@ -28,8 +28,8 @@ module.exports = {
   },
   // 春游：拖把手把每份改成 20；分针往前转 55 分钟
   'pr-trip-bus'(h) { h.set(h.role('grp'), 'g', 20); h.set(h.role('clk'), 't', 555); },
-  // 双数轴拖到 5；从 27 元 5 角往上数：5 角、1 元、1 元、20 元
-  'pr-trip-lunch'(h) { h.set(h.role('rb'), 't', 5); h.set(h.role('mny'), 'tray', '0,1,2,0,0,1,0'); },
+  // 双数轴拖到 9（第 1 站的 9 组）；从 43 元 5 角往上数：5 角、1 元、5 元
+  'pr-trip-lunch'(h) { h.set(h.role('rb'), 't', 9); h.set(h.role('mny'), 'tray', '0,1,1,1,0,0,0'); },
   // 组数点到 9；过 7 天两次、过 1 天两次
   'pr-trip-group'(h) { h.set(h.role('sp'), 'n', 9); h.set(h.role('cal'), 'go', 16); },
 };

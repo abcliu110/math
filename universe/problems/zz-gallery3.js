@@ -7,7 +7,14 @@
  *   植树只有一两台，盈亏只有盈亏台和方程，行程相遇的几种做法都在行程台上。
  * 第三页的追问（gal-hc-3，2026-11-29）：三个人，一共 30，甲比乙多 6、乙比丙多 3。在天平上解 3x + 12 = 30（设丙是 x），
  *   解出来以后在卡片最下面“比一比”：选一种最容易接着用的做法、选一个理由，记进研究本（天平的 cmp，packs/balancebench.js）。没有标准答案。
- * 6.14 三个春游小项目：每道题台面上有两台操作台，一台做一件事（分车和排时间、算钱、分组和定日子）。 */
+ * 6.14 春游小项目（2026-12-05 起连成一个大项目，三站一站接一站，U.TripProject）：
+ *   第 1 站 分几组、哪天去（盈亏 + 日历）：48 个同学、9 组、星期五；
+ *   第 2 站 租几辆车、几点到（分一分 + 钟面）：第 1 站的 48 个同学再加 4 位老师 = 52 人，每辆 20 人要 3 辆；星期五 8 时 20 分出发，9 时 15 分到；
+ *   第 3 站 午饭花多少、找多少（双数轴 + 钱币）：第 1 站的 9 组每组一袋水果（3 袋 12 元，9 袋 36 元），第 2 站的 3 辆车的司机每人一瓶水（3 瓶 7 元 5 角），
+ *     一共 43 元 5 角，付 50 元找 6 元 5 角。
+ *   上一站的结果写进下一站的开头（“🧳 从第 1 站带来”），台面就从这些数开始；做完一站，报告里“下一关 ▶”就是下一站（zzzzz-gallery.js 接在 U.Chain.next 上）。
+ * 第三页追问的“比一比”认出实际做法（2026-12-05）：天平的步骤日志交给 U.Process.METHOD.balance，认出是“方程（天平）”，先拿砝码再平分的也就是分步算式；
+ *   和孩子选的对不上时，比一比那一行说“你说用了……，台上看起来是……”（下面的 wrapBalanceSeen，不改天平本身的文件）。 */
 (function (G) {
   'use strict';
   const U = G.U, W = U.World;
@@ -19,7 +26,7 @@
     id: 'gal-cr-100', way: null, followup: true, family: 'chick-rabbit', chain: false,
     domain: '关系', level: 'core', traps: [], grade: 5, rung: 6, points: ['4.16'], essence: ['E7', 'E4'], topics: ['鸡兔同笼', '假设法'], alias: ['鸡兔同笼', '解法图鉴', '哪种做法最省事'],
     title: '鸡兔同笼 · 追问：100 个头、316 条腿，哪种做法最省事？', shelf: ['swapbench'],
-    hook: '换成 100 个头、316 条腿。用几种做法凑一凑：一只一只换、十只十只换、先算出差几只一下换到、写成两架天平……每次凑到，台面记下用了几步。凑到一次就点“从头再来”换一种做法。凑到两次以后，在卡片最下面选你最喜欢的做法和理由。',
+    hook: '换成 100 个头、316 条腿。用几种做法凑一凑：一只一只换、十只十只换、先算出差几只一下换到、写成两架天平……每次凑到，台面记下用了几步。凑到一次就点“从头再来”换一种做法。凑到两次以后，在卡片最下面选你最喜欢的做法和理由。台面看得出你每次实际是怎么换的，研究本里会写“台上看起来是……”。',
     build: one('swapbench', { n: 100, k: 0, target: 316, la: 2, lb: 4, adj: 'R', cmp: true }, 's'),
     predict: { q: '要是一只一只换（每点一下换一只），要点几下才凑到 316？', options: [{ v: '58', label: '58 下' }, { v: '100', label: '100 下' }, { v: '116', label: '116 下' }], answer: '58' },
     milestones: [
@@ -144,32 +151,8 @@
   const padd = (o) => U.problems.push(Object.assign({}, pbase, o, { alias: ['春游', '综合与实践', '整理和复习', '小项目'].concat(o.alias || []) }));
   const two = (a, b) => () => { const s = W.blank(); for (const [type, x, y, props, role] of [a, b]) { const id = W.add(s, type, x, y, props); s.entities[id].role = role; } return s; };
   padd({
-    id: 'pr-trip-bus', title: '春游 · 小项目：租几辆车、几点到？', shelf: ['groupbench', 'clockbench'], topics: ['综合与实践', '有余数的除法', '经过的时间'], alias: ['租车', '进一法', '时间'],
-    hook: '六年级一班 48 个同学、4 位老师去春游，一辆车坐 20 人。左边的“分一分”：一共 52 个，拖把手把每份改成 20，看要分几份、剩几个。剩下的人也要坐车！右边的钟：8 时 20 分出发，路上要 55 分钟，拖分针，看几点到。',
-    build: two(['groupbench', 40, 40, { mode: 0, n: 52, g: 5, unit: '人', gname: '辆车' }, 'grp'], ['clockbench', 40, 520, { t: 500, start: 500, timing: true }, 'clk']),
-    predict: { q: '52 人，一辆车坐 20 人，要租几辆车？', options: [{ v: '2', label: '2 辆' }, { v: '3', label: '3 辆' }, { v: '2.6', label: '2.6 辆' }], answer: '3' },
-    milestones: [
-      { id: 'bus', say: '每辆 20 人：坐满 2 辆，还剩 12 人，要租 3 辆', score: 4, when: { all: [on('grp', 'g', 20), on('grp', 'q', 2), on('grp', 'r', 12)] }, hints: ['一共 52 人，每份就是一辆车。', '拖下面的把手，把每份改成 20。', '52 ÷ 20 = 2 …… 12：剩下 12 人还要一辆，一共 3 辆。'] },
-      { id: 'time', say: '路上 55 分钟：9 时 15 分到', score: 4, when: { all: [on('clk', 'elapsed', 55), on('clk', 't', 555)] }, hints: ['从 8 时 20 分开始计时了。', '拖分针（长针）往前转：转到 12 是 40 分钟。', '再转 15 分钟：9 时 15 分。'] },
-    ],
-    goal: ['bus', 'time'],
-    why: '52 ÷ 20 = 2 …… 12，坐满 2 辆还剩 12 人，他们也要坐车，所以租 3 辆（进一法）。8 时 20 分过 40 分钟是 9 时，再过 15 分钟是 9 时 15 分。余数怎么处理，要回到事情里去想。',
-  });
-  padd({
-    id: 'pr-trip-lunch', title: '春游 · 小项目：一组的午饭花多少、找多少？', shelf: ['ratiobench', 'moneybench'], topics: ['综合与实践', '正比例', '找零'], alias: ['买东西', '单价', '找零'],
-    hook: '一组 5 个人，每人一个面包。上面的双数轴：3 个面包 12 元，把点拖到 5，看 5 个多少钱。再买 3 瓶水一共 7 元 5 角，面包加水一共 27 元 5 角。组长付了 50 元：下面的钱币台从 27 元 5 角往上数，数到 50 元，找多少？',
-    build: two(['ratiobench', 40, 40, { mode: 1, pa: 3, pb: 12, tmax: 10, tstep: 1, t: 0, ua: '个', ub: '元' }, 'rb'], ['moneybench', 40, 360, { mode: 1, price: 275, paid: 500 }, 'mny']),
-    predict: { q: '3 个面包 12 元，5 个面包多少元？', options: [{ v: '20', label: '20 元' }, { v: '15', label: '15 元' }, { v: '60', label: '60 元' }], answer: '20' },
-    milestones: [
-      { id: 'bread', say: '5 个面包 20 元', score: 4, when: on('rb', 'b', 20), hints: ['先看 1 个面包几元：12 ÷ 3。', '1 个 4 元。', '把上面的点拖到 5：下面对着 20。'] },
-      { id: 'change', say: '找零 22 元 5 角', score: 4, when: on('mny', 'change', '45/2'), hints: ['从 27 元 5 角往上数：先数 5 角到 28 元。', '再数 1 元、1 元到 30 元，再数 20 元到 50 元。', '5 角 + 2 元 + 20 元 = 22 元 5 角。'] },
-    ],
-    goal: ['bread', 'change'],
-    why: '3 个 12 元，1 个 4 元，5 个 20 元（正比例：个数乘几，钱也乘几）。20 元 + 7 元 5 角 = 27 元 5 角，50 元减去它，往上数：5 角、2 元、20 元，一共找 22 元 5 角。',
-  });
-  padd({
-    id: 'pr-trip-group', title: '春游 · 小项目：分几组、哪天去？', shelf: ['surplusbench', 'calbench'], topics: ['综合与实践', '盈亏问题', '几天后是星期几'], alias: ['分组', '盈亏', '星期'],
-    hook: '48 个同学分组做游戏，可老师只记得：每组 5 人，多 3 人；每组 6 人，少 6 人。上面的盈亏台：点 + −（或 +10）改组数，两种分法要的人数对上了，就是几组、几个人。下面的日历：今天星期三，春游在 16 天后，是星期几？点“过 7 天”“过 1 天”数过去。',
+    id: 'pr-trip-group', trip: 1, title: '春游 · 第 1 站：分几组、哪天去？', shelf: ['surplusbench', 'calbench'], topics: ['综合与实践', '盈亏问题', '几天后是星期几'], alias: ['分组', '盈亏', '星期'],
+    hook: '48 个同学分组做游戏，可老师只记得：每组 5 人，多 3 人；每组 6 人，少 6 人。上面的盈亏台：点 + −（或 +10）改组数，两种分法要的人数对上了，就是几组、几个人。下面的日历：今天星期三，春游在 16 天后，是星期几？点“过 7 天”“过 1 天”数过去。算出来的人数、组数、星期几都记好：第 2 站租车、第 3 站买午饭都要用。',
     build: two(['surplusbench', 40, 40, { a: 5, r1: 3, b: 6, r2: -6, n: 1, item: '人', who: '组' }, 'sp'], ['calbench', 40, 470, { mode: 1, start: 3, N: 16, go: 0 }, 'cal']),
     predict: { q: '每组 5 人多 3 人，每组 6 人少 6 人：分几组？', options: [{ v: '9', label: '9 组' }, { v: '3', label: '3 组' }, { v: '8', label: '8 组' }], answer: '9' },
     milestones: [
@@ -179,4 +162,56 @@
     goal: ['groups', 'day'],
     why: '两种分法每组差 1 人，一共差 3 + 6 = 9 人，所以 9 组，5 × 9 + 3 = 48 人（6 × 9 − 6 也是 48）。16 = 7 + 7 + 2，过两个整星期还是星期三，再过 2 天是星期五。',
   });
+  padd({
+    id: 'pr-trip-bus', trip: 2, title: '春游 · 第 2 站：租几辆车、几点到？', shelf: ['groupbench', 'clockbench'], topics: ['综合与实践', '有余数的除法', '经过的时间'], alias: ['租车', '进一法', '时间'],
+    hook: '🧳 从第 1 站带来：48 个同学、星期五出发。再加 4 位老师，一共 52 人，一辆车坐 20 人。左边的“分一分”：一共 52 个，拖把手把每份改成 20，看要分几份、剩几个。剩下的人也要坐车！右边的钟：星期五 8 时 20 分出发，路上要 55 分钟，拖分针，看几点到。租了几辆车记好：第 3 站要给每位司机买一瓶水。',
+    build: two(['groupbench', 40, 40, { mode: 0, n: 52, g: 5, unit: '人', gname: '辆车' }, 'grp'], ['clockbench', 40, 520, { t: 500, start: 500, timing: true }, 'clk']),
+    predict: { q: '52 人，一辆车坐 20 人，要租几辆车？', options: [{ v: '2', label: '2 辆' }, { v: '3', label: '3 辆' }, { v: '2.6', label: '2.6 辆' }], answer: '3' },
+    milestones: [
+      { id: 'bus', say: '每辆 20 人：坐满 2 辆，还剩 12 人，要租 3 辆', score: 4, when: { all: [on('grp', 'g', 20), on('grp', 'q', 2), on('grp', 'r', 12)] }, hints: ['一共 52 人，每份就是一辆车。', '拖下面的把手，把每份改成 20。', '52 ÷ 20 = 2 …… 12：剩下 12 人还要一辆，一共 3 辆。'] },
+      { id: 'time', say: '路上 55 分钟：9 时 15 分到', score: 4, when: { all: [on('clk', 'elapsed', 55), on('clk', 't', 555)] }, hints: ['从 8 时 20 分开始计时了。', '拖分针（长针）往前转：转到 12 是 40 分钟。', '再转 15 分钟：9 时 15 分。'] },
+    ],
+    goal: ['bus', 'time'],
+    why: '52 ÷ 20 = 2 …… 12，坐满 2 辆还剩 12 人，他们也要坐车，所以租 3 辆（进一法）。8 时 20 分过 40 分钟是 9 时，再过 15 分钟是 9 时 15 分。余数怎么处理，要回到事情里去想。3 辆车带到第 3 站：3 位司机。',
+  });
+  padd({
+    id: 'pr-trip-lunch', trip: 3, title: '春游 · 第 3 站：午饭花多少、找多少？', shelf: ['ratiobench', 'moneybench'], topics: ['综合与实践', '正比例', '找零'], alias: ['买东西', '单价', '找零'],
+    hook: '🧳 从第 1 站带来：9 组；从第 2 站带来：3 辆车。每组买一袋水果：3 袋 12 元，上面的双数轴把点拖到 9，看 9 袋多少钱。再给 3 位司机每人一瓶水，3 瓶一共 7 元 5 角。水果加水一共多少？班长付了 50 元：下面的钱币台从 43 元 5 角往上数，数到 50 元，找多少？',
+    build: two(['ratiobench', 40, 40, { mode: 1, pa: 3, pb: 12, tmax: 10, tstep: 1, t: 0, ua: '袋', ub: '元' }, 'rb'], ['moneybench', 40, 360, { mode: 1, price: 435, paid: 500 }, 'mny']),
+    predict: { q: '3 袋水果 12 元，9 袋多少元？', options: [{ v: '36', label: '36 元' }, { v: '27', label: '27 元' }, { v: '108', label: '108 元' }], answer: '36' },
+    milestones: [
+      { id: 'fruit', say: '9 袋水果 36 元', score: 4, when: on('rb', 'b', 36), hints: ['先看 1 袋几元：12 ÷ 3。', '1 袋 4 元；9 组就是 9 袋。', '把上面的点拖到 9：下面对着 36。'] },
+      { id: 'change', say: '36 元 + 7 元 5 角 = 43 元 5 角，付 50 元找 6 元 5 角', score: 4, when: on('mny', 'change', '13/2'), hints: ['水果 36 元加水 7 元 5 角：43 元 5 角。', '从 43 元 5 角往上数：先数 5 角到 44 元，再数 1 元到 45 元。', '再数 5 元到 50 元：5 角 + 1 元 + 5 元 = 6 元 5 角。'] },
+    ],
+    goal: ['fruit', 'change'],
+    why: '3 袋 12 元，1 袋 4 元，9 袋 36 元（正比例：袋数乘几，钱也乘几）。36 元 + 7 元 5 角 = 43 元 5 角，50 元减去它，往上数：5 角、1 元、5 元，一共找 6 元 5 角。9 组来自第 1 站的分组，3 位司机来自第 2 站租的 3 辆车：前面算出来的数，后面接着用。',
+  });
+  // 春游三站连成一个项目：按顺序；做完一站，报告里的“下一关 ▶”是下一站（zzzzz-gallery.js 接到 U.Chain.next）
+  U.TripProject = { id: 'trip', name: '春游小项目', steps: ['pr-trip-group', 'pr-trip-bus', 'pr-trip-lunch'] };
+
+  // ---- 第三页追问的“比一比”：从天平的步骤日志认出实际做法，和选的对不上时温和地说一句（不改 packs/balancebench.js，包在它外面） ----
+  (function wrapBalanceSeen() {
+    const T = U.types && U.types.balancebench, PM = U.Process && U.Process.METHOD;
+    if (!T || !PM || T.seenWrapped) return;
+    T.seenWrapped = true;
+    const WAYS = '线段图|方程（天平）|两架天平|分步算式';
+    const look = (p) => {
+      const B = U.BalanceBench; if (!p || !p.cmp || !B || B.solvedOf(B.st(p)) === null) return null;
+      const ways = String(p.cways || WAYS).split('|'), seen = PM.balance(p.steps, ways); if (!seen) return null;
+      const way = +p.cway || 0, match = way > 0 && way <= ways.length ? PM.say({ way, name: ways[way - 1] }, [seen]) : null;
+      return { seen, match, say: match ? match.say : '台上看起来是“' + seen.name + '”：' + seen.say + '。你选哪种？' };
+    };
+    const draw0 = T.draw, compute0 = T.compute;
+    T.draw = function (c) {
+      const h = draw0.apply(this, arguments), L = look(c && c.props); if (!L) return h;
+      return h.replace(/<g data-cmp-say="1">(<text[^>]*>)[^<]*(<\/text>)/, (m0, a, b) => '<g data-cmp-say="1" data-cmp-seen="' + (L.match ? L.match.same : '') + '">' + a + U.kit.esc(L.say) + b);
+    };
+    T.compute = function (c) {
+      const o = compute0.apply(this, arguments), L = look(c && c.props); if (!L || !o) return o;
+      o.seen = U.val('num', U.Q(L.seen.way), { dim: null }); if (L.match) o.same = U.val('num', U.Q(L.match.same), { dim: null });
+      return o;
+    };
+    T.outputs.seen = { dim: null, kind: 'num', label: '比一比：台上认出来的做法是第几种', rec: true };
+    T.outputs.same = { dim: null, kind: 'num', label: '比一比：选的做法台上看得出来用过：1 是，0 不是', rec: true };
+  })();
 })(typeof globalThis !== 'undefined' ? globalThis : window);

@@ -1,6 +1,6 @@
 # 知识点覆盖报告
 
-> 由 `node tools/coverage.js` 生成，日期 2026-12-05。数据来自 `js/core/curriculum.js` 与 `problems/*.js`。
+> 由 `node tools/coverage.js` 生成，日期 2026-12-06。数据来自 `js/core/curriculum.js` 与 `problems/*.js`。
 
 ## 总览
 
@@ -121,7 +121,7 @@
 | 6.11 | 6 | 圆柱与圆锥 | 1 | 1 | 1 | 3 | circlebench |
 | 6.12 | 6 | 比例 | 12 | 1 | 1 | 3 | ratiobench、fitbench、fmachine、euler、scale、shadow、taxi、leverbench |
 | 6.13 | 6 | 鸽巢问题 | 15 | 1 | 1 | 3 | groupbench、pigeonbench |
-| 6.14 | 6 | 综合与实践 / 整理和复习 | 3 | 0 | 0 | 1 | groupbench、clockbench、ratiobench、moneybench、surplusbench、calbench |
+| 6.14 | 6 | 综合与实践 / 整理和复习 | 3 | 0 | 0 | 1 | surplusbench、calbench、groupbench、clockbench、ratiobench、moneybench |
 | 7.1 | 7 | 正数和负数、有理数与数轴 | 7 | 1 | 1 | 3 | approach、conjbench、chipbench、numlinebench、proofsort |
 | 7.2 | 7 | 有理数的加减法 | 7 | 1 | 1 | 3 | numlinebench、findbug、chipbench、newop |
 | 7.3 | 7 | 有理数的乘除法、乘方与科学记数法 | 3 | 1 | 0 | 1 | chipbench、hanoi、num |
