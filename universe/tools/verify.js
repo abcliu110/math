@@ -215,6 +215,8 @@ async function checkDist() {
   if (!runScript('tests/ui-gallery-tail.js', 'tests/ui-gallery-tail.js', pwEnv)) bail();   // 收尾一轮 G5（真实鼠标）：比一比认出实际做法（换一换、天平）、春游三站一站接一站动手做、连一连滑条、集合圈按块、零对 12 份、公因数到 100、摸球 6 种颜色、十个一条换这一条
   if (!runScript('tests/ui-bracket2.js', 'tests/ui-bracket2.js', pwEnv)) bail();   // 括号的更多写法（G3，真实鼠标）：2(x + 3) + 1、3(x + 2) = 2(x + 5)、2(x − 3) = 8 几块一起变；天平 6 袋每袋 30 个放得下；两架天平一个砝码 10 像素；数轴起点把手不盖住 0
   if (!runScript('tests/ui-g2-bigdrag.js', 'tests/ui-g2-bigdrag.js', pwEnv)) bail();   // 收尾 G2（真实鼠标）：圆 3 拖到 30、圆柱高 3 拖到 40、面积模型 30 × 20 和 60 × 40，每一帧卡片不超过上限、在台面里、算式在卡片里、把手跟手；低年级 1 × 1、4 × 2、2 × 3 有剪刀、点得到、切得对
+  if (!runScript('tests/ui-h1-picnum.js', 'tests/ui-h1-picnum.js', pwEnv)) bail();   // 补没做到 H1（真实鼠标）：卡片图里写的数也按输出口的声明写（行程 2.5、统计平均 11.2 / 中位数 4.5、平均数 6.25、小数点左移两位 0.0025、钱 13.5 元），分数条照旧写分数
+  if (!runScript('tests/ui-h1-bars.js', 'tests/ui-h1-bars.js', pwEnv)) bail();   // 补没做到 H1（真实鼠标）：底下几条在普通题、低年级大按钮、几何题（抽屉收着 / 打开）× 1024、1280、760 宽都在台面里、不重叠、点得到适应；400 宽很窄时“为什么”上第二行、时钟条第三行
   if (fs.existsSync(path.join(root, 'tests', 'ui-probes.js'))) {
     if (!runScript('tests/ui-probes.js', 'tests/ui-probes.js', pwEnv)) bail();
   }

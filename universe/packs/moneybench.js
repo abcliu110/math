@@ -15,7 +15,7 @@
   const NAME = ['1 角', '5 角', '1 元', '5 元', '10 元', '20 元', '50 元'];
   const COL = ['#d8c08a', '#e7c46b', '#9fd5ad', '#c9a0dc', '#7fb0e8', '#a3d39c', '#9ec6c2'];
   const show = (j) => { const y = Math.floor(j / 10), a = j % 10; return (y ? y + ' 元' : '') + (a ? (y ? ' ' : '') + a + ' 角' : '') || '0 元'; };
-  const dec = (j) => (j % 10 ? (j / 10).toFixed(1) : String(j / 10)) + ' 元';
+  const dec = (j) => K.portNum('moneybench', 'total', Q(j, 10)) + ' 元';   // 小数写几元：按输出口的声明写（2026-12-06，和读数同一个写法）
   const counts = (t) => { const c = String(t || '').split(',').map(Number); return DEN.map((_, i) => clamp(c[i] || 0, 0, 20)); };
   function model(p) {
     const mode = clamp(p.mode, 0, 1), price = clamp(p.price, 0, 1000), paid = clamp(p.paid, 0, 1000), tray = counts(p.tray), wallet = p.wallet === undefined || p.wallet === '' ? DEN.map(() => 20) : counts(p.wallet);

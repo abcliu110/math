@@ -5,6 +5,13 @@
   const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   const kit = {
     esc,
+    // 图里写数（2026-12-06）：按这台器材输出口的声明写（outputs[port].show，比如 'decimal'：5/2 写 2.5，写不成有限小数的 1/3 照旧写分数），
+    //   和左边“台面上现在”、标题栏读数（U.showVal）一个写法；没声明的口照 Q.show 写分数（分数课、分数条）。
+    //   x 可以是精确的分数（Q），也可以是 JS 数（整数或 2.5 这种有限小数；1/3 这种要传 Q，浮点数写不准）。
+    portNum(type, port, x) {
+      const q = typeof x === 'number' ? Q.fromNumber(x) : x, T = U.types && U.types[type], O = T && T.outputs && T.outputs[port];
+      return Q.showAs(q, O && O.show);
+    },
     // 联动组里刚改的地方闪一下（界面给 draw 的 c.flash = { s0, s1, step, age }，见 js/ui/stage-forms.js）：把这一块包起来，
     // CSS 动画（css/universe.css 的 .flash）1 秒左右淡出；age 是这一步过了多少毫秒，重画时用负的延迟接着上次的进度，不会重新闪。没有 fl 就什么都不画
     flash: (fl, inner) => (fl && inner ? '<g class="flash" data-flash="1" style="animation-delay:-' + Math.round(fl.age || 0) + 'ms">' + inner + '</g>' : ''),

@@ -50,13 +50,15 @@
   const tLab = (n) => (n <= 24 ? 2 : n <= 36 ? 3 : 5);
   const arrow = (x1, y, x2, col) => { const d = x2 >= x1 ? 1 : -1; return K.line(x1, y, x2, y, { w: 2.5, stroke: col }) + '<path d="M' + x2 + ' ' + y + ' l' + (-8 * d) + ' -5 v10 z" fill="' + col + '"/>'; };
 
+  // 图里写数（2026-12-06）：按输出口的声明写（K.portNum，时间、路程、相距都标了小数），和左边读数一个写法
+  const N = (port, x) => K.portNum('travelbench', port, x);
   function draw(c) {
     const p = c.props, m = model(p), na = p.na || '甲', nb = p.nb || '乙', du = p.du || '千米', tu = p.tu || '小时', px = (v) => X0 + v * m.sc, lock = p.lock === true || p.lock === 1, af = afOf(c, m);
     let s = '';
-    s += K.text(20, 26, na + '走了 ' + m.A.v + ' × ' + m.t + ' = ' + m.sa + ' ' + du + (m.solo ? '' : '　' + nb + '走了 ' + m.B.v + ' × ' + m.t + ' = ' + m.sb + ' ' + du), { size: 14, weight: 700, anchor: 'start' });
+    s += K.text(20, 26, na + '走了 ' + m.A.v + ' × ' + N('t', m.t) + ' = ' + N('sa', m.sa) + ' ' + du + (m.solo ? '' : '　' + nb + '走了 ' + m.B.v + ' × ' + N('t', m.t) + ' = ' + N('sb', m.sb) + ' ' + du), { size: 14, weight: 700, anchor: 'start' });
     if (!m.solo) {
       const met = m.gap === 0;
-      s += K.text(20, 48, '两人相距 ' + m.gap + ' ' + du + (met ? '：碰上了！' : '') + '　' + (m.rate < 0 ? '每过 1 ' + tu + '近 ' + (-m.rate) + ' ' + du : m.rate > 0 ? '每过 1 ' + tu + '远 ' + m.rate + ' ' + du : '距离不变'), { size: 14, weight: 700, anchor: 'start', fill: met ? 'var(--good)' : 'var(--ink)' });
+      s += K.text(20, 48, '两人相距 ' + N('gap', m.gap) + ' ' + du + (met ? '：碰上了！' : '') + '　' + (m.rate < 0 ? '每过 1 ' + tu + '近 ' + (-m.rate) + ' ' + du : m.rate > 0 ? '每过 1 ' + tu + '远 ' + m.rate + ' ' + du : '距离不变'), { size: 14, weight: 700, anchor: 'start', fill: met ? 'var(--good)' : 'var(--ink)' });
     } else s += K.text(20, 48, '速度 × 时间 = 路程', { size: 13, anchor: 'start' });
     // 路
     s += K.line(X0, RY, X1, RY, { w: 4 }) + K.text(X0, RY + 64, '0', { size: 11 }) + K.text(X1, RY + 64, String(m.L), { size: 11 });
@@ -72,7 +74,7 @@
     });
     if (af > 1) s += K.big.unitNote(X1, RY - 52, '速度箭头放大 ' + af + ' 倍画');
     // 时间条
-    s += K.text(X0, TY - 16, '时间：' + m.t + ' ' + tu + (m.halfOk ? '（半小时一格）' : ''), { size: 14, weight: 700, anchor: 'start' }) + K.line(X0, TY, X0 + TW, TY, { w: 3 });
+    s += K.text(X0, TY - 16, '时间：' + N('t', m.t) + ' ' + tu + (m.halfOk ? '（半小时一格）' : ''), { size: 14, weight: 700, anchor: 'start' }) + K.line(X0, TY, X0 + TW, TY, { w: 3 });
     for (let k = 0; k <= m.tmax; k++) { const x = X0 + k * TW / m.tmax; s += K.line(x, TY - 4, x, TY + 4, { w: 1 }) + (m.tmax <= 12 || k % tLab(m.tmax) === 0 ? K.text(x, TY + 18, String(k), { size: 10 }) : ''); }
     if (m.halfOk && m.tmax <= 12) for (let k = 0; k < m.tmax; k++) s += K.line(X0 + (k + 0.5) * TW / m.tmax, TY - 2, X0 + (k + 0.5) * TW / m.tmax, TY + 2, { w: 0.8, stroke: '#5a6478' });   // 半小时的小刻度
     s += K.text(X0, TY + 44, '拖时间条让时间往前走。' + (lock ? '' : '拖箭头尖改速度，拖小圆圈改出发点。'), { size: 12, anchor: 'start' });
