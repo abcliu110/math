@@ -130,22 +130,49 @@
   // 找全的范围（2026-11-29，操场的“找出所有”用，js/ui/play.js）：和上面 derive 的“找全”同一套——孩子在台面上改得到的整数属性（reachable），
   //   每个只在出题范围里取（qmin–qmax，没有就 min–max；跨度超过 60 的取开场的数附近 60 以内，范围写给孩子看），全部组合一个一个用操作台自己算（sim），port 等于 value 的就是一种做法。
   //   返回 { keys: [{ k, lo, hi, name }], hits: [属性补丁…], n }；数不过来（台上没有能改的数、范围太大、组合超过 LIMIT 个）返回 null。
-  function findAll(type, props, port, value, LIMIT) {
+  // 2026-12-05（G4）：先试“整个能取的范围”（属性的 min–max，台上本来就只能取这些）——放得下就全部数，complete 为真（能证明一共就这么多）；
+  //   放不下（组合太多、算得太慢）再退到出题范围 / 开场附近 ±30、±10，complete 为假（界面写“在这个范围里一共几种”）。
+  //   scanAll 一次把这一段里每个结果出现的做法都记下（byVal），同一台同一个读数只扫一遍：“让结果等于几”检查做不做得到、举几个做得到的数也用它。
+  const SCANC = {};
+  function allKeys(type, props) {
+    const d = U.types[type]; if (!d || TSKIP[type] === '*') return [];
+    try { return reachable(type, Object.assign(U.defaultProps(d, {}), props || {})); } catch (e) { return []; }
+  }
+  function scanAll(type, props, port, LIMIT) {
     const d = U.types[type]; if (!d || TSKIP[type] === '*') return null;
-    const F = Object.assign(U.defaultProps(d, {}), props || {}), V = norm(String(value));
-    let ks; try { ks = reachable(type, F); } catch (e) { return null; }
-    const keys = []; let total = 1;
-    for (const k of ks) { const P = d.props[k], v = Number.isFinite(+F[k]) ? +F[k] : 0; let lo = P.qmin !== undefined ? P.qmin : P.min, hi = P.qmax !== undefined ? P.qmax : P.max; if (lo === undefined || hi === undefined || hi - lo > 60) { lo = Math.max(lo === undefined ? v - 30 : lo, v - 30); hi = Math.min(hi === undefined ? v + 30 : hi, v + 30); } keys.push({ k, lo, hi, name: (TNAME[type] && TNAME[type][k]) || cleanLab(P.label) }); total *= hi - lo + 1; }
-    if (!keys.length || total > (LIMIT || 8000)) return null;
-    const hits = [], cur = keys.map((x) => x.lo), t0 = Date.now();
-    for (let i = 0; i < total; i++) {
-      const patch = {}; keys.forEach((x, j) => { patch[x.k] = cur[j]; });
-      let o = null; try { o = sim(type, Object.assign({}, F, patch)); } catch (e) { o = null; }
-      if (o && o[port] !== undefined && norm(o[port]) === V) hits.push(patch);
-      if ((i & 63) === 63 && Date.now() - t0 > 800) return null;   // 算得太慢（每种都要真算一遍）：数不过来
-      for (let j = keys.length - 1; j >= 0; j--) { if (cur[j] < keys[j].hi) { cur[j]++; break; } cur[j] = keys[j].lo; }
+    const F = Object.assign(U.defaultProps(d, {}), props || {}), ks = allKeys(type, F); if (!ks.length) return null;
+    const ck = type + '|' + port + '|' + JSON.stringify(F) + '|' + (LIMIT || 8000); if (ck in SCANC) return SCANC[ck];
+    const nm = (k) => (TNAME[type] && TNAME[type][k]) || cleanLab(d.props[k].label);
+    const ranges = (mode) => ks.map((k) => {
+      const P = d.props[k], v = Number.isFinite(+F[k]) ? +F[k] : 0;
+      if (mode === 'full') return P.min !== undefined && P.max !== undefined && Number.isFinite(+P.min) && Number.isFinite(+P.max) ? { k, lo: +P.min, hi: +P.max, name: nm(k) } : null;
+      const w = mode === 'near' ? 30 : 10;
+      let lo = P.qmin !== undefined ? P.qmin : P.min, hi = P.qmax !== undefined ? P.qmax : P.max;
+      if (mode === 'tight' || lo === undefined || hi === undefined || hi - lo > 2 * w) { lo = Math.max(lo === undefined ? v - w : lo, v - w); hi = Math.min(hi === undefined ? v + w : hi, v + w); }
+      return { k, lo, hi, name: nm(k) };
+    });
+    let out = null;
+    for (const mode of ['full', 'near', 'tight']) {
+      const keys = ranges(mode); if (keys.some((x) => !x)) continue;
+      const total = keys.reduce((a, x) => a * (x.hi - x.lo + 1), 1); if (total > (LIMIT || 8000)) continue;
+      const byVal = {}, cur = keys.map((x) => x.lo), t0 = Date.now(); let slow = false;
+      for (let i = 0; i < total; i++) {
+        const patch = {}; keys.forEach((x, j) => { patch[x.k] = cur[j]; });
+        let o = null; try { o = sim(type, Object.assign({}, F, patch)); } catch (e) { o = null; }
+        if (o && o[port] !== undefined) { const y = norm(o[port]); (byVal[y] = byVal[y] || []).push(patch); }
+        if ((i & 63) === 63 && Date.now() - t0 > 800) { slow = true; break; }   // 算得太慢（每种都要真算一遍）：换小一点的范围
+        for (let j = keys.length - 1; j >= 0; j--) { if (cur[j] < keys[j].hi) { cur[j]++; break; } cur[j] = keys[j].lo; }
+      }
+      if (slow) continue;
+      out = { keys, byVal, complete: mode === 'full' }; break;
     }
-    return { keys, hits, n: hits.length };
+    return (SCANC[ck] = out);
+  }
+  // 返回 { keys: [{ k, lo, hi, name }], hits: [属性补丁…], n, complete }；数不过来（台上没有能改的数、哪个范围都太大）返回 null。
+  function findAll(type, props, port, value, LIMIT) {
+    const S = scanAll(type, props, port, LIMIT); if (!S) return null;
+    const hits = S.byVal[norm(String(value))] || [];
+    return { keys: S.keys, hits, n: hits.length, complete: S.complete };
   }
   // 没做到之前，步骤栏不显示答案：说法里的目标值（和先猜的答案）换成“？”；0、1 这种开关值不换（“赢了”“对了”本来就不是答案）
   function hide(say, value, q) {
@@ -193,7 +220,7 @@
     done(p, props) { const s = build(p.quiz.type, props), D = W.evaluate(s), Wd = U.Judge.makeW(s, D, {}); return p.milestones.map((m) => { try { return !!U.Judge.compile(m.when)(Wd); } catch (e) { return false; } }); },
     hasBug: (type) => !!GENS[type] && !!GENS[type].bug && !!U.types[type],
     types: () => Object.keys(GENS).filter((t) => U.types[t]),
-    make, reached, answerOf, sim, findAll,
+    make, reached, answerOf, sim, findAll, scanAll, allKeys,
     hasGuess: (type) => { if (!(type in GUESS)) GUESS[type] = !!GENS[type] && !!U.types[type] && !!make(type, 900001, 6); return GUESS[type]; },
     id: (type, seed, level) => 'quiz:' + type + ':' + (seed >>> 0) + ':' + (level || 1),
     fromId(id) { const m = /^quiz:([a-z0-9_-]+):(\d+):([1-9])$/.exec(String(id)); return m ? make(m[1], +m[2], +m[3]) : null; },

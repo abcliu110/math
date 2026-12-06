@@ -43,15 +43,17 @@
         if (t === 'n') { i++; return (n) => n; }
         if (/^\d+$/.test(t)) { i++; const v = +t; return () => v; }
         if (t === '(') { i++; const e = expr(); if (ts[i] !== ')') fail('括号还没有关上'); i++; return e; }
-        if (t === '−') { i++; const f = factor(); return (n) => -f(n); }
+        if (t === '−') { i++; const f = power(); return (n) => -f(n); }
         fail('“' + t + '”前面还差一块：数或 n');
       }
+      // 几次方（2026-12-05，G4，操场找规律的等比用）：2 ^ n 是 n 个 2 连乘；比乘除先算，从右往左（2 ^ 3 ^ 2 = 2 ^ 9）
+      function power() { const b = factor(); if (ts[i] !== '^') return b; i++; const e = power(); return (n) => Math.pow(b(n), e(n)); }
       function term() {
-        let f = factor();
+        let f = power();
         for (;;) {
           const t = ts[i];
-          if (t === '×' || t === '÷') { i++; const g = factor(), a = f; f = t === '×' ? (n) => a(n) * g(n) : (n) => a(n) / g(n); }
-          else if (t !== undefined && atomStart(t)) { const g = factor(), a = f; f = (n) => a(n) * g(n); }   // 3n、2(n + 1)：乘号省掉了
+          if (t === '×' || t === '÷') { i++; const g = power(), a = f; f = t === '×' ? (n) => a(n) * g(n) : (n) => a(n) / g(n); }
+          else if (t !== undefined && atomStart(t)) { const g = power(), a = f; f = (n) => a(n) * g(n); }   // 3n、2(n + 1)：乘号省掉了
           else return f;
         }
       }

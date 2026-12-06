@@ -4822,7 +4822,7 @@ console.log('小尾巴 T1（2026-11-29）：拖过档、天平不过横梁、低
   t('操场·找出所有：一共几种是真算出来的（和随机题找全同一套）；开场那一种不算；找到的和范围对得上', () => {
     const P = U.Play, props = P.defaults('groupbench');
     const A = P.allWays({ v: 1, type: 'groupbench', props, goal: { kind: 'all', port: 'r', value: 3, k: 2 } });   // 17 个每份几个，余 3：每份 7 个、14 个
-    eq(A.n, 2); truthy(/每份几个」1 到 20/.test(A.range));
+    eq(A.n, 2); truthy(/每份几个」1 到 99/.test(A.range) && A.complete);   // 2026-12-05 G4：整个范围（1–99）放得下就全部数，complete 为真
     const keys = Object.keys(A.keys).map((k) => JSON.parse(k).g).sort((a, b) => a - b); eq(keys, [7, 14]);
     eq(P.allFound({ v: 1, type: 'groupbench', props, goal: { kind: 'all', port: 'r', value: 3, k: 2 } }, { [P.wayKey('groupbench', Object.assign({}, U.defaultProps(U.types.groupbench, props), { g: 7 }))]: 1 }).got, 1);
     // 开场就等于目标：开场那一种不算进一共
@@ -4901,6 +4901,59 @@ console.log('联动组小尾巴（2026-11-29，docs/essence-forms.md 第九节�
     // 画不了就说原因
     truthy(/线段图最多画 6 组/.test(F.adapterOf('lineq', 'tapebench').can({ k: 7, a: 1, b: 1, c: 0, d: 14, x0: 1 })));
     truthy(/天平最多 6 个袋子/.test(F.adapterOf('lineq', 'balancebench').can({ k: 2, a: 4, b: 1, c: 0, d: 18, x0: 1 })));
+  });
+}
+console.log('我的器材与操场（2026-12-05，G4）：打包后换台、打包器材的怎么玩、一共几种数全、目标做不做得到、等比规律');
+{
+  const P = U.Play;
+  t('打包后换台：被打包的几台和它们之间的线换成一台新器材，外面的线接到对应的口上；算出来和原来一样', () => {
+    const mem = {}; ctx.localStorage = { getItem: (k) => (k in mem ? mem[k] : null), setItem: (k, v) => { mem[k] = String(v); }, removeItem: (k) => { delete mem[k]; } };
+    try {
+      const s = W.blank(), x = W.add(s, 'num', 10, 10, { n: 2 }), k3 = W.add(s, 'num', 10, 200, { n: 3 }), k1 = W.add(s, 'num', 300, 200, { n: 1 });
+      const m = W.add(s, 'op', 200, 10, { op: 2 }), a = W.add(s, 'op', 400, 10, { op: 0 }), z = W.add(s, 'op', 600, 10, { op: 0 });
+      s.links.push({ id: 'l1', from: x, fromPort: 'v', to: m, toPort: 'a' }, { id: 'l2', from: k3, fromPort: 'v', to: m, toPort: 'b' }, { id: 'l3', from: m, fromPort: 'r', to: a, toPort: 'a' }, { id: 'l4', from: k1, fromPort: 'v', to: a, toPort: 'b' }, { id: 'l5', from: a, fromPort: 'r', to: z, toPort: 'a' }, { id: 'l6', from: W.add(s, 'num', 600, 200, { n: 10 }), fromPort: 'v', to: z, toPort: 'b' });
+      const before = Q.show(W.evaluate(s)[z].out.r.data); eq(before, '17');
+      const plan = U.MacroStore.plan(s, [k3, k1, m, a]), id = U.MacroStore.add(U.MacroStore.spec(s, plan, '魔法盒'));
+      const sw = U.MacroStore.swap(s, id); eq(sw.del.sort(), [k3, k1, m, a].sort()); eq(sw.lost, 0); eq(sw.links.length, 2);
+      const nid = W.act(s, { t: 'add', type: id, x: sw.x, y: sw.y, props: {} }).id;
+      for (const d of sw.del) truthy(W.act(s, { t: 'del', id: d }).ok);
+      for (const l of sw.links) truthy(W.act(s, { t: 'link', from: l.from === '*' ? nid : l.from, fromPort: l.fromPort, to: l.to === '*' ? nid : l.to, toPort: l.toPort }).ok);
+      eq(Object.keys(s.entities).length, 4); eq(Q.show(W.evaluate(s)[z].out.r.data), before);
+      eq(U.MacroStore.swap(s, id), null, '台面上已经没有那几台了');
+      // 怎么玩：按名字、进口出口自动写，举一个例子；原理写出里面的线
+      const h = U.MacroStore.howto(id); eq(h.length, 3); truthy(/「魔法盒」是你自己打包的器材，里面装着 4 台/.test(h[0]), h[0]);
+      truthy(/拖进 1 个数.*→ 右边出口.*比如接上 2 → 出来 7。/.test(h[1]), h[1]);
+      truthy(/→/.test(U.MacroStore.why(id)[0]));
+      U.MacroStore.rename(id, '三倍机'); truthy(/「三倍机」/.test(U.MacroStore.howto(id)[0]));
+      U.MacroStore.remove(id);
+    } finally { delete ctx.localStorage; }
+  });
+  t('找出所有：整个范围放得下就数全（complete）；放不下只数一段并说明；没有能改整数的台不出“找出所有”', () => {
+    const g = P.allWays({ v: 1, type: 'groupbench', props: P.defaults('groupbench'), goal: { kind: 'all', port: 'r', value: 3, k: 2 } }); truthy(g.complete); eq(g.n, 2);
+    const tp = P.allWays({ v: 1, type: 'tapebench', props: P.defaults('tapebench'), goal: { kind: 'all', port: 'sum', value: 25, k: 2 } }); truthy(tp && !tp.complete, '线段图一段的长范围很大：只数一段');
+    truthy(!P.canAll('chancebench') && !P.canAll('rulerbench') && P.canAll('groupbench'));
+    eq(P.valid({ v: 1, type: 'chancebench', props: P.defaults('chancebench'), goal: { kind: 'all', port: P.outputs('chancebench')[0].port, value: 1, k: 2 } }), P.NOALL);
+    truthy(/可能性、尺子/.test(P.NOALL));
+  });
+  t('让结果等于几：先在范围里搜一遍；凑不出给出附近做得到的数', () => {
+    const sp = (v) => ({ v: 1, type: 'groupbench', props: P.defaults('groupbench'), goal: { kind: 'hit', port: 'r', value: v } });
+    const no = P.hitCheck(sp(50)); truthy(no && !no.ok && no.complete && no.near.length === 3, JSON.stringify(no));
+    const yes = P.hitCheck(sp(3)); truthy(yes.ok && yes.n === 2);
+    eq(P.hitCheck({ v: 1, type: 'chancebench', props: P.defaults('chancebench'), goal: { kind: 'hit', port: P.outputs('chancebench')[0].port, value: 1 } }), null);
+  });
+  t('找规律：认出等比（每次乘同一个数，也认 2 ^ n − 1），积木多一块“^ 几次方”；认不出的如实说', () => {
+    eq(P.geoRule([[1, 1], [2, 3], [3, 7], [4, 15], [5, 31]]), '2 ^ n − 1'); eq(P.geoRule([[0, 3], [1, 6], [2, 12], [3, 24], [4, 48]]), '3 × 2 ^ n');
+    eq(P.geoRule([[1, 64], [2, 32], [3, 16], [4, 8], [5, 4]]), '128 ÷ 2 ^ n');
+    eq(P.refRule([[1, 1], [2, 1], [3, 2], [4, 3], [5, 5], [6, 8]]), null, '斐波那契式还认不出');
+    eq(U.Blocks.compile('2 ^ n − 1').fn(5), 31); eq(U.Blocks.compile('− 2 ^ n').fn(3), -8); eq(U.Blocks.compile('3 × 2 ^ n').fn(2), 12); eq(U.Blocks.compile('2 ^ 3 ^ 2').fn(0), 512);
+    const dp = Object.assign(P.defaults('decbench'), { mode: 3 });
+    eq(P.ruleFor('decbench', dp, 'shift', 'shifted'), '1 ÷ 4 × 10 ^ n'); truthy(P.checkRule('decbench', dp, 'shift', 'shifted', '25 ÷ 100 × 10 ^ n').ok);
+    truthy(!P.checkRule('decbench', dp, 'shift', 'shifted', 'n × 10').ok);
+    eq(P.ruleFor('solidbench', P.defaults('solidbench'), 'rows', 'grid'), null, '积木的“摆法”是编码，数太大不认');
+    truthy(P.unknownRule('groupbench', P.defaults('groupbench'), 'g', 'r'));
+    eq(P.ruleFor('tapebench', P.defaults('tapebench'), 'ka', 'sum'), 'n × 5 + 5');
+    const rule = P.make({ v: 1, type: 'decbench', props: dp, goal: { kind: 'rule', port: 'shifted', x: 'shift' } });
+    truthy(/几倍/.test(rule.milestones[1].hints[0]) && /\^ 几次方/.test(rule.milestones[1].hints[1]));
   });
 }
 console.log('\n' + pass + ' 通过，' + fail + ' 失败');
