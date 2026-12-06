@@ -3,11 +3,17 @@
  *         再勾“从外面接进来的口（进口）”“给出的结果（出口）”（已经按台面上的线勾好了），起个名字（点一个现成的名字也行），点“📦 打包”。
  *         打包好的器材出现在器材架“📦 我的器材”一组里，和别的器材一样拖到台面上用；分享台面时定义跟着走（U.Share）。
  *   管理：“我的器材…”列出打包过的器材：✏ 改名（点现成的名字或自己写）、🗑 删除（台面上还在用的不能删，先说清楚为什么）。
+ *   换台（2026-12-05，G4）：打包好以后弹一张卡片“🔄 换成打包好的器材”：台面上被打包的几台和它们之间的线换成一台新器材，
+ *         原来连到外面的线接到新器材对应的口上；一个事务做完，撤销一次就回到原来那几台。“先不换”就照旧留着。
+ *   怎么玩（2026-12-05，G4）：打包器材的“? 怎么玩 / 原理”按孩子起的名字、进口出口自动写（U.MacroStore.howto / why），名字改了跟着变。
  * 全部鼠标操作：勾选框、按钮；名字可以不打字（点现成的名字）。 */
 (function (G) {
   'use strict';
   const U = G.U, UI = (G.UI = G.UI || {}), esc = U.kit.esc, doc = G.document;
   if (!doc || !U.MacroStore) return;
+  // 打包器材的“怎么玩”“原理”自动写进 UI.Howto / UI.Why（卡片标题栏的“? 怎么玩 / 原理”读它们）；登记器材时（打包、刷新、打开分享的台面）就写
+  const regHow = (id) => { if (!U.MACRO_SPECS[id] || !UI.Howto) return; const h = U.MacroStore.howto(id); if (h) UI.Howto[id] = h; UI.Why = UI.Why || {}; UI.Why[id] = () => U.MacroStore.why(id) || []; };
+  U.onMacro = regHow;
   U.MacroStore.loadAll();   // 刷新以后先把打包过的器材登记好：自由台面、存档里用到它们才读得出来
 
   const MS = U.MacroStore, FREE_KEY = 'universe-free-v1';
@@ -52,8 +58,30 @@
     if (!plan || !plan.ok) return;
     const lab = doc.getElementById('mt-label');
     let id; try { id = MS.add(MS.spec(UI.S.scene, plan, lab ? lab.value : '')); } catch (e) { UI.Panels.dialog(packHtml(e.message)); return; }
-    plan = null; UI.Panels.closeDialog(); UI.Panels.renderShelf();
-    UI.App.say('📦 打包好了：「' + U.types[id].label + '」在右边器材架“我的器材”里，拖到台面上就能用', 'good', 4500);
+    plan = null; regHow(id); UI.Panels.renderShelf();
+    const sw = MS.swap(UI.S.scene, id);
+    if (!sw) { UI.Panels.closeDialog(); UI.App.say('📦 打包好了：「' + U.types[id].label + '」在右边器材架“我的器材”里，拖到台面上就能用', 'good', 4500); return; }
+    UI.Panels.dialog(swapHtml(id, sw));
+  }
+  // 打包好以后的卡片：换不换成新器材
+  function swapHtml(id, sw) {
+    const lab = U.types[id].label;
+    return '<h3>📦 打包好了：「' + esc(lab) + '」</h3><p>它已经在右边器材架“📦 我的器材”里。</p>' +
+      '<p class="pg-lead">要不要把台面上这 ' + sw.del.length + ' 台换成一台「' + esc(lab) + '」？换了以后，原来接到外面的 ' + sw.links.length + ' 根线接到新器材对应的口上。换错了点上面的“撤销”一次就回来。</p>' +
+      (sw.lost ? '<div class="warnbox" data-mt-lost="' + sw.lost + '">有 ' + sw.lost + ' 根线接不到新器材上（那个口打包时没勾成进口或出口），换了以后这几根线会拿掉。</div>' : '') +
+      '<div class="btnrow"><button class="btn pri" data-mt-swap="' + id + '">🔄 换成打包好的器材</button><button class="btn" id="dlg-close">先不换，留着原来的</button></div>';
+  }
+  function doSwap(id) {
+    const sw = MS.swap(UI.S.scene, id); UI.Panels.closeDialog();
+    if (!sw) { UI.App.say('台面上已经没有打包的那几台了', 'warn', 3000); return; }
+    let nid = null;
+    const r = UI.App.build((A) => {
+      nid = A({ t: 'add', type: id, x: sw.x, y: sw.y, props: {} }).id;
+      for (const d of sw.del) A({ t: 'del', id: d });
+      for (const l of sw.links) A({ t: 'link', from: l.from === '*' ? nid : l.from, fromPort: l.fromPort, to: l.to === '*' ? nid : l.to, toPort: l.toPort });
+    }, '换成「' + U.types[id].label + '」');
+    if (r && r.ok === false) return;   // 做不了：事务已经整个退回，并说了原因
+    UI.App.say('🔄 换好了：' + sw.del.length + ' 台换成了「' + U.types[id].label + '」，线都接好了。想回去就点上面的“撤销”', 'good', 4500);
   }
 
   // ---------- 管理：改名、删除 ----------
@@ -83,9 +111,10 @@
     if (b && b.dataset.mt === 'pack') { openPack(); return; }
     if (b && b.dataset.mt === 'manage') { renameId = null; openManage(); return; }
     if (b && b.dataset.mt === 'dopack') { doPack(); return; }
+    const sp = c('[data-mt-swap]'); if (sp) { doSwap(sp.dataset.mtSwap); return; }
     const nm = c('[data-mt-name]'); if (nm) { const lab = doc.getElementById('mt-label'); if (lab) lab.value = nm.dataset.mtName; if (plan) plan.label = nm.dataset.mtName; return; }
     const rn = c('[data-mt-ren]'); if (rn) { renameId = renameId === rn.dataset.mtRen ? null : rn.dataset.mtRen; openManage(); return; }
-    const ok = c('[data-mt-renok]'); if (ok) { const lab = doc.getElementById('mt-label'); if (MS.rename(ok.dataset.mtRenok, lab ? lab.value : '')) { renameId = null; openManage(); UI.Panels.renderShelf(); UI.App.refresh(); } else openManage('名字不能是空的'); return; }
+    const ok = c('[data-mt-renok]'); if (ok) { const lab = doc.getElementById('mt-label'); if (MS.rename(ok.dataset.mtRenok, lab ? lab.value : '')) { regHow(ok.dataset.mtRenok); renameId = null; openManage(); UI.Panels.renderShelf(); UI.App.refresh(); } else openManage('名字不能是空的'); return; }
     const dl = c('[data-mt-del]'); if (dl) { del(dl.dataset.mtDel); return; }
     const dk = c('[data-mt-delok]'); if (dk) { MS.remove(dk.dataset.mtDelok); openManage(); UI.Panels.renderShelf(); return; }
   }
@@ -96,11 +125,12 @@
     if (t.dataset.mtOut !== undefined && plan.outs) { plan.outs[+t.dataset.mtOut].on = t.checked; }
   }
   function bind() {
+    Object.keys(U.MACRO_SPECS || {}).forEach(regHow);   // 页面上的脚本都读完了（UI.Howto 有了）：把已经登记的打包器材补上
     const d = doc.getElementById('dlg'); if (d) { d.addEventListener('click', onClick); d.addEventListener('change', onChange); }
     const sh = doc.getElementById('shelfbody'); if (sh) sh.addEventListener('click', onClick);
     const m = doc.getElementById('menu'); if (m) m.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('[data-m]'); if (b && b.dataset.m === 'pack') openPack(); if (b && b.dataset.m === 'mytools') { renameId = null; openManage(); } });
   }
   if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', bind); else bind();
 
-  UI.MyTools = { shelfHtml, openPack, openManage, packHtml };
+  UI.MyTools = { shelfHtml, openPack, openManage, packHtml, doSwap, swapHtml };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

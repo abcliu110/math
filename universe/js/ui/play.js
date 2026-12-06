@@ -39,31 +39,49 @@
   // ---------- 第二步：定一个小目标 ----------
   function now(port) { const e = bench(); return pick && e && e.type === pick.type && UI.S.D && UI.S.D[e.id] && UI.S.D[e.id].out[port] ? U.Q.num(UI.S.D[e.id].out[port].data) : P.read(pick.type, P.defaults(pick.type), port); }
   function pairs(type) {
-    const out = [], props = P.defaults(type);
+    const out = [], e = bench(), props = e && e.type === type ? Object.assign({}, e.props) : P.defaults(type);
     for (const x of P.xProps(type)) for (const o of P.outputs(type)) { const r = P.ruleFor(type, props, x.k, o.port); if (r && r !== 'n') out.push({ x: x.k, port: o.port, xl: x.label, yl: o.label }); }
     return out.slice(0, 12);
+  }
+  // 跟着变、可规律认不出来的配对（2026-12-05，G4）：如实说“这个规律我还认不出”
+  function unknownPairs(type) {
+    const out = [], e = bench(), props = e && e.type === type ? Object.assign({}, e.props) : P.defaults(type);
+    for (const x of P.xProps(type)) for (const o of P.outputs(type)) if (x.k !== o.port && P.unknownRule(type, props, x.k, o.port)) out.push('「' + x.label + '」和「' + o.label + '」');
+    return out;
   }
   function goalHtml() {
     const t = U.types[pick.type];
     let h = '<h3>' + icon(t).replace('<svg ', '<svg class="pg-ic" ') + ' ' + esc(t.label) + '：定一个小目标 ' + say('定一个小目标。从三张卡里选一张。') + '</h3><div class="pg-goals">';
-    for (const k of P.KINDS) h += '<div class="pg-goal' + (pick.kind === k.id ? ' on' : '') + '" data-pg-kind="' + k.id + '"><div class="pg-gi">' + k.icon + '</div><b>' + esc(k.name) + '</b><small>' + esc(k.say) + '</small>' + say(k.name + '。' + k.say) + '</div>';
+    // 台上没有能一格一格改的整数（可能性、尺子……）：“找出所有”灰着，点了说清楚为什么（2026-12-05，G4）
+    const noAll = !P.canAll(pick.type, specProps());
+    for (const k of P.KINDS) {
+      const off = k.id === 'all' && noAll;
+      h += '<div class="pg-goal' + (pick.kind === k.id ? ' on' : '') + (off ? ' off' : '') + '" ' + (off ? 'data-pg-kindoff="all" title="这一台不出“找出所有”" style="opacity:.55"' : 'data-pg-kind="' + k.id + '"') + '><div class="pg-gi">' + k.icon + '</div><b>' + esc(k.name) + '</b><small>' + esc(off ? '这一台不出：没有能一格一格改的整数' : k.say) + '</small>' + say(k.name + '。' + (off ? P.NOALL : k.say)) + '</div>';
+    }
     h += '</div>';
+    if (pick.noall) h += '<div class="warnbox" data-pg-noall="1">' + esc(P.NOALL) + '</div>';
     if (pick.kind === 'hit' || pick.kind === 'all') {
       const outs = P.outputs(pick.type);
       h += '<div class="pg-row"><span class="pg-lab">看哪个读数：</span>' + outs.map((o) => '<button class="btn pg-chip' + (pick.port === o.port ? ' pri' : '') + '" data-pg-port="' + o.port + '">' + esc(o.label) + '<small>（现在 ' + esc(fmt(now(o.port))) + '）</small></button>').join('') + '</div>';
       if (pick.port) {
         h += '<div class="pg-row"><span class="pg-lab">让它等于：</span>' + [-10, -1].map((d) => '<button class="btn pg-num" data-pg-num="' + d + '">' + (d > 0 ? '+' : '−') + Math.abs(d) + '</button>').join('') + '<b class="pg-val" data-pg-value="' + pick.value + '">' + esc(fmt(pick.value)) + '</b>' + [1, 10].map((d) => '<button class="btn pg-num" data-pg-num="' + d + '">+' + d + '</button>').join('') + '</div>';
+        if (pick.kind === 'hit') {
+          // 让结果等于几：先在范围里搜一遍做不做得到（2026-12-05，G4）
+          const H = P.hitCheck(specOf());
+          h += '<div class="pg-lead" data-pg-can="' + (!H ? '?' : H.ok ? 'yes' : 'no') + '">' + (!H ? '这一台我没法先把所有做法算一遍，做做看吧。' : H.ok ? '✓ 做得到：' + (H.complete ? '' : '在 ' + esc(H.range) + ' 里') + '有 ' + H.n + ' 种做法。' : '✗ ' + (H.complete ? esc(only(H.range)) + '，全部试过了' : '在 ' + esc(H.range) + ' 里全部试过了') + '，「' + esc(P.outLabel(pick.type, pick.port)) + '」凑不出 ' + esc(fmt(pick.value)) + '：换一个目标吧' + (H.near.length ? '（比如 ' + H.near.join('、') + ' 做得到）' : '') + '。') + '</div>';
+        }
         if (pick.kind === 'all') {
           h += '<div class="pg-row"><span class="pg-lab">找几种办法：</span><button class="btn pg-num" data-pg-k="-1">−1</button><b class="pg-val" data-pg-kv="' + pick.k + '">' + pick.k + ' 种</b><button class="btn pg-num" data-pg-k="1">+1</button></div>';
           // 一共有几种：真算出来告诉孩子（找全的时候才知道是不是全了）
           const A = P.allWays(specOf());
-          h += '<div class="pg-lead" data-pg-total="' + (A ? A.n : '') + '">' + (!A ? '这一台能改的数太多，数不过来一共有几种。' : !A.n ? '在这个范围里一种也凑不出来：换一个数。' : '在这台上（' + esc(A.range) + '）一共有 ' + A.n + ' 种。' + (A.n < pick.k ? '找不到 ' + pick.k + ' 种：把“找几种”调小一点。' : '')) + '</div>';
+          h += '<div class="pg-lead" data-pg-total="' + (A ? A.n : '') + '">' + (!A ? '这一台能改的数太多，数不过来一共有几种。' : !A.n ? '在 ' + esc(A.range) + ' 里一种也凑不出来：换一个数。' : (A.complete ? esc(only(A.range)) + '，全部数过了：这台上一共有 ' + A.n + ' 种。' : '只在 ' + esc(A.range) + ' 里数：在这个范围里一共有 ' + A.n + ' 种（范围外面也许还有，不算）。') + (A.n < pick.k ? '找不到 ' + pick.k + ' 种：把“找几种”调小一点。' : '')) + '</div>';
         }
       }
     } else if (pick.kind === 'rule') {
-      const ps = pairs(pick.type);
+      const ps = pairs(pick.type), un = unknownPairs(pick.type);
+      if (un.length) h += '<div class="pg-dim" data-pg-unknown="' + un.length + '">' + esc(un.slice(0, 3).join('、') + (un.length > 3 ? ' 等 ' + un.length + ' 对' : '')) + ' 也跟着变，可是这个规律我还认不出（不是一次、二次，也不是每次乘同一个数），先不出这道题。</div>';
       h += ps.length ? '<div class="pg-row"><span class="pg-lab">改哪个数，看哪个读数：</span>' + ps.map((q) => '<button class="btn pg-chip' + (pick.x === q.x && pick.port === q.port ? ' pri' : '') + '" data-pg-pair="' + q.x + '|' + q.port + '">改「' + esc(q.xl) + '」看「' + esc(q.yl) + '」</button>').join('') + '</div>'
-        : '<div class="warnbox">这一台看不出能用积木拼出来的规律。换一张目标卡，或者换一台试试。</div>';
+        : '<div class="warnbox">' + (un.length ? '这个规律我还认不出：' : '') + '这一台看不出能用积木拼出来的规律。换一张目标卡，或者换一台试试。</div>';
     }
     const ready = pick.kind && pick.port && (pick.kind !== 'rule' || pick.x);
     h += '<div class="pg-msg" id="pg-gmsg"></div><div class="btnrow"><button class="btn pri pg-go"' + (ready ? '' : ' disabled') + ' data-pg-go="1">▶ 开始！</button><button class="btn" data-pg-back="1">← 换一台</button><button class="btn" id="dlg-close">关上</button></div>';
@@ -71,7 +89,7 @@
   }
 
   function open(type) {
-    if (type && U.types[type]) { pick = { type, kind: null, port: null, value: 0, k: 3, x: null }; show(goalHtml()); return; }
+    if (type && U.types[type]) { pick = { type, kind: null, port: null, value: 0, k: 3, x: null, noall: false }; show(goalHtml()); return; }
     pick = null; show(benchesHtml());
   }
   // 照这个目标开一道题
@@ -86,13 +104,26 @@
     const goal = { kind: pick.kind, port: pick.port };
     if (pick.kind === 'rule') goal.x = pick.x; else goal.value = pick.value;
     if (pick.kind === 'all') goal.k = pick.k;
-    const props = bench() && bench().type === pick.type ? Object.assign({}, bench().props) : P.defaults(pick.type);
-    return { v: 1, type: pick.type, props, goal };
+    return { v: 1, type: pick.type, props: specProps(), goal };
+  }
+  function specProps() { return bench() && bench().type === pick.type ? Object.assign({}, bench().props) : P.defaults(pick.type); }
+  // 「每份几个」1 到 99 → 「每份几个」只能是 1 到 99（整个范围都数过的时候这样说）
+  function only(range) { return String(range).replace(/(」)(-?\d)/g, '$1只能是 $2'); }
+  // 出给同学、存成发现、打开同学的题之前：这个目标做得到吗（2026-12-05，G4）。做到过（sol 套上去就是）算做得到；
+  //   否则在范围里搜一遍：整个范围都搜了也凑不出才拦（只搜了一段的，范围外面也许能做到，不拦）。返回 '' 或原因
+  function doable(spec) {
+    const g = spec && spec.goal; if (!g || g.kind !== 'hit') return '';
+    if (spec.sol && typeof spec.sol === 'object') { const y = P.read(spec.type, Object.assign({}, spec.props || {}, spec.sol), g.port); if (y !== null && Math.abs(y - +g.value) < 1e-9) return ''; }
+    const H = P.hitCheck(spec); if (!H || H.ok || !H.complete) return '';
+    return '这个目标做不到：' + only(H.range) + '，全部试过了，「' + P.outLabel(spec.type, g.port) + '」凑不出 ' + g.value + '。换一个目标吧' + (H.near.length ? '（比如 ' + H.near.join('、') + '）' : '') + '。';
   }
   function go() {
     if (!pick || !pick.kind || !pick.port) return;
     const spec = specOf(), m = doc.getElementById('pg-gmsg');
     const why = P.valid(spec); if (why) { if (m) m.textContent = why; return; }
+    // 让结果等于几：在范围里搜一遍，凑不出就不开题，请孩子换个目标
+    const H = pick.kind === 'hit' ? P.hitCheck(spec) : null;
+    if (H && !H.ok) { if (m) m.textContent = '在 ' + H.range + ' 里全部试过了，凑不出 ' + pick.value + '：换一个目标吧' + (H.near.length ? '（比如 ' + H.near.join('、') + ' 做得到）' : '') + '。'; return; }
     // 找出所有：一共只有几种，就不能要求找更多种
     const A = pick.kind === 'all' ? P.allWays(spec) : null;
     if (A && A.n < pick.k) { if (m) m.textContent = A.n ? '这台在范围里一共只有 ' + A.n + ' 种，找不到 ' + pick.k + ' 种：把“找几种”调小一点。' : '在这个范围里一种也凑不出来：换一个数。'; return; }
@@ -107,9 +138,10 @@
       const e = bench(), xl = P.propLabel(spec.type, g.x), yl = P.outLabel(spec.type, g.port), mine = run.playMine || '';
       const tried = Object.keys(run.playXs || {}).map(Number).filter(Number.isFinite).sort((a, b) => a - b).slice(0, 8);
       if (e && tried.length) h += '<div class="pg-tried">试过的：' + tried.map((x) => '「' + esc(xl) + '」' + x + ' → ' + esc(fmt(P.read(spec.type, Object.assign({}, e.props, { [g.x]: x }), g.port)))).join('　') + '</div>';
-      const c = mine ? U.Blocks.compile(mine) : null, chk = c && c.fn && e ? P.checkRule(spec.type, e.props, g.x, g.port, mine) : null;
+      const c = mine ? U.Blocks.compile(mine) : null, rows = U.Blocks.rows('n'); rows[1] = rows[1].slice(0, 6).concat([['^ 几次方', '^']], rows[1].slice(6));   // 多一块“^ 几次方”（等比的规律用）
+      const _c = c, chk = c && c.fn && e ? P.checkRule(spec.type, e.props, g.x, g.port, mine) : null;
       h += '<div class="pg-formula" data-pg-formula="' + esc(mine) + '">「' + esc(yl) + '」= ' + (mine ? esc(U.Blocks.show(mine)) : '<span class="pg-dim">（点下面的积木拼）</span>') + '</div><div class="pg-dim">n 代表「' + esc(xl) + '」</div>';
-      h += '<div class="pg-blocks">' + U.Blocks.rows('n').map((row) => '<div>' + row.map(([label, b]) => '<button class="btn pg-blk" data-pg-blk="' + esc(b) + '"' + ((b === '⌫' || b === '∅') && !mine ? ' disabled' : '') + '>' + esc(label) + '</button>').join('') + '</div>').join('') + '</div>';
+      h += '<div class="pg-blocks">' + rows.map((row) => '<div>' + row.map(([label, b]) => '<button class="btn pg-blk" data-pg-blk="' + esc(b) + '"' + ((b === '⌫' || b === '∅') && !mine ? ' disabled' : '') + '>' + esc(label) + '</button>').join('') + '</div>').join('') + '</div>';
       if (c && !c.fn) h += '<div class="pg-check bad">' + esc(c.why) + '</div>';
       else if (chk) h += '<div class="pg-check ' + (chk.ok ? 'good' : 'bad') + '" data-pg-ok="' + (chk.ok ? 1 : 0) + '">' + esc(chk.ok ? '✓ 「' + xl + '」从 ' + chk.from + ' 到 ' + chk.to + '，' + chk.n + ' 个都对上了' : '✗ 反例：' + chk.why) + '</div>';
     } else if (g.kind === 'all') h += allBox(spec, run);
@@ -121,10 +153,10 @@
     if (!A) return '<div class="pg-allc" data-pg-all="?">找到 ' + F.all + ' 种。这一台能改的数太多，数不过来一共有几种。</div>';
     let h;
     if (!A.n) h = '<div class="pg-check bad" data-pg-all="none">在下面这个范围里，「' + esc(y) + '」一种也凑不到 ' + esc(String(spec.goal.value)) + '：换一个数试试。</div>';
-    else if (F.got >= A.n) h = '<div class="pg-check good" data-pg-all="done" data-pg-total="' + A.n + '">✓ 找全了！一共 ' + A.n + ' 种，你都找到了。</div>';
+    else if (F.got >= A.n) h = '<div class="pg-check good" data-pg-all="done" data-pg-total="' + A.n + '">' + (A.complete ? '✓ 找全了！一共 ' + A.n + ' 种，你都找到了。' : '✓ 这个范围里的 ' + A.n + ' 种你都找到了（范围外面也许还有）。') + '</div>';
     else h = '<div class="pg-allc" data-pg-all="left" data-pg-total="' + A.n + '" data-pg-left="' + (A.n - F.got) + '">找到 ' + F.got + ' 种，一共 ' + A.n + ' 种，还差 ' + (A.n - F.got) + ' 种</div>';
     if (F.all > F.got) h += '<div class="pg-dim">另外还有 ' + (F.all - F.got) + ' 种在范围外面（也对，只是不算在“一共”里）。</div>';
-    return h + '<div class="pg-dim">范围：' + esc(A.range) + '。开场的那一种不算。</div>';
+    return h + '<div class="pg-dim" data-pg-complete="' + (A.complete ? 1 : 0) + '">' + (A.complete ? esc(only(A.range)) + '，全部数过了。' : '只数了这一段：' + esc(A.range) + '（再往外太多，数不过来）。') + '开场的那一种不算。</div>';
   }
   function block(b) {
     const run = UI.S.run; if (!run || !UI.S.problem || !UI.S.problem.play) return;
@@ -144,6 +176,7 @@
   function findSay(p) { const g = p.play.goal; return g.kind === 'rule' && UI.S.run && UI.S.run.playMine ? '「' + P.outLabel(p.play.type, g.port) + '」= ' + U.Blocks.show(UI.S.run.playMine) + '（n 是「' + P.propLabel(p.play.type, g.x) + '」）' : '做到了：' + p.title; }
   function saveFind() {
     const p = UI.S.problem; if (!p || !p.play) return;
+    const no = doable(withSol(p)); if (no) { UI.App.say(no, 'bad', 4000); return; }
     U.Events.push('find', { title: p.title, say: findSay(p), spec: withSol(p) });
     const b = doc.querySelector('[data-pg-find]'); if (b) { b.textContent = '已存进我的发现 ✓'; b.disabled = true; }
     UI.App.say('⭐ 存进了“我的发现”（右下角 📝 我的发现 里能看到）', 'good', 3200);
@@ -163,7 +196,7 @@
   }
   function openCode(code) {
     let spec; try { spec = U.Share.parsePlay(code); } catch (e) { return e.message; }
-    const why = P.valid(spec); if (why) return why;
+    const why = P.valid(spec) || doable(spec); if (why) return why;
     return start(spec, true) ? '' : '打不开这道题';
   }
 
@@ -172,7 +205,7 @@
     const t = e.target, c = (s) => t.closest && t.closest(s);
     if (c('[data-pg-say]')) { if (UI.YoungAid) UI.YoungAid.speak(c('[data-pg-say]').dataset.pgSay); e.stopPropagation(); return; }
     const bt = c('[data-pg-type]'); if (bt) { open(bt.dataset.pgType); return; }
-    const kd = c('[data-pg-kind]'); if (kd && pick) { pick.kind = kd.dataset.pgKind; pick.port = null; pick.x = null; show(goalHtml()); return; }
+    const kd = c('[data-pg-kind]'); if (kd && pick) { pick.noall = false; pick.kind = kd.dataset.pgKind; pick.port = null; pick.x = null; show(goalHtml()); return; }
     const pt = c('[data-pg-port]'); if (pt && pick) { pick.port = pt.dataset.pgPort; const v = now(pick.port); pick.value = v === null ? 1 : Math.round(v) + 3; show(goalHtml()); return; }
     const nm = c('[data-pg-num]'); if (nm && pick) { pick.value = Math.max(-999, Math.min(9999, pick.value + Number(nm.dataset.pgNum))); show(goalHtml()); return; }
     const kk = c('[data-pg-k]'); if (kk && pick) { pick.k = Math.max(2, Math.min(6, pick.k + Number(kk.dataset.pgK))); show(goalHtml()); return; }
@@ -181,7 +214,8 @@
     if (c('[data-pg-back]')) { open(); return; }
     if (c('[data-pg-import]')) { const ta = doc.getElementById('pg-code'), why = openCode(ta ? ta.value : ''); const m = doc.getElementById('pg-imsg'); if (why && m) m.textContent = why; return; }
     if (c('[data-pg-find]')) { saveFind(); return; }
-    if (c('[data-pg-share]') && UI.S.problem && UI.S.problem.play) { show(shareHtml(withSol(UI.S.problem), UI.S.problem.title)); return; }
+    if (c('[data-pg-share]') && UI.S.problem && UI.S.problem.play) { const sp = withSol(UI.S.problem), no = doable(sp); if (no) { UI.App.say(no, 'bad', 4000); return; } show(shareHtml(sp, UI.S.problem.title)); return; }
+    if (c('[data-pg-kindoff]') && pick) { pick.noall = true; pick.kind = null; pick.port = null; show(goalHtml()); return; }
     if (c('[data-pg-regoal]')) { regoal(); return; }
     const rp = c('[data-pg-replay]'); if (rp) { const f = finds()[+rp.dataset.pgReplay]; if (f) { const s = Object.assign({}, f.data.spec); delete s.sol; start(s, true); } return; }
     const sf = c('[data-pg-sharefind]'); if (sf) { const f = finds()[+sf.dataset.pgSharefind]; if (f) show(shareHtml(f.data.spec, f.data.title)); return; }
@@ -217,5 +251,5 @@
   }
   if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', bind); else bind();
 
-  UI.Play = { open, start, go, entryHtml, stepsBox, reportButtons, foundHtml, shareHtml, openCode, withSol, block, saveFind, saveAsk, finds };
+  UI.Play = { doable, open, start, go, entryHtml, stepsBox, reportButtons, foundHtml, shareHtml, openCode, withSol, block, saveFind, saveAsk, finds };
 })(typeof globalThis !== 'undefined' ? globalThis : window);

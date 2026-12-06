@@ -9,7 +9,10 @@
  *     📈 找规律（线段图：甲有几段 → 一共）：先猜，点 + 两次，用左边的积木拼 n × 5 + 5，两步都亮；
  *     🔍 找出所有（线段图：一共 = 25，找 2 种）：甲 + 一段是一种，退回去乙 + 一段是第二种。
  *  5. 同学打开分享链接（另一个浏览器、干净的存储）：直接就是这道有步骤的题，第三层提示是出题人的做法；也能在操场里贴分享码打开。
- *  全程控制台 0 报错；截图存到 $SP（文件名 f4- 开头），没有 SP 就存到 tests/shots。
+ *  6. 我的器材与操场（2026-12-05，G4）：打包好点“🔄 换成打包好的器材”，四台换成一台、外面的线接好、结果不变，撤销一次回到原来，重做；
+ *     打包器材的“? 怎么玩”自动写（拖进 1 个数 → 出来……，比如接上 2 → 出来 7）；可能性台的“找出所有”灰着、点了说为什么；
+ *     分一分“让余数等于 15”先说做不到、硬点开始不开题，换成 5 就做得到；“找出所有”说全部数过了；小数点挪位用积木“^ 几次方”拼出 1 ÷ 4 × 10 ^ n。
+ *  全程控制台 0 报错；截图存到 $SP（文件名 f4- 开头，第 6 段 g4- 开头），没有 SP 就存到 tests/shots。
  * 需要 playwright（NODE_PATH 指向它的 node_modules）。 */
 'use strict';
 const { chromium } = require('playwright');
@@ -109,6 +112,8 @@ const STUB = () => {
   await p.locator('#dlg [data-mt-name]', { hasText: '魔法盒' }).click();
   await shot(p, 'pack-dialog');
   await p.locator('#dlg [data-mt="dopack"]').click(); await p.waitForTimeout(300);
+  ok(await p.locator('#dlg [data-mt-swap]').count() === 1, '打包好：问要不要换成新器材（2026-12-05 G4），这里点“先不换”');
+  await p.click('#dlg-close'); await p.waitForTimeout(150);
   const mid = await p.evaluate(() => U.MacroStore.mine()[0]);
   ok(!!mid && await p.locator('#shelfbody .tile[data-type="' + mid + '"]').count() >= 1 && /魔法盒/.test(await p.locator('#shelfbody .tile[data-type="' + mid + '"]').last().textContent()), '打包好：器材架“我的器材”里有「魔法盒」');
   ok(await p.evaluate((mid) => { const W = U.World, s = W.blank(), n = W.add(s, 'num', 0, 0, { n: 5 }), m = W.add(s, mid, 0, 0, {}); s.links.push({ id: 'l', from: n, fromPort: 'v', to: m, toPort: Object.keys(U.types[mid].inputs)[0] }); const D = W.evaluate(s); return U.Q.show(Object.values(D[m].out)[0].data); }, mid) === '16', '「魔法盒」接 5 得 16（5 × 3 + 1）');
@@ -242,6 +247,93 @@ const STUB = () => {
   ok(await q.evaluate(() => !!(UI.S.problem && UI.S.problem.play)), '在操场里贴分享码（链接也行）：打开同一道题');
   await q.locator('#dlg').evaluate(() => {});
   ok(errs2.length === 0, '同学那边控制台 0 报错' + (errs2.length ? '：' + errs2[0] : ''));
+  await q.close();
+
+  console.log('6. 我的器材与操场（G4）');
+  const g4shot = (name) => p.screenshot({ path: path.join(SHOTS, 'g4-' + name + '.png') });
+  await closeDlg();
+  await p.evaluate(() => {
+    UI.App.openFree(); UI.Intent.run('clear');
+    UI.App.build((A) => {
+      const x = A({ t: 'add', type: 'num', x: 40, y: 60, props: { n: 2 } }).id, k3 = A({ t: 'add', type: 'num', x: 40, y: 260, props: { n: 3 } }).id, k1 = A({ t: 'add', type: 'num', x: 300, y: 260, props: { n: 1 } }).id;
+      const m = A({ t: 'add', type: 'op', x: 260, y: 60, props: { op: 2 } }).id, a = A({ t: 'add', type: 'op', x: 480, y: 60, props: { op: 0 } }).id;
+      const k10 = A({ t: 'add', type: 'num', x: 560, y: 260, props: { n: 10 } }).id, z = A({ t: 'add', type: 'op', x: 720, y: 60, props: { op: 0 } }).id;
+      A({ t: 'link', from: x, fromPort: 'v', to: m, toPort: 'a' }); A({ t: 'link', from: k3, fromPort: 'v', to: m, toPort: 'b' });
+      A({ t: 'link', from: m, fromPort: 'r', to: a, toPort: 'a' }); A({ t: 'link', from: k1, fromPort: 'v', to: a, toPort: 'b' });
+      A({ t: 'link', from: a, fromPort: 'r', to: z, toPort: 'a' }); A({ t: 'link', from: k10, fromPort: 'v', to: z, toPort: 'b' });
+    }, '搭一个 ×3+1，再 +10');
+    UI.Panels.closeDialog();
+  });
+  await p.waitForTimeout(200);
+  const ids6 = await p.evaluate(() => { const E = Object.values(UI.S.scene.entities); return { x: E.find((e) => e.type === 'num' && e.props.n === 2).id, k10: E.find((e) => e.type === 'num' && e.props.n === 10).id, z: E.filter((e) => e.type === 'op').sort((a, b) => b.x - a.x)[0].id }; });
+  const zval = () => p.evaluate((z) => { const o = UI.S.D[z] && UI.S.D[z].out.r; return o ? U.Q.show(o.data) : null; }, ids6.z);
+  ok(await zval() === '17', '台面：2 → ×3 → +1 → +10，最后是 17');
+  await p.click('#menubtn'); await p.click('#menu [data-m="pack"]'); await p.waitForTimeout(200);
+  for (const k of [ids6.x, ids6.k10, ids6.z]) { await p.locator('#dlg [data-mt-ent="' + k + '"]').click(); await p.waitForTimeout(150); }
+  await p.locator('#dlg [data-mt-name]', { hasText: '魔法盒' }).click();
+  await p.locator('#dlg [data-mt="dopack"]').click(); await p.waitForTimeout(300);
+  ok(await p.locator('#dlg [data-mt-swap]').count() === 1 && /要不要把台面上这 4 台换成一台「魔法盒」/.test(await p.locator('#dlg').textContent()), '打包好：卡片问要不要把这 4 台换成一台「魔法盒」');
+  await g4shot('swap-ask');
+  const n0 = await p.evaluate(() => Object.keys(UI.S.scene.entities).length);
+  await p.locator('#dlg [data-mt-swap]').click(); await p.waitForTimeout(300);
+  const mid6 = await p.evaluate(() => U.MacroStore.mine().slice(-1)[0]);
+  const after = await p.evaluate((mid) => { const E = Object.values(UI.S.scene.entities), m = E.find((e) => e.type === mid); return { n: E.length, m: m && m.id, links: m ? UI.S.scene.links.filter((l) => l.from === m.id || l.to === m.id).length : 0 }; }, mid6);
+  ok(n0 === 7 && after.n === 4 && after.m && after.links === 2, '点“🔄 换成打包好的器材”：7 台变成 4 台，「魔法盒」两头的线都接好了');
+  ok(await zval() === '17', '换了以后最后还是 17');
+  await g4shot('swap-done');
+  await p.click('#undo'); await p.waitForTimeout(250);
+  ok(await p.evaluate(() => Object.keys(UI.S.scene.entities).length) === 7 && await zval() === '17', '点一次“撤销”：回到原来的 7 台');
+  await p.click('#redo'); await p.waitForTimeout(250);
+  const mcard = await p.evaluate((mid) => Object.values(UI.S.scene.entities).find((e) => e.type === mid).id, mid6);
+  const hchip = await p.locator('.card[data-id="' + mcard + '"] .hd [data-help]').count();
+  ok(hchip === 1, '打包器材的标题栏有“? 怎么玩 / 原理”');
+  if (!(await p.locator('.card[data-id="' + mcard + '"] .howto').count())) { await p.locator('.card[data-id="' + mcard + '"] .hd [data-help]').click(); await p.waitForTimeout(200); }
+  const how = await p.locator('.card[data-id="' + mcard + '"] .howto').textContent();
+  ok(/「魔法盒」是你自己打包的器材/.test(how) && /拖进 1 个数/.test(how) && /比如接上 2 → 出来 7/.test(how), '打包器材的“? 怎么玩”：按名字和进口出口写好了（拖进 1 个数 → 出来……，比如接上 2 → 出来 7）');
+  await g4shot('macro-howto');
+  await p.locator('.card[data-id="' + mcard + '"] [data-help-mode^="why:"]').click(); await p.waitForTimeout(150);
+  ok(/打开盒子看里面/.test(await p.locator('.card[data-id="' + mcard + '"] .howto').textContent()), '“原理”：写出盒子里面的线');
+
+  // 操场：可能性台不出“找出所有”
+  await p.click('#ltabs [data-tab="lab"]'); await p.locator('#leftbody [data-play-open]').click(); await p.waitForTimeout(200);
+  await p.locator('#dlg [data-pg-type="chancebench"]').click(); await p.waitForTimeout(200);
+  ok(await p.locator('#dlg [data-pg-kindoff="all"]').count() === 1 && await p.locator('#dlg [data-pg-kind="all"]').count() === 0, '可能性：“找出所有”这张卡灰着');
+  await p.locator('#dlg [data-pg-kindoff="all"]').click(); await p.waitForTimeout(150);
+  ok(/没有能一格一格改的整数/.test(await p.locator('#dlg [data-pg-noall]').textContent()), '点它：说清楚为什么（没有能一格一格改的整数）');
+  await g4shot('play-noall');
+
+  // 让结果等于几：先查做不做得到
+  await p.locator('#dlg [data-pg-back]').click(); await p.waitForTimeout(150);
+  await p.locator('#dlg [data-pg-type="groupbench"]').click(); await p.locator('#dlg [data-pg-kind="hit"]').click(); await p.waitForTimeout(150);
+  await p.locator('#dlg [data-pg-port="r"]').click(); await p.waitForTimeout(150);
+  const v0 = +(await p.locator('#dlg [data-pg-value]').getAttribute('data-pg-value'));
+  ok(await p.locator('#dlg [data-pg-can]').getAttribute('data-pg-can') === 'yes', '「余数」等于 ' + v0 + '：写着“做得到”');
+  await p.locator('#dlg [data-pg-num="10"]').click(); await p.waitForTimeout(200);
+  const cant = await p.locator('#dlg [data-pg-can]').textContent();
+  ok(await p.locator('#dlg [data-pg-can]').getAttribute('data-pg-can') === 'no' && /全部试过了.*凑不出 15：换一个目标吧（比如/.test(cant), '点 +10 变成 15：马上说全部试过了、凑不出，换一个目标（给出做得到的数）');
+  await g4shot('play-cant');
+  await p.locator('#dlg [data-pg-go]').click(); await p.waitForTimeout(200);
+  ok(/换一个目标/.test(await p.locator('#pg-gmsg').textContent()) && await p.locator('#dlg [data-pg-go]').count() === 1, '硬点“开始”：不开题，请孩子换个目标');
+  await p.locator('#dlg [data-pg-num="-10"]').click(); await p.waitForTimeout(150);
+  await p.locator('#dlg [data-pg-kind="all"]').click(); await p.locator('#dlg [data-pg-port="r"]').click(); await p.waitForTimeout(200);
+  ok(/只能是 1 到 99，全部数过了：这台上一共有/.test(await p.locator('#dlg [data-pg-total]').textContent()), '找出所有：「每份几个」只能是 1 到 99，全部数过了，一共几种');
+  await closeDlg();
+
+  // 找规律：小数点挪位（每挪一位 × 10），用积木“^ 几次方”拼
+  await p.evaluate(() => UI.Play.start({ v: 1, type: 'decbench', props: Object.assign(U.Play.defaults('decbench'), { mode: 3 }), goal: { kind: 'rule', port: 'shifted', x: 'shift' } }, false));
+  await p.waitForTimeout(350); await p.evaluate(() => { document.querySelectorAll('#leftbody [data-pred="skip"]').forEach((x) => x.click()); }); await quiet();
+  ok(await p.locator('#leftbody [data-pg-blk="^"]').count() === 1, '找规律的积木多一块“^ 几次方”');
+  await cardBtn('小数点 →').click(); await p.waitForTimeout(150); await cardBtn('小数点 →').click(); await p.waitForTimeout(150);
+  ok(await done('try'), '在卡片上点两次“小数点 →”：试了 3 个不同的数');
+  for (const x of ['1', '÷', '4', '×', '1', '0', '^', 'n']) { await p.locator('#leftbody [data-pg-blk="' + x + '"]').click(); await p.waitForTimeout(90); }
+  ok(/都对上了/.test(await p.locator('#leftbody .pg-check').textContent()) && await done('rule'), '拼 1 ÷ 4 × 10 ^ n：代进去都对，这一步亮');
+  await g4shot('play-geo');
+  ok(await waitDone(), '弹出“做完了”'); await closeDlg(); await p.waitForTimeout(150);
+  await p.locator('#leftbody [data-pg-regoal]').first().click(); await p.waitForTimeout(250);
+  await p.locator('#dlg [data-pg-kind="rule"]').click(); await p.waitForTimeout(200);
+  ok(await p.locator('#dlg [data-pg-pair="shift|shifted"]').count() === 1, '再定目标：找规律列出“改「小数点挪了几位」看「挪了以后」”（等比也认）');
+  await closeDlg();
+  ok(errs.length === 0, '第 6 段控制台 0 报错' + (errs.length ? '：' + errs[0] : ''));
   console.log('\n孩子创作和操场测试：' + pass + ' 通过，' + fail + ' 失败');
   await b.close(); process.exit(fail ? 1 : 0);
 })().catch((e) => { console.log('  FAIL 异常：' + e.message); process.exit(1); });
