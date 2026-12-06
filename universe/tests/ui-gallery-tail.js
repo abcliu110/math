@@ -39,7 +39,7 @@ const path = require('path');
   H.ok(await H.out('same') === '0' && await H.done('pick') && /你说用了“一只一只换”，台上看起来是“十只十只换”和“先算差几只，一下换到”/.test((await H.text()).replace(/\|/g, '')), '选“一只一只换”：说“你说用了……，台上看起来是……”（照样记进研究本）');
   await shot('compare-mismatch');
   await H.click(p.locator('.card svg.bdy [data-cmp="cway3"] [data-pick-set]')); await p.waitForTimeout(200);
-  H.ok(await H.out('same') === '1' && /你选的“先算差几只，一下换到”，台上也看得出来：第 2 次就是这样凑到的/.test(await H.text()), '改选“一下换到”：台上也看得出来');
+  H.ok(await H.out('same') === '1' && /你选的“先算差几只，一下换到”：第 2 次是一下拖到的，可是台上看不出你是先算好的还是试出来的/.test((await H.text()).replace(/[|]/g, '')), '改选“一下换到”：对得上，可拖得快又没先算，如实说看不出先算好还是试的（2026-12-06）');
 
   console.log('2. 第三页追问：天平的步骤日志');
   await H.open('gal-hc-3');
@@ -59,7 +59,7 @@ const path = require('path');
   for (const t of ['过 7 天', '过 7 天', '过 1 天', '过 1 天']) { await H.click(p.locator((await sel('calbench')) + ' [data-pick-set]', { hasText: t }).first()); await p.waitForTimeout(140); }
   H.ok(await H.done('groups') && await H.done('day'), '第 1 站：9 组 48 人、星期五');
   H.ok(await nextStop() && await pid() === 'pr-trip-bus', '报告里点“下一关 ▶”：到第 2 站（租车）');
-  H.ok(await p.evaluate(() => /从第 1 站带来：48 个同学/.test(document.body.textContent)), '第 2 站开头写着从第 1 站带来的 48 个同学');
+  H.ok(await p.evaluate(() => /从第 1 站带来（你在台上做出来的）：48 个同学/.test(document.body.textContent)), '第 2 站开头写着从第 1 站带来的 48 个同学');
   await dragGrip('groupbench', 'g', [[300, 340], [420, 340]]);
   H.ok((await propsOf('groupbench')).g === 20 && await outOf('groupbench', 'q') === '2' && await outOf('groupbench', 'r') === '12' && await H.done('bus'), '拖分一分的把手到每辆 20 人：52 ÷ 20 = 2 …… 12，要 3 辆');
   const C = [170, 190], R = 115, on = (deg) => [C[0] + R * Math.sin(deg * Math.PI / 180), C[1] - R * Math.cos(deg * Math.PI / 180)], arc = []; for (let d = 135; d <= 450; d += 15) arc.push(on(d));
@@ -67,7 +67,7 @@ const path = require('path');
   H.ok(await outOf('clockbench', 'elapsed') === '55' && await H.done('time'), '沿钟面拖分针 55 分钟：9 时 15 分到');
   await shot('trip-bus');
   H.ok(await nextStop() && await pid() === 'pr-trip-lunch', '“下一关 ▶”：到第 3 站（午饭）');
-  H.ok(await p.evaluate(() => /从第 1 站带来：9 组；从第 2 站带来：3 辆车/.test(document.body.textContent)), '第 3 站开头写着从前两站带来的 9 组、3 辆车');
+  H.ok(await p.evaluate(() => /从第 1 站带来（你在台上做出来的）：9 组；从第 2 站带来（你在台上做出来的）：3 辆车/.test(document.body.textContent)), '第 3 站开头写着从前两站带来的 9 组、3 辆车');
   { const g = await gripXY('ratiobench', 't'), s0 = await scr('ratiobench', 0, 0), s1 = await scr('ratiobench', 506 * 0.9, 0); await H.settle(); await p.mouse.move(g.x, g.y); await p.mouse.down(); await p.mouse.move(g.x + (s1.x - s0.x) / 2, g.y, { steps: 4 }); await p.mouse.move(g.x + (s1.x - s0.x), g.y, { steps: 4 }); await p.mouse.up(); await p.waitForTimeout(220); }
   H.ok((await propsOf('ratiobench')).t === 9 && await outOf('ratiobench', 'b') === '36' && await H.done('fruit'), '拖双数轴的点到 9 袋：36 元');
   await clickIn('moneybench', '放一张 5 角'); await clickIn('moneybench', '放一张 1 元'); await clickIn('moneybench', '放一张 5 元');

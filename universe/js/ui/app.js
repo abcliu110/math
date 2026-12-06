@@ -99,7 +99,10 @@
   }
 
   let reportDue = null;   // 做完了、报告还没弹出来（测试用 UI.App.reportPending() 等它弹完再点）
+  // 题目要从台面上记下做出来的数（春游三站：下一站开头读上一站做出来的数，problems/zz-gallery3.js 的 U.TripProject）：做完、换题离开时各记一次
+  function keepStage() { const p = S.problem; if (p && typeof p.keep === 'function' && S.mode === 'practice' && S.D && !S.replay) { try { p.keep(S.scene, S.D); } catch (x) { /* 记不下不影响做题 */ } } }
   function finish() {
+    keepStage();
     const rep = J.report(S.problem, S.run, S.scene, S.D);
     Ev.push('finish', rep); S.scene.clock.running = false; clearSession();
     // 题目在 700 毫秒后才弹报告：先把题目记下来，免得这段时间里换了题（S.problem 变成 null）就读空
@@ -233,6 +236,7 @@
   function openProblem(id, mode) {
     const p = U.problemById(id); if (!p) return;
     dropReplay();
+    keepStage();
     UI.Panels.closeDialog();
     if (S.mode === 'free' && !S.example) S.freeScene = full();
     S.example = null;

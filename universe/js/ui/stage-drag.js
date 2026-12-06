@@ -66,8 +66,29 @@
   function gripDown(e, el, ev) {
     const svg = el.closest('svg'); if (!svg) return;
     const pv = Preview.begin([e.id]);
-    SG.drag = { kind: 'grip', id: e.id, grip: el.dataset.grip, svg, p0: pv.p0[e.id], pv, sx: ev.clientX, sy: ev.clientY, moved: false };
+    SG.drag = { kind: 'grip', id: e.id, grip: el.dataset.grip, svg, p0: pv.p0[e.id], pv, sx: ev.clientX, sy: ev.clientY, moved: false, gest: gestOf(e.id) };
     SG.render();
+  }
+  // 这一次拖动的过程（2026-12-06，H5，“比一比”认先算好还是拖着试）：按下之前停了多久（离上一次改台面、开题，U.Events 的最后一条）、
+  //   台上别处（别的器材的读数、式子工作台）已经写着哪些整数；拖的路上每一点（卡片画布坐标）在 gripMove 里接着记。器材的 drag 从 c0.gest 读，用不用随它
+  const GEST_MAX = 600;   // 一次拖动最多记这么多个点（够认来回拖了）
+  function gestOf(id) {
+    const S = UI.S, log = (U.Events && U.Events.log) || [], last = log.length ? log[log.length - 1].ts : 0, nums = [];
+    for (const k of Object.keys(S.D || {})) {
+      if (k === id) continue;
+      for (const v of Object.values((S.D[k] && S.D[k].out) || {})) if (v && v.kind === 'num' && v.data) { const n = U.Q.num(v.data); if (Number.isInteger(n)) nums.push(n); }
+    }
+    if (S.scene.workbench) for (const t of JSON.stringify(S.scene.workbench.steps || []).match(/\d+/g) || []) nums.push(+t);
+    return { idle: last ? Math.max(0, Date.now() - last) : 0, nums: [...new Set(nums)], path: [] };
+  }
+  // 在卡片 e 右边放一台新器材（data-add-card）：走“添加”手势（带属性、找不重叠的空位，一步）；放好以后台面重新适应，新卡片选中
+  const BESIDE_GAP = 40;   // 新卡片离原来那张的空（台面单位）
+  function addBeside(e, o) {
+    const g = SG.geom(e), n0 = Object.keys(UI.S.scene.entities).length;
+    UI.Intent.run('add', { type: o.type, props: o.props || {}, x: Math.round(e.x + g.w + BESIDE_GAP), y: Math.round(e.y), free: true, select: true });
+    if (Object.keys(UI.S.scene.entities).length <= n0) return;
+    SG.fit(); SG.render();
+    if (o.say) UI.App.say(o.say, 'good', 5000);
   }
   function gripMove(ev) {
     const S = UI.S, d = SG.drag, e = S.scene.entities[d.id]; if (!e) return;
@@ -78,6 +99,7 @@
     const p = UI.Space.screenToCanvas(ev, r, c0.w, c0.h), g = SG.geom(e);
     if (g.ox || g.oy) { p.x -= g.ox; p.y -= g.oy; }   // 拖着时卡片往左上长了（viewBox 从负数开始）：换回器材的画布坐标
     d.q = { x: p.x, y: p.y };   // 鼠标现在在卡片画布的哪里：器材画“正在拖”的样子时要用（见 stage-cards.js 的 c.drag）
+    if (d.gest) { if (d.gest.path.length < GEST_MAX) d.gest.path.push({ x: p.x, y: p.y }); c0.gest = d.gest; }   // 拖的路上每一点（见 gestOf）
     let patch = null; try { patch = gr.drag(c0, p); } catch (x) { patch = null; }
     if (!patch) return;
     const clean = {};
@@ -266,6 +288,9 @@
         if (o && Object.keys(o).length) UI.Intent.run('params', { ops: Object.keys(o).map((k) => ({ id, k, v: o[k] })) });
         UI.Panels.renderInsp(); return;
       }
+      // 器材画的“在台上放一台……”按钮（2026-12-06，H5）：data-add-card 是 encodeURIComponent(JSON) 的 { type, props, say }，放在这张卡片右边的空位（一步，撤销一次拿掉）
+      const ac = t.closest('[data-add-card]');
+      if (ac && card.contains(ac)) { let o = null; try { o = JSON.parse(decodeURIComponent(ac.dataset.addCard)); } catch (x) { o = null; } if (o && U.types[o.type]) addBeside(e, o); return; }
       const pk = t.closest('[data-pick-k]');
       if (pk && card.contains(pk)) { S.sel = id; S.selLink = null; UI.Intent.run('set', { id, k: pk.dataset.pickK, v: Number(pk.dataset.pickV) }); UI.Panels.renderInsp(); return; }
       if (SG.isWsDef(e.type)) {

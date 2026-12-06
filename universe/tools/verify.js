@@ -219,6 +219,7 @@ async function checkDist() {
   if (!runScript('tests/ui-h1-bars.js', 'tests/ui-h1-bars.js', pwEnv)) bail();   // 补没做到 H1（真实鼠标）：底下几条在普通题、低年级大按钮、几何题（抽屉收着 / 打开）× 1024、1280、760 宽都在台面里、不重叠、点得到适应；400 宽很窄时“为什么”上第二行、时钟条第三行
   if (!runScript('tests/ui-h3-bracket3.js', 'tests/ui-h3-bracket3.js', pwEnv)) bail();   // 补“没做到”H3（真实鼠标）：2(x + 3) + x、2x + 5 = 3(x − 1) + 4、x + 4 = 2(x − 1)、15 − 2(x − 1) = 5、3(5 − x) = x + 3 三块联动做出来，漏乘标红再撤销；数轴往回跳的字不叠
   if (!runScript('tests/ui-h6-balloon.js', 'tests/ui-h6-balloon.js', pwEnv)) bail();   // 天平认减号（H6，真实鼠标）：3(x − 2) = 9 四块联动，点袋子、拖砝码抵掉气球、拖气球、两边各放 5 个砝码、平分，解出 x = 5；袋子画小时盒子 12 像素、点击区 44
+  if (!runScript('tests/ui-h5-compare.js', 'tests/ui-h5-compare.js', pwEnv)) bail();   // 补“没做到”H5（真实鼠标）：比一比认先算好还是拖着试、天平题在台上放线段图 / 两架天平再做一次、春游下一站读上一站台面
   if (fs.existsSync(path.join(root, 'tests', 'ui-probes.js'))) {
     if (!runScript('tests/ui-probes.js', 'tests/ui-probes.js', pwEnv)) bail();
   }

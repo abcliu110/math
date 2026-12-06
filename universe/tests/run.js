@@ -4974,7 +4974,8 @@ console.log('收尾一轮 G5（2026-12-05）：比一比认出实际做法、春
     eq(U.TripProject.steps.map((id) => U.problemById(id).trip), [1, 2, 3]);
     eq(U.Chain.next('pr-trip-group'), { type: 'trip', id: 'pr-trip-bus', n: 2, of: 3 }); eq(U.Chain.next('pr-trip-bus').id, 'pr-trip-lunch'); eq(U.Chain.next('pr-trip-lunch'), null);
     const bus = U.problemById('pr-trip-bus'), lunch = U.problemById('pr-trip-lunch');
-    truthy(/从第 1 站带来：48 个同学/.test(bus.hook) && /从第 1 站带来：9 组；从第 2 站带来：3 辆车/.test(lunch.hook));
+    // 2026-12-06（H5）起开头读上一站台面上做出来的数：这里没做过前两站，如实说还没做完、先用正确的数（带数见本文件末尾 H5 那几条）
+    truthy(/第 1 站还没做完.*先用第 1 站的正确结果：48 个同学/.test(bus.hook) && /先用第 1 站的正确结果：9 组.*先用第 2 站的正确结果：3 辆车/.test(lunch.hook), bus.hook + lunch.hook);
     const sb = bus.build(), grp = Object.values(sb.entities).find((e) => e.role === 'grp'); eq(grp.props.n, 48 + 4, '48 个同学 + 4 位老师');
     const sl = lunch.build(), mny = Object.values(sl.entities).find((e) => e.role === 'mny'); eq([mny.props.price, mny.props.paid], [435, 500], '9 袋 36 元 + 7 元 5 角');
     truthy(U.Chain.next('sw-8-26') === null || U.Chain.next('sw-8-26').type !== 'trip', '别的题不受影响');
@@ -5471,6 +5472,79 @@ console.log('天平认减号：气球；袋子画小时点得到（H6，2026-12-
       const svg = draw1(pp).svg, hits = [...svg.matchAll(/data-bag-hit="1"><rect x="[^"]+" y="[^"]+" width="([^"]+)" height="([^"]+)"/g)].map((m) => [+m[1], +m[2]]);
       truthy(hits.length === p.bags && hits.every(([w, h]) => w >= 44 && h >= 44), JSON.stringify(p) + ' 点击区 ' + JSON.stringify(hits));
     }
+  });
+}
+console.log('补“没做到”H5（2026-12-06）：比一比认先算好还是拖着试、天平题在台上放线段图 / 两架天平再做一次、春游下一站读上一站台面');
+{
+  const h5draw = (s, id) => { const d = U.types[s.entities[id].type], e = s.entities[id], D = W.evaluate(s), sz = d.size(e); const c = { ent: e, props: D[id].props || e.props, d: D[id], out: D[id].out, w: sz[0], h: sz[1] - 28, scene: s, kids: () => [] }; const out = {}; for (const k in D[id].out) out[k] = Q.show(D[id].out[k].data); return { svg: d.draw(c), h: sz[1], grips: d.grips ? d.grips(c) || [] : [], c, out }; };
+  t('U.Process.METHOD.drag：停下来想过又一路直奔、台上先算出来像先算好的；拖过头、往回拖像试出来的；别的如实说看不出', () => {
+    const M = U.Process.METHOD, up = (a, b) => { const o = []; for (let v = a; v <= b; v += 3) o.push(v); o.push(b); return o; };
+    let r = M.drag({ from: 0, to: 58, path: up(0, 58), idle: 5200 }); eq([r.code, r.plan], ['P', 1]); truthy(/停了 5 秒，一路直接拖到 58，没有来回/.test(r.say), r.say);
+    r = M.drag({ from: 0, to: 58, path: up(0, 58), idle: 400, wrote: true }); eq([r.code, r.plan], ['W', 1]);
+    r = M.drag({ from: 0, to: 58, path: up(0, 70).concat([66, 62, 58]), idle: 9000 }); eq([r.code, r.plan], ['O', 0]); truthy(/最远到过 70/.test(r.say), r.say);
+    r = M.drag({ from: 0, to: 58, path: up(0, 40).concat([33, 30]).concat(up(30, 58)), idle: 9000 }); eq([r.code, r.plan], ['O', 0], '中途往回拖');
+    r = M.drag({ from: 0, to: 58, path: up(0, 59).concat([58]), idle: 300 }); eq([r.code, r.plan], ['U', null], '手抖一格不算拖过头'); truthy(/台上看不出你是先算好的还是试出来的/.test(r.say));
+    eq(M.drag({ from: 5, to: 5, path: [5] }), null);
+    eq([M.swap('jP').way, M.swap('jP').plan], [3, 1]); eq([M.swap('jO').way, M.swap('jO').name], [5, '拖着试出来']); eq([M.swap('jU').way, M.swap('jU').unsure], [3, true]); eq(M.swap('j').way, 3, '老记录（没有证据）照旧');
+    const un = M.say({ way: 3, name: 'x' }, [{ way: 3, name: 'x', unsure: true, say: '第 2 次是一下拖到的，可是台上看不出你是先算好的还是试出来的' }]);
+    eq(un.same, 1); truthy(!/台上也看得出来/.test(un.say) && /看不出/.test(un.say), un.say);
+  });
+  t('换一换比一比：拖把手时界面交来的过程（c0.gest）认出先算好 / 拖着试 / 看不出，研究本和比一比那一行如实写', () => {
+    const run = (gest, cway) => {
+      const s = W.blank(), id = W.add(s, 'swapbench', 0, 0, { n: 100, k: 0, target: 316, la: 2, lb: 4, adj: 'R', cmp: true, runs: '13,k,2' }), P = s.entities[id].props;
+      let r = h5draw(s, id); const c0 = Object.assign({}, r.c, { gest: gest });
+      Object.assign(P, r.grips[0].drag(c0, { x: 372, y: 254 })); if (cway) Object.assign(P, { cway, cwhy: 1 });
+      return h5draw(s, id);
+    };
+    // 卡片坐标 → 乙几个：一排 20 个、一格 19 宽（41–100 个）
+    const at = (k) => ({ x: 24 + (k % 20) * 19 + (k % 20 >= 10 ? 6 : 0), y: 186 + Math.floor(k / 20) * 30 + 10 }), path = (ks) => ks.map(at);
+    let r = run({ idle: 6000, nums: [], path: path([5, 20, 40, 55, 58]) }, 3);
+    eq([r.out.runs, r.out.seen, r.out.plan, r.out.same], ['2', '3', '1', '1']); truthy(/台上看：一下换到，像是先算好的/.test(r.svg) && /台上也看得出来：第 2 次就是这样凑到的：拖之前停下来想了一会儿/.test(r.svg.replace(/<[^>]+>/g, '')), '先算好');
+    r = run({ idle: 6000, nums: [], path: path([10, 40, 70, 75, 66, 60, 58]) }, 3);
+    eq([r.out.seen, r.out.plan, r.out.same], ['5', '0', '0']); truthy(/台上看：拖着试出来/.test(r.svg) && /你说用了“先算差几只，一下换到”，台上看起来是“十只十只换”和“拖着试出来”/.test(r.svg.replace(/<[^>]+>/g, '')), '拖着试');
+    r = run({ idle: 500, nums: [], path: path([10, 30, 50, 58]) }, 3);
+    eq([r.out.seen, r.out.plan, r.out.same], ['3', undefined, '1']); truthy(/看不出是先算好的还是试的/.test(r.svg) && !/台上也看得出来/.test(r.svg.replace(/<[^>]+>/g, '')) && /台上看不出你是先算好的还是试出来的/.test(r.svg.replace(/<[^>]+>/g, '')), '看不出');
+    r = run({ idle: 100, nums: [58, 116], path: path([10, 58]) }, 0); eq([r.out.seen, r.out.plan], ['3', '1'], '台上别处先算出了 58');
+  });
+  t('天平题（gal-hc-3）选“线段图”“两架天平”：卡片下面放一台那种器材的按钮；台上做出来以后研究本记“这次用的是……”，same 是 1', () => {
+    const s = U.problemById('gal-hc-3').build(), id = Object.keys(s.entities)[0], B = U.BalanceBench, set = (o) => { for (const k of Object.keys(o)) W.act(s, { t: 'set', id, k, v: o[k] }); };
+    for (let i = 0; i < 12; i++) set(B.to(s.entities[id].props, { lc: s.entities[id].props.lc - 1, rc: s.entities[id].props.rc - 1 }));
+    set(B.to(s.entities[id].props, { lx: 1, lc: 0, rc: 6 }));
+    const h0 = h5draw(s, id).h; set({ cway: 1, cwhy: 1 });
+    let r = h5draw(s, id); truthy(r.h > h0, '卡片长出一条'); const m = r.svg.match(/data-add-card="([^"]+)"/); truthy(m, '有“放一台线段图”的按钮');
+    const add = JSON.parse(decodeURIComponent(m[1])); eq(add.type, 'tapebench'); eq(r.out.same, '0');
+    const tid = W.add(s, 'tapebench', 700, 0, add.props); r = h5draw(s, id); truthy(!/data-add-card/.test(r.svg) && /台上有线段图了/.test(r.svg), '放了以后不再出按钮，说怎么做');
+    const T = U.TapeBench; eq(T.model(Object.assign(U.defaultProps(U.types.tapebench, {}), s.entities[tid].props)).hit, 0);
+    W.act(s, { t: 'set', id: tid, k: 'u', v: 6 }); r = h5draw(s, id);
+    eq([r.out.alt, r.out.same], ['1', '1']); const tx = r.svg.replace(/<[^>]+>/g, '');
+    truthy(/这次用的是“线段图”：一段（丙）是 6/.test(tx) && /你选的“线段图”，这次台上也用它做出来了/.test(tx), tx.slice(-300));
+    for (const y of r.svg.matchAll(/\sy="(-?[\d.]+)"/g)) truthy(+y[1] <= r.h - 28 + 4, '画在卡片里：y=' + y[1]);
+    // 两架天平：x 丙、y 乙；下面一架（乙 = 丙 + 3）代进上面，再拿走 12、平分，圆盒 6
+    set({ cway: 3 }); r = h5draw(s, id); const m3 = JSON.parse(decodeURIComponent(r.svg.match(/data-add-card="([^"]+)"/)[1])); eq(m3.type, 'systembench');
+    const S = U.SystemBench, e0 = S.parse(m3.props.e0), e1 = S.parse(m3.props.e1); eq(S.eqStr(e0, 0) + '；' + S.eqStr(e1, 0), 'x + 2y + 6 = 30；y = x + 3');
+    const sid = W.add(s, 'systembench', 700, 400, m3.props); eq(h5draw(s, id).out.alt, undefined, '还没解出来');
+    W.act(s, { t: 'set', id: sid, k: 'e0', v: '1,0,0,0,0,6' }); r = h5draw(s, id); eq([r.out.alt, r.out.same], ['3', '1']); truthy(/这次用的是“两架天平”：圆盒（丙）= 6/.test(r.svg.replace(/<[^>]+>/g, '')));
+    set({ cway: 2 }); r = h5draw(s, id); truthy(!/data-alt=/.test(r.svg) && r.h === h0, '选方程：没有那一条');
+  });
+  t('春游：下一站开头读上一站台面上做出来的数（对了才带；做错了、没做完如实说并先用正确的数）', () => {
+    const TP = U.TripProject; TP.reset();
+    const bus = U.problemById('pr-trip-bus'), lunch = U.problemById('pr-trip-lunch'), g1 = U.problemById('pr-trip-group');
+    const stage = (p, roles) => { const s = p.build(); for (const e of Object.values(s.entities)) Object.assign(e.props, roles[e.role] || {}); return s; };
+    truthy(/第 1 站还没做完/.test(bus.hook), bus.hook);
+    let s = stage(g1, { sp: { n: 8 }, cal: { go: 16 } }); g1.keep(s, W.evaluate(s));
+    truthy(/第 1 站还没做完.*先用第 1 站的正确结果：48 个同学、星期五出发/.test(bus.hook), '8 组时两种分法对不上：还没做完 ' + bus.hook);
+    s = stage(g1, { sp: { n: 9 }, cal: { go: 15 } }); g1.keep(s, W.evaluate(s)); truthy(/第 1 站还没做完/.test(bus.hook), '日历还没数到 16 天：还没做完');
+    s = stage(g1, { sp: { n: 9 }, cal: { go: 16 } }); eq(g1.keep(s, W.evaluate(s)).ok, true);
+    truthy(/^🧳 从第 1 站带来（你在台上做出来的）：48 个同学、星期五出发。再加 4 位老师，一共 52 人/.test(bus.hook), bus.hook);
+    s = stage(g1, { sp: { n: 3 } }); g1.keep(s, W.evaluate(s)); eq(TP.got[1].ok, true, '做对过以后回去乱动，带过的数不丢');
+    eq(Object.values(bus.build().entities).find((e) => e.role === 'grp').props.n, 52);
+    truthy(/从第 1 站带来（你在台上做出来的）：9 组；第 2 站还没做完/.test(lunch.hook), lunch.hook);
+    s = stage(bus, { grp: { g: 10 }, clk: { t: 550 } }); eq(bus.keep(s, W.evaluate(s)).bad, ['per', 'buses', 'arrive']);
+    truthy(/第 2 站台上是每辆 10 人、6 辆车、9 时 10 分到，还没对上.*先用第 2 站的正确结果：3 辆车/.test(lunch.hook), lunch.hook);
+    s = stage(bus, { grp: { g: 20 }, clk: { t: 555 } }); eq(bus.keep(s, W.evaluate(s)).vals, { per: 20, buses: 3, arrive: 555 });
+    truthy(/从第 2 站带来（你在台上做出来的）：3 辆车。每组买一袋水果.*拖到 9.*3 瓶一共 7 元 5 角.*从 43 元 5 角 往上数/.test(lunch.hook), lunch.hook);
+    eq(Object.values(lunch.build().entities).find((e) => e.role === 'mny').props.price, 435);
+    eq(lunch.keep, undefined, '最后一站不往下带'); TP.reset();
   });
 }
 console.log('\n' + pass + ' 通过，' + fail + ' 失败');
