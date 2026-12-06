@@ -24,7 +24,8 @@
     const max = s[n - 1], min = s[0], vmax = p.vmax > 0 ? p.vmax : Math.max(10, Math.ceil(max * 1.15));
     return { v, n, total, mean: Q(total, n), median, sorted, cnt, top, modes, max, min, range: max - min, vmax };
   }
-  const fmt = (q) => U.Q.show(q);
+  // 图里写平均数、中位数（2026-12-06）：按输出口的声明写（mean、median 标了小数：7/2 写 3.5，写不成有限小数的照旧写分数），和左边读数一样
+  const fmt = (q, port) => K.portNum('statbench', port || 'mean', q);
   const btn = (x, y, w, label, patch, active, enabled, tip) => '<g' + (enabled ? ' data-pick-set="' + encodeURIComponent(JSON.stringify(patch)) + '" style="cursor:pointer"' : ' data-off="1"') + '><title>' + K.esc(tip) + '</title>' +
     K.rect(x, y, w, 26, { fill: active ? 'var(--blue)' : enabled ? '#fff' : '#f1f3f6', stroke: enabled ? 'var(--blue)' : '#b8c0cc', r: 8, w: 1.5 }) + K.text(x + w / 2, y + 17, label, { size: 12, weight: 700, fill: active ? '#fff' : enabled ? 'var(--ink)' : '#5f6773' }) + '</g>';   // 不能点：灰底、深灰字（不用透明度，字的对比度够）
   const geo = (m) => { const slot = (X1 - X0) / m.n, bw = Math.min(46, slot * 0.7); return { slot, bw, x: (i) => X0 + i * slot + (slot - bw) / 2, y: (v) => BASE - (v / m.vmax) * (BASE - TOP) }; };
@@ -59,7 +60,7 @@
     s += btn(RX + 106, B2, 100, '最多 − 最少', { srange: !sr }, sr, true, '最大的数减最小的数（极差）');
     if (sm) lines.push(['平均数 = ' + m.total + ' ÷ ' + m.n + ' = ' + fmt(m.mean), 'var(--good)']);
     if (on(p.smed) && !m.sorted) lines.push(['中位数：先排队', 'var(--bad)']);
-    if (sd) lines.push(['中位数 = ' + fmt(m.median) + (m.n % 2 ? '（第 ' + ((m.n + 1) / 2) + ' 个）' : '（中间两个的平均）'), '#1f6a34']);
+    if (sd) lines.push(['中位数 = ' + fmt(m.median, 'median') + (m.n % 2 ? '（第 ' + ((m.n + 1) / 2) + ' 个）' : '（中间两个的平均）'), '#1f6a34']);
     if (so) lines.push([m.top > 1 ? '众数 = ' + m.modes.join('、') + '（出现 ' + m.top + ' 次）' : '每个数都只出现 1 次', '#8a4a12']);
     if (sr) lines.push(['最多 − 最少 = ' + m.max + ' − ' + m.min + ' = ' + m.range, 'var(--bad)']);
     lines.forEach(([t, col], i) => { s += K.text(RX, LY + i * 24, t, { size: 13, weight: 700, anchor: 'start', fill: col }); });
@@ -76,7 +77,7 @@
     const m = model(p), g = geo(m);
     return m.v.map((v, i) => ({ id: 'b' + i, x: g.x(i) + g.bw / 2, y: g.y(v), r: 9, shape: 'bar-h', cursor: 'ns-resize', tip: '拖我：改这个数',
       drag: (c0, q) => { const m0 = model(c0.props), g0 = geo(m0), a = m0.v.slice(); a[i] = Math.max(0, Math.min(999, Math.round((BASE - q.y) / (BASE - TOP) * m0.vmax))); return { vals: ser(a), vmax: m0.vmax }; },
-      say: (c1) => { const m1 = model(c1.props); return '这个数 ' + m1.v[i] + (on(c1.props.smean) ? '，平均 ' + fmt(m1.mean) : '') + (on(c1.props.smed) && m1.sorted ? '，中位数 ' + fmt(m1.median) : ''); } }));
+      say: (c1) => { const m1 = model(c1.props); return '这个数 ' + m1.v[i] + (on(c1.props.smean) ? '，平均 ' + fmt(m1.mean) : '') + (on(c1.props.smed) && m1.sorted ? '，中位数 ' + fmt(m1.median, 'median') : ''); } }));
   }
   const B = (label) => ({ type: 'bool', label, default: false, write: true });
   U.registerPack({

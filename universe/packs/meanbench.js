@@ -40,7 +40,8 @@
   }
   const block = (x, y, kind) => K.rect(x, y, BW, BHT - 2, { fill: kind === 'over' ? '#f5a25d' : '#9fb7d9', stroke: kind === 'over' ? '#8a4a12' : '#2f4a73', r: 3, w: 1.2 });
   const hole = (x, y) => '<rect x="' + x + '" y="' + y + '" width="' + BW + '" height="' + (BHT - 2) + '" rx="3" fill="none" stroke="#8a94a8" stroke-width="1.2" stroke-dasharray="4 3"/>';
-  const fmt = (m) => (Number.isInteger(m.meanN) ? String(m.meanN) : String(Math.round(m.meanN * 100) / 100));
+  // 图里写平均数（2026-12-06）：按输出口 mean 的声明写（标了小数：7/2 写 3.5），和左边读数一样；以前四舍五入到两位（10/3 写 3.33，读数却是 10/3），现在写不成有限小数的照读数写分数
+  const fmt = (m) => K.portNum('meanbench', 'mean', m.mean);
   const setBtn = (x, y, w, label, patch, on, tip) => '<g' + (on ? ' data-pick-set="' + encodeURIComponent(JSON.stringify(patch)) + '" style="cursor:pointer"' : ' opacity="0.4"') + '><title>' + K.esc(tip) + '</title>' +
     K.rect(x, y, w, 24, { fill: '#fff', stroke: on ? 'var(--blue)' : '#8a94a8', r: 7, w: 1.5 }) + K.text(x + w / 2, y + 16, label, { size: 12, weight: 700 }) + '</g>';
 

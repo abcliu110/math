@@ -5208,5 +5208,32 @@ console.log('收尾 G2（2026-12-05）：拖过档时图缩一档（卡片不变
     eq(hi.map((g) => [g.id, g.x, g.y]), [['w', 46 + 68, 44 + 17], ['h', 46 + 34, 44 + 34], ['vnew', 46, 26], ['hnew', 28, 44]]);
   });
 }
+console.log('补没做到 H1（2026-12-06）：卡片图里写的数按输出口的声明写（U.kit.portNum）');
+{
+  const defP = (type) => { const o = {}; for (const [k, v] of Object.entries(U.types[type].props)) o[k] = v.default; return o; };
+  const C = (type, props, extra) => { const p = Object.assign(defP(type), props); return Object.assign({ ent: { props: p }, props: p, d: {}, out: {}, w: 700, h: 400 }, extra || {}); };
+  const txt = (svg) => (svg.match(/<text[^>]*>[^<]*<\/text>/g) || []).map((s) => s.replace(/<[^>]+>/g, '')).join('\n');
+  t('U.kit.portNum：标了小数的口写有限小数（写不成照旧写分数），没声明的口写分数；JS 数也行', () => {
+    const K = U.kit, Q = U.Q;
+    eq([K.portNum('statbench', 'mean', Q(7, 2)), K.portNum('statbench', 'mean', Q(1, 3)), K.portNum('statbench', 'n', Q(7, 2)), K.portNum('travelbench', 't', 2.5), K.portNum('decbench', 'value', Q(1, 400)), K.portNum('fracbench', 'nope', Q(1, 2)), K.portNum('nope', 'x', Q(5, 2))],
+      ['3.5', '1/3', '7/2', '2.5', '0.0025', '1/2', '5/2']);
+  });
+  t('统计、平均数、小数台、钱、行程的图里：有限小数不写成分数，和读数一个写法', () => {
+    const st = txt(U.types.statbench.draw(C('statbench', { vals: '3, 4', smean: true, smed: true })));
+    truthy(st.includes('平均 3.5') && st.includes('平均数 = 7 ÷ 2 = 3.5') && st.includes('中位数 = 3.5') && !st.includes('7/2'), st);
+    const mn = txt(U.types.meanbench.draw(C('meanbench', { vals: '3,4' })));
+    truthy(mn.includes('平均 3.5') && !mn.includes('7/2'), mn);
+    const m3 = txt(U.types.meanbench.draw(C('meanbench', { vals: '3,3,4' })));
+    truthy(m3.includes('平均 10/3') && !m3.includes('3.33'), '平均 10/3 写不成有限小数：和读数一样写分数（以前四舍五入写 3.33）');
+    const dc = txt(U.types.decbench.draw(C('decbench', { mode: 3, a: '0.25', shift: -2 })));
+    truthy(dc.includes('= 0.0025') && !dc.includes('0.003'), dc);
+    const dg = txt(U.types.decbench.draw(C('decbench', { mode: 4, gw: 10, gh: 3 })));
+    truthy(dg.includes('1 × 0.3 = 0.3') && !dg.includes('0.10'), dg);
+    const tv = txt(U.types.travelbench.draw(C('travelbench', { t: 2, half: true })));
+    truthy(tv.includes('× 2.5 =') && tv.includes('时间：2.5') && !/\d\/2\b/.test(tv), tv);
+    const mo = txt(U.types.moneybench.draw(C('moneybench', { mode: 1, price: 135, paid: 200 })));
+    truthy(mo.includes('13.5 元') && !/\d\/10\b|\d\/2\b/.test(mo), mo);
+  });
+}
 console.log('\n' + pass + ' 通过，' + fail + ' 失败');
 process.exit(fail ? 1 : 0);

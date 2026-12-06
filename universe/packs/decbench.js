@@ -17,7 +17,8 @@
   // "3.65" → [3, 6, 5]（个位、十分位、百分位）
   const split = (s) => { const n = Math.round(Number(s || 0) * 100); return [Math.floor(n / 100), Math.floor(n / 10) % 10, n % 10]; };
   const valOf = (c) => Q(c[0] * 100 + c[1] * 10 + c[2], 100);
-  const show = (q) => { const v = Q.num(q); return String(Math.round(v * 1000) / 1000); };
+  // 图里写小数（2026-12-06）：按输出口的声明写（value 标了小数），精确、不经过浮点数（以前四舍五入到三位，0.01 左移两位写成 0）
+  const show = (q) => K.portNum('decbench', 'value', q);
   function model(p) {
     const mode = clamp(p.mode, 0, 4), skin = p.skin === 1 || p.skin === true ? 1 : 0, c = [clamp(p.u, 0, MAXS[0]), clamp(p.t, 0, MAXS[1]), clamp(p.h, 0, MAXS[2])];
     const tidy = c.every((x) => x < 10), b = split(p.b), a = split(p.a), shift = clamp(p.shift, -2, 2), gw = clamp(p.gw, 0, 10), gh = clamp(p.gh, 0, 10), k = clamp(p.k, 0, 9);
@@ -70,7 +71,7 @@
         s += exch(m, 300);
       }
     } else if (m.mode === 3) {
-      const v = Q.mul(valOf(m.a), Q(Math.pow(10, m.shift + 2), 100)), labels = ['百', '十', '个', '十分', '百分', '千分', '万分'], vs = Q.num(v).toFixed(4).replace(/0+$/, '').replace(/\.$/, ''), [ip, fp] = (vs.includes('.') ? vs : vs + '.').split('.');
+      const v = Q.mul(valOf(m.a), Q(Math.pow(10, m.shift + 2), 100)), labels = ['百', '十', '个', '十分', '百分', '千分', '万分'], vs = show(v),[ip, fp] = (vs.includes('.') ? vs : vs + '.').split('.');
       // 数字固定在“个、十分、百分”三格，小数点跟着 shift 左右挪
       s += K.text(20, 26, show(valOf(m.a)) + ' 的小数点' + (m.shift > 0 ? '向右移 ' + m.shift + ' 位' : m.shift < 0 ? '向左移 ' + (-m.shift) + ' 位' : '没有动') + ' = ' + show(v), { size: 16, weight: 700, anchor: 'start' });
       const X0 = 90, cw = 70;
@@ -82,11 +83,11 @@
       s += btn(90, 190, 110, '小数点 →', { shift: m.shift + 1 }, m.shift < 2, '向右移一位') + btn(210, 190, 110, '← 小数点', { shift: m.shift - 1 }, m.shift > -2, '向左移一位');
       s += K.text(90, 250, m.shift > 0 ? '向右移 ' + m.shift + ' 位：扩大到 ' + Math.pow(10, m.shift) + ' 倍' : m.shift < 0 ? '向左移 ' + (-m.shift) + ' 位：缩小到 1/' + Math.pow(10, -m.shift) : '（小数点固定在个位后面：挪的其实是数字，每挪一格大 10 倍或小 10 倍）', { size: 13, weight: 700, anchor: 'start', fill: 'var(--blue)' });
     } else {
-      s += K.text(20, 26, '0.' + m.gw + ' × 0.' + m.gh + '：宽 ' + m.gw + ' 个十分之一，高 ' + m.gh + ' 个十分之一', { size: 15, weight: 700, anchor: 'start' });
+      s += K.text(20, 26, show(Q(m.gw, 10)) + ' × ' + show(Q(m.gh, 10)) + '：宽 ' + m.gw + ' 个十分之一，高 ' + m.gh + ' 个十分之一', { size: 15, weight: 700, anchor: 'start' });
       s += grid(60, 60, 0, m.gw, m.gh) + K.rect(60, 60 + (10 - m.gh) * 12, m.gw * 12, m.gh * 12, { fill: 'none', stroke: 'var(--bad)', r: 0, w: 2 });
       s += btn(60, 200, 30, '−', { gw: m.gw - 1 }, m.gw > 0, '窄一点') + K.text(110, 217, '宽 ' + m.gw, { size: 12, weight: 700 }) + btn(130, 200, 30, '+', { gw: m.gw + 1 }, m.gw < 10, '宽一点');
       s += btn(200, 200, 30, '−', { gh: m.gh - 1 }, m.gh > 0, '矮一点') + K.text(250, 217, '高 ' + m.gh, { size: 12, weight: 700 }) + btn(270, 200, 30, '+', { gh: m.gh + 1 }, m.gh < 10, '高一点');
-      s += '<g data-read="1">' + K.text(330, 100, '重叠的小格：' + m.gw + ' × ' + m.gh + ' = ' + m.gw * m.gh + ' 个百分之一', { size: 14, weight: 700, anchor: 'start', fill: 'var(--bad)' }) + K.text(330, 126, '0.' + m.gw + ' × 0.' + m.gh + ' = ' + show(Q(m.gw * m.gh, 100)), { size: 16, weight: 700, anchor: 'start', fill: 'var(--blue)' }) + '</g>';
+      s += '<g data-read="1">' + K.text(330, 100, '重叠的小格：' + m.gw + ' × ' + m.gh + ' = ' + m.gw * m.gh + ' 个百分之一', { size: 14, weight: 700, anchor: 'start', fill: 'var(--bad)' }) + K.text(330, 126, show(Q(m.gw, 10)) + ' × ' + show(Q(m.gh, 10)) + ' = ' + K.portNum('decbench', 'prod', Q(m.gw * m.gh, 100)), { size: 16, weight: 700, anchor: 'start', fill: 'var(--blue)' }) + '</g>';
       s += K.text(330, 152, '十分之一乘十分之一，是百分之一：积有两位小数', { size: 12, anchor: 'start', fill: '#5a6478' });
     }
     return s;
