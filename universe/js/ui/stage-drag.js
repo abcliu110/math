@@ -73,7 +73,7 @@
     const S = UI.S, d = SG.drag, e = S.scene.entities[d.id]; if (!e) return;
     if (!d.moved && Math.hypot(ev.clientX - d.sx, ev.clientY - d.sy) < L.DRAG_SLOP) return;
     d.moved = true;
-    const def = SG.def(e), c0 = gripCtx(e, d.p0), gr = (def.grips(c0) || []).find((x) => x.id === d.grip); if (!gr || !gr.drag) return;
+    const def = SG.def(e), c0 = gripCtx(e, d.fz || d.p0), gr = (def.grips(c0) || []).find((x) => x.id === d.grip); if (!gr || !gr.drag) return;
     const svg = [...document.querySelectorAll('.card[data-id="' + d.id + '"] svg.bdy')][0] || d.svg, r = svg.getBoundingClientRect();
     const p = UI.Space.screenToCanvas(ev, r, c0.w, c0.h), g = SG.geom(e);
     if (g.ox || g.oy) { p.x -= g.ox; p.y -= g.oy; }   // 拖着时卡片往左上长了（viewBox 从负数开始）：换回器材的画布坐标
@@ -83,13 +83,47 @@
     const clean = {};
     for (const k of Object.keys(patch)) { const P = def.props[k]; if (!P) continue; const cv = U.coerceProp(P, patch[k]); if (cv.ok) clean[k] = cv.v; }
     Preview.reset(d.pv); Object.assign(e.props, clean);
-    S.D = W.evaluate(S.scene); SG.render();
+    S.D = W.evaluate(S.scene); if (def.dragRescale) rescale(e, def, d, clean); SG.render(); if (def.dragRescale) keepInStage(e, ev, d);   // 只对声明了 dragRescale 的器材（圆、三角形、面积推导、面积模型）
     if (gr.say) { let s = ''; try { s = gr.say(gripCtx(e, e.props)); } catch (x) { s = ''; } if (s) showTip(ev.clientX, ev.clientY, s, true); }
+  }
+  // 拖过档时图整体缩一档、以把手为中心（2026-12-05 G2，U.kit.big）：比例尺冻结在 d.fz（起先是按下那一刻的属性 p0）。每拖一下，看按现在的值换档以后
+  //   这个把手画在哪：和按冻结的比例尺画的位置不一样（换档了），就把比例尺重新冻结成现在的值（只换这一下改了的数，切刀这类文字属性还用按下时的），
+  //   把手前后的位置差记进 d.dx、d.dy（stage-core.js 的 geom 把画的东西挪这么多）：把手还在鼠标下面，换算也接着用新的比例尺。
+  //   这样拖着的时候图总是按松手以后的那一档画，卡片不会长得很大（以前圆半径拖到 30 还按 17 像素一格画，卡片 1100 多像素宽），右边的算式一直在卡片里；
+  //   往回拖也一样换回大一档。器材声明 dragRescale: true 才这样做（比例尺靠 U.kit.big.frozen 的那几台）。换了返回 true
+  function rescale(e, def, d, clean) {
+    if (e.w > 0 || e.h > 0 || !def.grips) return false;
+    const z = d.fz || d.p0, fz = Object.assign({}, z);
+    for (const k of Object.keys(clean)) if (typeof clean[k] === 'number') fz[k] = clean[k];
+    const at = (p0) => { const c = gripCtx(e, e.props); c.drag = { grip: d.grip, x: d.q ? d.q.x : 0, y: d.q ? d.q.y : 0, p0 }; let g = null; try { g = (def.grips(c) || []).find((x) => x.id === d.grip); } catch (x) { g = null; } return g; };
+    const g1 = at(z), g2 = at(fz); if (!g1 || !g2) return false;
+    const ddx = g1.x - g2.x, ddy = g1.y - g2.y; if (Math.abs(ddx) < 0.5 && Math.abs(ddy) < 0.5) return false;
+    d.fz = fz; d.dx = (d.dx || 0) + ddx; d.dy = (d.dy || 0) + ddy;
+    if (d.q) d.q = { x: d.q.x - ddx, y: d.q.y - ddy };   // 鼠标在挪过的画布上的位置
+    return true;
+  }
+  // 拖着卡片长出了台面（2026-12-05 G2）：台面以鼠标为中心缩小一点（鼠标下面的把手不动），卡片整张回到台面里；松手后台面重新适应（d.viewMoved）
+  function keepInStage(e, ev, d) {
+    const S = UI.S, Sp = UI.Space; if (!SG.stageEl || !S.view) return false;
+    const r = SG.stageEl.getBoundingClientRect(), g = SG.geom(e), a = Sp.stageToLocal(S.view, { x: g.x, y: g.y }), b = Sp.stageToLocal(S.view, { x: g.x + g.w, y: g.y + g.h }), m = Sp.stageLocal(ev);
+    const x0 = 2, y0 = 2, x1 = r.width - 2, y1 = r.height - UI.Layout.bottomReserve(SG.stageEl, L.BAR.fabGap);
+    let f = 1;
+    if (a.x < x0 && m.x > x0) f = Math.min(f, (m.x - x0) / (m.x - a.x));
+    if (b.x > x1 && m.x < x1) f = Math.min(f, (x1 - m.x) / (b.x - m.x));
+    if (a.y < y0 && m.y > y0) f = Math.min(f, (m.y - y0) / (m.y - a.y));
+    if (b.y > y1 && m.y < y1) f = Math.min(f, (y1 - m.y) / (b.y - m.y));
+    if (f >= 0.999) return false;
+    // 一次拖动台面最多缩到按下时的 0.6 倍：鼠标顶到台面边上时不一下子缩得很小（那时卡片在鼠标外侧的那一点可能露出台面，松手就回来）
+    if (!d.z0) d.z0 = S.view.z;
+    const lim = { min: Math.max(L.ZOOM.min, 0.6 * d.z0), max: L.ZOOM.max }; if (S.view.z <= lim.min + 1e-6) return false;
+    S.view = Sp.zoomView(S.view, f * 0.99, m, lim); d.viewMoved = true; SG.render();
+    return true;
   }
   function gripUp(d) {
     const S = UI.S, e = S.scene.entities[d.id]; showTip(0, 0, '');
     if (!e) return SG.render();
     if (!Preview.commit(Preview.end(d.pv))) SG.render();
+    if (d.viewMoved && S.viewAuto) { SG.fit(); SG.render(); }   // 拖的时候台面缩小过：松手按新的卡片重新适应
     UI.Panels.renderInsp();
   }
   function onDown(ev) {

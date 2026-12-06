@@ -6,7 +6,7 @@
  *  5. 集合圈 45 人：拖“10 个一起”进左圈（一次 10 个），再拖一个进重叠的地方；
  *  6. 连一连 握手 20 人：先拖一下（1 号和 2 号握手），再点“让 几 号和后面的都握”到全握完，190 次；
  *  7. 摸球 4 种花色各 13 张：每种摸 3 张卡住，选“摸 13 个”；
- *  8. 面积推导：底 12 拖到卡片边上松手（格子变小），再拖到 40；
+ *  8. 面积推导：底 12 拖到 30 松手（格子变小），再拖到 40（一点一点拖，2026-12-05 起过档图缩一档）；
  *  9. 篱笆 100 米：拖长到 24 附近（按 2 取整），点“+1”“−1”微调到 25，面积最大 625。
  *  每一步：卡片宽高不超过 U.kit.big.CARD_MAX；控制台 0 报错。
  *  设了环境变量 B2B_SHOTS（一个目录）时，把每台做完的卡片截图存进去（b2b-ui-*.png）。
@@ -99,12 +99,14 @@ const ok = (c, m) => { if (c) { pass++; console.log('  ok   ' + m); } else { fai
 
   console.log('8. 面积推导：底拖到 40');
   await place('areabench', { shape: 0, b: 12, h: 8, s: 4 });
-  await dragTo('b', await toScreen(696, 290));
-  ok((await props('areabench')).b === 30, '拖到卡片边上：底 30（图不跟着缩；2026-11-29 起不停在 25，卡片跟着长）');
+  // 2026-12-05 起拖过档时图以把手为中心缩一档（js/ui/stage-drag.js 的 rescale）：一下子拖到按旧比例算好的位置不准，改成一点一点拖到对为止
+  const dragUntil = async (gid, key, v, axis, up) => { await closeDlg(); const g = await gripAt(gid); let x = g.x, y = g.y; await p.mouse.move(x, y); await p.mouse.down(); for (let i = 0; i < 300; i++) { const now = (await props('areabench'))[key]; if (now === v) break; const st = Math.sign(v - now) * 2 * (up ? -1 : 1); if (axis === 'x') x += st; else y += st; await p.mouse.move(x, y); await p.waitForTimeout(15); } await p.mouse.up(); await p.waitForTimeout(250); };
+  await dragUntil('b', 'b', 30, 'x');
+  ok((await props('areabench')).b === 30, '一次拖到底 30（2026-11-29 起不停在 25；2026-12-05 起过档图缩一档）');
   ok(/格子画小了/.test(await text()), '松手：格子画小了');
-  await dragTo('b', await toScreen(40 + 40 * 11, 290));
+  await dragUntil('b', 'b', 40, 'x');
   ok((await props('areabench')).b === 40, '接着拖：底 40');
-  await dragTo('h', await toScreen(200, 290 - 20 * 11));
+  await dragUntil('h', 'h', 20, 'y', true);
   ok((await props('areabench')).h === 20, '拖高到 20');
   await byTitle('沿红虚线（高）剪下左边的三角形'); await byTitle('把三角形平移到右边');
   ok(await out('areabench', 'area') === '800', '剪拼成长方形：40 × 20 = 800');

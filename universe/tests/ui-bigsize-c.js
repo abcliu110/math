@@ -4,7 +4,7 @@
  *  3. 方向角：点“每圈 500 米”，拖射线到北偏东 30°、第 3 圈，读成 1500 米，对上目标；
  *  4. 工程：甲队 30 天、乙队 60 天，点两次“过 10 天”，第 20 天做完（不跳过）；
  *  5. 尺子：30 厘米的尺子量 23 厘米的铅笔，拖铅笔头对准 0；
- *  6. 圆：半径从 10 拖到 12（松手后图缩小），再拖到 20，面积 1256；
+ *  6. 圆：半径从 10 拖到 12（过了 10 图以把手为中心缩一档，2026-12-05），再拖到 20，面积 1256；
  *  7. 三角形：小棒 7、24，把第三根拖到 25，是直角三角形；
  *  每一台：卡片宽高不超过 U.kit.big.CARD_MAX；控制台 0 报错。
  *  设了环境变量 B2C_SHOTS（一个目录）时，把每台做完的卡片截图存进去（b2c-ui-*.png）。
@@ -96,8 +96,12 @@ const ok = (c, m) => { if (c) { pass++; console.log('  ok   ' + m); } else { fai
 
   console.log('6. 圆：半径 20');
   await open('circle-r5', 'circlebench', { mode: 0, r: 10 });
-  await dragTo('r', await toScreen('circlebench', 220 + 12 * 17, 222));
-  ok((await ent('circlebench')).r === 12, '从 10 拖到 12（按下那一刻的比例，把手跟着鼠标）');
+  { // 2026-12-05 起：拖过 10 时图以把手为中心缩一档（把手还在鼠标下面），之后一格 8.5 像素：一点一点拖到 12
+    await closeDlg(); const g = await gripAt('r'); let x = g.x; await p.mouse.move(g.x, g.y); await p.mouse.down();
+    for (let i = 0; i < 80 && (await ent('circlebench')).r < 12; i++) { x += 2; await p.mouse.move(x, g.y); await p.waitForTimeout(20); }
+    await p.mouse.up(); await p.waitForTimeout(250);
+  }
+  ok((await ent('circlebench')).r === 12, '从 10 拖到 12（过了 10 图缩一档，把手跟着鼠标）');
   ok(/数大了，图缩小画/.test(await text()), '松手后图缩小画');
   await dragTo('r', await toScreen('circlebench', 220 + 20 * 8.5, 222));
   ok((await ent('circlebench')).r === 20 && await out('circlebench', 'area') === '1256', '再拖到 20：面积 3.14 × 20 × 20 = 1256');
